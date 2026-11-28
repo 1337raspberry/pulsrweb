@@ -1,15 +1,20 @@
 // The control panel, top right: the basic settings and two buttons, with everything else
 // folded away under `more`. One button copies the look as text, and a box under it holds
-// that text, to copy out or to paste another look over.
+// that text, to copy out or to paste another look over. Three more folders are for keeping
+// and performing: the bank of kept looks, what a random look leaves alone and how often
+// the look changes by itself, and what a controller or a control surface is tied to.
 import { Pane } from 'tweakpane';
 import { SETTINGS } from '../settings.js';
+import { LOCKS } from '../roll.js';
+import { AUTO_EVERY, AUTO_MODES, AUTO_UNITS } from '../auto.js';
+import { targets } from '../control/targets.js';
 
 const FOLDERS = ['music reactivity', 'motion', 'shape', 'depth', 'camera', 'cover'];
 // How long the copy button shows what happened, in ms.
 const COPIED_MS = 2000;
 const COLOURS = SETTINGS.find((s) => s.name === 'colours');
 
-export function createPanel({ values, onChange, onResetView, onCopyLook, onWild, lookText, onPasteLook }) {
+export function createPanel({ values, onChange, onResetView, onCopyLook, onWild, lookText, onPasteLook, bank, rolling: rolled, control }) {
   const container = document.createElement('div');
   container.id = 'controls';
   document.body.append(container);
@@ -62,6 +67,115 @@ export function createPanel({ values, onChange, onResetView, onCopyLook, onWild,
   const rolling = { wild: false };
   const wilder = pane.addBinding(rolling, 'wild', { label: 'even more random' }).on('change', (event) => onWild(event.value));
   explain(wilder.element, 'R rolls every shape, depth and camera slider and moves the camera: all but music reactivity');
+
+  // ---- the bank: the looks kept, by slot ----
+  const banked = { slot: 0, name: '' };
+  const bankFolder = pane.addFolder({ title: 'bank', expanded: false });
+  // The bank's slots as last shown, the empty ones null.
+  let slots = [];
+  let slotList = null;
+  function listSlots() {
+    if (slotList) bankFolder.remove(slotList);
+    const options = [
+      { text: slots.some(Boolean) ? 'pick a look' : 'nothing kept yet', value: 0 },
+      ...slots.flatMap((kept, i) => (kept ? [{ text: `${i + 1} · ${kept.name}`, value: i + 1 }] : [])),
+    ];
+    slotList = bankFolder.addBinding(banked, 'slot', { label: 'slot', options, index: 0 }).on('change', (event) => {
+      // Putting a look on shows the bank again, which rebuilds this list: not from inside its own change.
+      if (!refreshing && event.value) queueMicrotask(() => bank.onLoad(event.value));
+    });
+    explain(slotList.element, 'the looks you have kept. picking one puts it on. keys 1 to 0 put on the first ten, and shift with the key keeps the current look in that slot. the left and right arrows go back and forward through them');
+  }
+  listSlots();
+  const naming = bankFolder.addBinding(banked, 'name', { label: 'name' }).on('change', (event) => {
+    if (!refreshing && banked.slot) bank.onRename(banked.slot, event.value);
+  });
+  explain(naming.element, 'what the picked slot is called: type another name and press enter');
+  bankFolder.addButton({ title: 'keep as new' }).on('click', () => bank.onNew()).element.title = 'keeps the current look in the first empty slot';
+  const over = bankFolder.addButton({ title: 'keep over this slot' }).on('click', () => banked.slot && bank.onSave(banked.slot));
+  over.element.title = 'replaces the picked slot’s look with the current one';
+  const drop = bankFolder.addButton({ title: 'empty this slot' }).on('click', () => banked.slot && bank.onRemove(banked.slot));
+  bankFolder.addButton({ title: 'export bank' }).on('click', () => bank.onExport()).element.title = 'saves the whole bank as a file, to keep or to open in another pulsr';
+  bankFolder.addButton({ title: 'import bank' }).on('click', () => bank.onImport()).element.title = 'adds the looks from a bank file to this bank';
+
+  // Shows the bank's `slots`, with slot `on` (0 for none) as the one picked.
+  function showBank(next, on) {
+    const was = refreshing;
+    refreshing = true;
+    slots = next;
+    banked.slot = slots[on - 1] ? on : 0;
+    banked.name = slots[banked.slot - 1]?.name ?? '';
+    listSlots();
+    naming.disabled = over.disabled = drop.disabled = !banked.slot;
+    naming.refresh();
+    refreshing = was;
+  }
+
+  // ---- what a random look leaves alone, and looks that change by themselves ----
+  const rollFolder = pane.addFolder({ title: 'random + auto', expanded: false });
+  const keeping = Object.fromEntries(Object.keys(LOCKS).map((name) => [name, rolled.locked.includes(name)]));
+  for (const name of Object.keys(LOCKS)) {
+    const lock = rollFolder.addBinding(keeping, name, { label: `keep ${name}` }).on('change', (event) => rolled.onLock(name, event.value));
+    explain(lock.element, `a random look leaves the ${name} as ${name.endsWith('s') ? 'they are' : 'it is'}`);
+  }
+  const auto = { ...rolled.auto };
+  const list = (choices) => choices.map((c) => ({ text: c, value: c }));
+  const autoRows = [
+    [rollFolder.addBinding(auto, 'mode', { label: 'auto', options: list(AUTO_MODES) }), 'changes the look by itself: to a random one, or to the bank’s next slot. the A key turns it on and off'],
+    [rollFolder.addBinding(auto, 'every', { label: 'every', ...AUTO_EVERY }), 'how long each look stays'],
+    [rollFolder.addBinding(auto, 'unit', { label: 'counted in', options: list(AUTO_UNITS) }), 'seconds, or beats as pulsr hears them (kicks, mostly). nothing is counted in silence'],
+  ];
+  for (const [row, help] of autoRows) {
+    row.on('change', () => { if (!refreshing) rolled.onAuto({ ...auto }); });
+    explain(row.element, help);
+  }
+  function showAuto(next) {
+    const was = refreshing;
+    refreshing = true;
+    Object.assign(auto, next);
+    for (const [row] of autoRows) row.refresh();
+    refreshing = was;
+  }
+
+  // ---- performing, and control from outside ----
+  const controlFolder = pane.addFolder({ title: 'control', expanded: false });
+  const press = (title, hint, onPress) => {
+    const button = controlFolder.addButton({ title }).on('click', onPress);
+    button.element.title = hint;
+    return button;
+  };
+  press('performance mode', 'fills the screen and keeps everything else off the picture. shift+F, and esc to leave', () => control.onPerformance());
+  press('blackout', 'fades the picture to black and back. the X key', () => control.onBlackout());
+  press('freeze', 'holds the picture still, and lets it go. the Z key', () => control.onFreeze());
+  const connect = press('connect midi', 'listens to a midi controller: its pads put on the bank’s slots, and anything else can be tied below', async () => {
+    connect.title = await control.onConnect();
+  });
+  const all = targets();
+  const tying = { target: all[0].target };
+  const tied = controlFolder.addBinding(tying, 'target', { label: 'tie', options: all.map((t) => ({ text: t.label, value: t.target })) });
+  explain(tied.element, 'what to tie a pad, a key or a knob to: pick it here, press learn, then move the control');
+  const learn = press('learn', 'the next pad, key or knob you move is tied to what is picked above', async () => {
+    learn.title = await control.onLearn(tying.target);
+  });
+  press('forget', 'unties every control from what is picked above', () => { learn.title = control.onForget(tying.target); });
+  explain(controlFolder.addBinding(control.heard, 'midi', { label: 'midi', readonly: true, interval: 250 }).element, 'the last thing a controller sent, and what it did');
+  if (control.desktop) {
+    const osc = { ...control.osc };
+    const oscRows = [
+      [controlFolder.addBinding(osc, 'on', { label: 'osc in' }), 'listens for osc messages from a control surface or other software on this network, such as /pulsr/roll or /pulsr/slot 3'],
+      [controlFolder.addBinding(osc, 'port', { label: 'osc port', min: 1024, max: 65535, step: 1, format: (n) => String(Math.round(n)) }), 'the port to listen on: set whatever sends to the same one'],
+    ];
+    for (const [row, help] of oscRows) {
+      row.on('change', (event) => { if (event.last !== false) control.onOsc({ ...osc }); });
+      explain(row.element, help);
+    }
+    explain(controlFolder.addBinding(control.heard, 'osc', { label: 'osc', readonly: true, interval: 250 }).element, 'whether osc is listening, and the last message that arrived');
+  }
+  press('control list', 'every key, what a controller does untied, and every osc address, in a list beside the options', () => control.onList());
+  // What the midi and learn buttons say.
+  const showMidi = (text) => { connect.title = text; };
+  const showLearn = (text) => { learn.title = text; };
+
   // The palette the colours list was built for.
   let listed = model.palette;
   const reset = pane.addButton({ title: 'reset view' }).on('click', () => onResetView());
@@ -130,5 +244,5 @@ export function createPanel({ values, onChange, onResetView, onCopyLook, onWild,
   };
 
   hide();
-  return { show, hide, toggle, refresh };
+  return { show, hide, toggle, refresh, showBank, showAuto, showMidi, showLearn };
 }

@@ -306,9 +306,12 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     if (!flat) setLens(false);
   }
 
-  // Views are written as they would be through the setting's lens, whatever the camera has now.
+  // Views are written as they would be through the setting's lens, whatever the camera has
+  // now. A camera on its way somewhere is written as being there already, so a view kept
+  // straight after one is put on is that view and not a point along the way to it.
   function getView() {
-    return { position: poseToPosition(poseNow(), target(), liveFov), target: target() };
+    const pose = script && script.once ? script.pose(0) : poseNow();
+    return { position: poseToPosition(pose, target(), liveFov), target: target() };
   }
 
   // Spends any leftover damping velocity (a drag's coast) so it cannot nudge a view

@@ -207,6 +207,14 @@ a.link { color: inherit; }
 .key:hover, .key:focus-visible { color: var(--c1); outline: none; text-decoration: underline; text-underline-offset: 3px; }
 body.resting[data-view="live"] { cursor: none; }
 body.resting[data-view="live"] #status:not(.hold) { opacity: 0; }
+/* Performance mode: the picture and nothing else, whatever the pointer does. */
+body.performing { cursor: none; }
+body.performing :is(#status, #tips, #controls, #help, #panel, #inputs, #list) { display: none !important; }
+body.performing.dropping::after { content: none; }
+/* Blackout: the picture fades to black, and comes back as quickly. */
+canvas { transition: opacity 0.15s; }
+body.blackout { background: #000; }
+body.blackout canvas { opacity: 0; }
 /* Until the ridge has been handled the nudge has the floor, unless there is a hint to give. */
 body:not(.handled):not(.files) #status:not(.hold) { display: none; }
 /* With files the line is up from the start, for the seek bar, and the nudge sits above it. */
@@ -250,6 +258,32 @@ body:has(#panel:not([hidden])) #controls { max-height: calc(50vh - 12px); }
   font-size: 12px; line-height: 1.4; color: var(--text); pointer-events: none; z-index: 2;
   background: color-mix(in srgb, var(--background) 94%, var(--text));
   border: 1px solid color-mix(in srgb, var(--text) 35%, transparent);
+}
+
+/* The control list: a sheet down the left, across from the options, to read while tying. */
+#list {
+  position: fixed; top: 12px; left: 12px; bottom: 60px; width: min(46em, calc(100vw - 336px)); overflow-y: auto;
+  padding: 0 14px 14px; font-size: 12px; user-select: text; cursor: auto;
+  border: 1px solid color-mix(in srgb, var(--text) 25%, transparent);
+  background: color-mix(in srgb, var(--background) 86%, transparent); backdrop-filter: blur(6px);
+}
+#list header {
+  position: sticky; top: 0; display: flex; justify-content: space-between; margin: 0 -14px; padding: 10px 14px 6px;
+  background: var(--background);
+}
+#list h2, #list h3 { margin: 0; font-size: inherit; font-weight: 400; }
+#list h2 { opacity: 0.7; }
+#list h3 { margin-top: 1.2em; padding-bottom: 3px; color: var(--c1); border-bottom: 1px solid color-mix(in srgb, var(--text) 25%, transparent); }
+#list p { margin-top: 0.6em; max-width: 72ch; }
+#list .where { color: var(--c1); }
+#list table { margin-top: 0.6em; border-collapse: collapse; }
+#list th, #list td { padding: 1px 0; text-align: left; vertical-align: top; font-weight: 400; }
+#list th { padding-right: 2ch; white-space: nowrap; }
+#list code { font: inherit; color: var(--c1); }
+/* A window too narrow for both: the sheet takes the width, over the options. */
+@media (max-width: 760px) {
+  #list { width: calc(100vw - 24px); z-index: 1; }
+  #list th { white-space: normal; }
 }
 
 /* Diagnostics, on the D key: bottom right, above the status line. */

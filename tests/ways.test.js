@@ -65,7 +65,7 @@ test('each setup is offered only what works there, and files everywhere', () => 
   expect(offerFor(detect())).toEqual({ ways: ['files', 'mic'], elsewhere: 'browser' });
   // The desktop app hears the computer on every system, with nothing to share.
   for (const system of ['macos', 'windows', 'linux']) {
-    expect(offer(`desktop-${system}`), system).toEqual({ ways: ['system', 'files', 'mic'], elsewhere: null });
+    expect(offer(`desktop-${system}`), system).toEqual({ ways: ['system', 'files', 'line'], elsewhere: null });
   }
   for (const text of ['chrome-macos', 'chrome-linux', 'firefox-linux', 'safari-ios', 'chrome-android', 'desktop-macos']) {
     const { ways } = offer(text);

@@ -36,6 +36,13 @@ export const WAYS = {
     label: 'listen through a microphone',
     blurb: 'pulsr hears the room, or any other sound input you pick',
   },
+  // The same way in as the desktop app words it, where the sound is as likely to come down
+  // a cable from a mixer or a sound card as through a microphone.
+  line: {
+    route: 'mic',
+    label: 'listen to mic / line in',
+    blurb: 'a microphone, or the line in from a mixer or sound card. press I to pick which input',
+  },
 };
 
 // Browsers built on Chromium, by the names they are shown under.
@@ -105,7 +112,7 @@ export function named(text) {
 // `displayMedia` says the browser has the sharing call at all.
 export function offerFor(where, { displayMedia = true } = {}) {
   // The desktop app is given the computer's sound for the asking.
-  if (where.desktop) return { ways: ['system', 'files', 'mic'], elsewhere: null };
+  if (where.desktop) return { ways: ['system', 'files', 'line'], elsewhere: null };
   if (where.chromium && !where.mobile && displayMedia) {
     // The whole computer's sound comes with a shared screen on every system but Linux,
     // where the browser passes on a tab's sound only.

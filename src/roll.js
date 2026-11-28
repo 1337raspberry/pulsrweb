@@ -16,6 +16,21 @@ const STRAYED = SETTINGS.filter((s) => s.kind === 'number' && ['shape', 'depth',
 // What a wild roll sets, in the order to set it.
 export const ROLLED_WILD = [...ROLLED, 'flow', 'rising', ...STRAYED];
 
+// What a roll can be told to leave as it is, and the settings each of those covers.
+export const LOCKS = {
+  colours: ['palette', 'colours'],
+  shape: ['shape'],
+  line: ['line'],
+  tint: ['tint'],
+  backdrop: ['backdrop'],
+  filters: ['filter', 'filter2'],
+};
+
+// The settings held still by `locked`, a list of names from LOCKS.
+export function lockedNames(locked = []) {
+  return new Set(locked.flatMap((name) => (Object.hasOwn(LOCKS, name) ? LOCKS[name] : [])));
+}
+
 // The presets a roll starts from: the three that are a way of laying the rows out and
 // looking at them, with no look of their own. Each brings its camera and its spacing.
 const STAGINGS = ['division', 'immersive', 'closeup'];

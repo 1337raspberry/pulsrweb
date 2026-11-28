@@ -17,9 +17,16 @@ import { HistoryRows } from './scene/history-rows.js';
 import { posterWidth } from './scene/view-math.js';
 import { createRidgeMesh, WIDTH as ROW_WIDTH } from './scene/ridge-mesh.js';
 import { createPanel } from './ui/panel.js';
+import { createControlList } from './ui/list.js';
 import { FLOWS, LAYOUTS, PRESETS, PRESET_COLOURS, SETTINGS, decode, defaults, encode, readLook, writeLook } from './settings.js';
 import { PALETTES, findPalette, findGradient } from './palettes.js';
-import { ROLLED, ROLLED_WILD, roll, rollView } from './roll.js';
+import { LOCKS, ROLLED, ROLLED_WILD, lockedNames, roll, rollView } from './roll.js';
+import { createBank, readBank, writeBank } from './bank.js';
+import { createPrefs } from './prefs.js';
+import { createAuto, readAuto } from './auto.js';
+import { readTarget, targets, valueAt } from './control/targets.js';
+import { createMapping, createMidi, createPresses, keyOf } from './control/midi.js';
+import { routeOsc } from './control/osc-route.js';
 import { findEntry } from './looks/index.js';
 import { createShared } from './looks/shared.js';
 import { createBackdrop } from './scene/backdrop.js';
@@ -63,6 +70,8 @@ let stage = null;
 let mesh = null;
 let backdrop = null;
 let panel = null;
+// The control list, a sheet that opens beside the options.
+let list = null;
 // Set when the look's slots changed, so the ridge or the filters are rebuilt once, on the
 // next frame, however many settings a preset changed together.
 let staleLook = false;
@@ -75,6 +84,14 @@ let groundAt = () => shared.background;
 let filtering = [];
 // Every setting's value by name; changed only through set().
 const values = defaults();
+// What is remembered on this device from one visit to the next.
+const prefs = createPrefs((() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+})());
 // What the ridge draws while nothing is shared.
 const demo = createDemo(values, BANDS);
 // Set when a change should show on the cover at once instead of row by row.
@@ -84,8 +101,10 @@ const link = decode(location.hash.slice(1));
 // A view from the link, waiting for the music to start: the cover has its own.
 let linkView = link.view;
 let optionsOpen = false;
-// The status line's button for `pause`, which shows whether it is on.
+// The status line's buttons for `pause` and for looks that change by themselves, which
+// show whether each is on.
 let pauseKey = null;
+let autoKey = null;
 // The cover and the introduction are the way in. Once something has played, stopping
 // leaves the ridge up with its controls instead of going back to them.
 let onboarded = false;
@@ -108,7 +127,7 @@ const LISTENING = {
   tab: 'Listening to a shared tab',
   screen: 'Listening to this computer’s sound',
   system: 'Listening to this computer’s sound',
-  mic: 'Listening through the microphone',
+  mic: where.desktop ? 'Listening to the mic / line in' : 'Listening through the microphone',
   test: 'Playing the test signal',
 };
 function listening(route) {
@@ -190,6 +209,7 @@ function setView(view) {
   if (!staged) {
     status.hide();
     setOptions(false);
+    switchPerformance(false);
   }
   if (view !== 'live') inputs.close();
   if (view !== 'intro' && view !== 'asking') intro.hide();
@@ -275,14 +295,17 @@ function startOrStop() {
 function setOptions(open) {
   optionsOpen = open;
   if (open) panel?.show();
-  else panel?.hide();
+  else {
+    panel?.hide();
+    list?.hide();
+  }
   document.body.classList.toggle('options', open);
 }
 
 // The options open over the ridge on its own, and over the cover for tuning its look.
 function toggleOptions() {
   const view = document.body.dataset.view;
-  if (!onStage() && view !== 'cover') return;
+  if (performing || (!onStage() && view !== 'cover')) return;
   if (view === 'live') document.body.classList.add('handled');
   setOptions(!optionsOpen);
 }
@@ -603,15 +626,31 @@ const MOST_PASSED = 50;
 // the camera's own place, as well as the look. The options have a box for it.
 let wild = false;
 
-// Puts on a look at random, keeping what it replaces.
-function rollLook() {
-  const names = wild ? ROLLED_WILD : ROLLED;
-  let next = roll(Math.random, wild);
-  while (names.every((name) => next[name] === values[name])) next = roll(Math.random, wild);
+// What a roll is to leave as it is: names from LOCKS, kept from one visit to the next.
+let locked = prefs.get('locked', []).filter((name) => Object.hasOwn(LOCKS, name));
+
+function setLock(name, on) {
+  locked = on ? [...new Set([...locked, name])] : locked.filter((other) => other !== name);
+  prefs.set('locked', locked);
+}
+
+// Keeps the look and the view as they are now, for Shift+R to go back to.
+function remember() {
   passed.push({ values: { ...values }, view: stage.getView() });
   if (passed.length > MOST_PASSED) passed.shift();
-  for (const name of names) set(name, next[name], UNROLLED);
+}
+
+// Puts on a look at random, keeping what it replaces. What is locked stays as it is.
+function rollLook() {
+  const still = lockedNames(locked);
+  const names = (wild ? ROLLED_WILD : ROLLED).filter((name) => !still.has(name));
+  let next = roll(Math.random, wild);
+  while (names.every((name) => next[name] === values[name])) next = roll(Math.random, wild);
+  remember();
+  const kept = new Set([...UNROLLED, ...still]);
+  for (const name of names) set(name, next[name], kept);
   if (wild) stage.roam(rollView());
+  autoTimer.reset();
 }
 
 // Back to every setting and the view as the last roll found them.
@@ -662,10 +701,14 @@ async function copyLook() {
   return notice.toLowerCase();
 }
 
-// Puts on a look read from a link or from text, and its view if it has one.
-function openLook(look) {
-  applyLink(look);
+// Puts on a look read from a link or from text, and its view if it has one. The settings
+// named in `kept` stay as they are.
+function openLook(look, kept = NOTHING) {
+  applyLink(look, kept);
   if (!look.view) return;
+  // A look that says where the camera stands holds it there: a camera that drifts has no
+  // place of its own, and none would be kept with the look the next time it is written.
+  if (values.drift) set('drift', false);
   if (stage && onStage()) stage.setView(look.view);
   else linkView = look.view;
 }
@@ -678,8 +721,7 @@ function pasteLook(text) {
     panel.refresh();
     return;
   }
-  passed.push({ values: { ...values }, view: stage.getView() });
-  if (passed.length > MOST_PASSED) passed.shift();
+  remember();
   openLook(look);
 }
 
@@ -689,6 +731,382 @@ function fullScreen() {
   else document.documentElement.requestFullscreen?.().catch(() => {});
 }
 
+// ---- the bank, and looks that change by themselves -----------------------------------
+
+const SETTING = new Map(SETTINGS.map((s) => [s.name, s]));
+// What a look from the bank leaves alone: the settings that are about this device and
+// this sitting rather than about the look.
+const STICKY = new Set(SETTINGS.filter((s) => s.sticky).map((s) => s.name));
+const bank = createBank(prefs.get('bank', []));
+// The slot whose look was last put on or kept, for stepping on from; 0 before any.
+let slotOn = 0;
+
+// Writes the bank down and shows it as it is now.
+function keepBank() {
+  prefs.set('bank', bank.slots());
+  panel?.showBank(bank.slots(), slotOn);
+}
+
+// Puts on the look in slot `n`, keeping the one it replaces for Shift+R.
+function loadSlot(n) {
+  const kept = bank.get(n);
+  const look = kept && readLook(kept.look);
+  if (!look) {
+    notify(`Slot ${n} is empty`);
+    return;
+  }
+  remember();
+  openLook(look, STICKY);
+  // A slot kept while the camera drifted has no view of its own: it opens from the front,
+  // as a link to it would, rather than from wherever the last look left the camera.
+  if (!look.view) stage.resetView();
+  slotOn = n;
+  autoTimer.reset();
+  panel?.showBank(bank.slots(), slotOn);
+}
+
+// Keeps the current look in slot `n`, over whatever was there.
+function saveSlot(n) {
+  if (!bank.put(n, lookText())) return;
+  slotOn = n;
+  keepBank();
+  notify(`Kept in slot ${n}`);
+}
+
+// Keeps the current look in the first empty slot.
+function saveNew() {
+  const n = bank.add(lookText());
+  if (n) slotOn = n;
+  keepBank();
+  notify(n ? `Kept in slot ${n}` : 'The bank is full');
+}
+
+function removeSlot(n) {
+  if (!bank.remove(n)) return;
+  if (slotOn === n) slotOn = 0;
+  keepBank();
+}
+
+function renameSlot(n, name) {
+  if (bank.rename(n, name)) keepBank();
+}
+
+// The filled slot `by` places along from the one that is on.
+function stepSlot(by) {
+  const n = bank.step(slotOn, by);
+  if (n) loadSlot(n);
+  else notify('The bank is empty: shift+1 keeps this look in slot 1');
+}
+
+// The bank as a file, handed to the browser to save.
+function exportBank() {
+  const file = document.createElement('a');
+  file.href = URL.createObjectURL(new Blob([writeBank(bank.slots())], { type: 'application/json' }));
+  file.download = 'pulsr-bank.json';
+  file.click();
+  setTimeout(() => URL.revokeObjectURL(file.href), 1000);
+}
+
+// A bank's file is small: anything past this is something else.
+const MOST_BANK_BYTES = 1 << 20;
+
+// Asks for a bank's file and takes its looks into this bank.
+function importBank() {
+  const picker = document.createElement('input');
+  picker.type = 'file';
+  picker.accept = '.json,application/json';
+  picker.addEventListener('change', async () => {
+    const file = picker.files[0];
+    if (!file) return;
+    const slots = file.size <= MOST_BANK_BYTES ? readBank(await file.text()) : null;
+    const taken = slots ? bank.merge(slots) : 0;
+    if (taken) keepBank();
+    notify(slots ? `${taken} ${taken === 1 ? 'look' : 'looks'} added to the bank` : 'That is not a pulsr bank');
+  });
+  picker.click();
+}
+
+// How the look changes by itself: { mode, every, unit }, kept from one visit to the next.
+const auto = readAuto(prefs.get('auto', {}));
+const autoTimer = createAuto();
+// The mode the A key turns on.
+let autoMode = auto.mode === 'off' ? 'random' : auto.mode;
+
+function setAuto(change) {
+  Object.assign(auto, readAuto({ ...auto, ...change }));
+  if (auto.mode !== 'off') autoMode = auto.mode;
+  prefs.set('auto', auto);
+  autoTimer.reset();
+  autoKey?.setAttribute('aria-pressed', String(auto.mode !== 'off'));
+  panel?.showAuto(auto);
+}
+
+function switchAuto(on = auto.mode === 'off') {
+  if (on === (auto.mode !== 'off')) return;
+  setAuto({ mode: on ? autoMode : 'off' });
+  const what = auto.mode === 'bank' ? 'the bank’s next slot' : 'a random look';
+  notify(on ? `Auto: ${what} every ${auto.every} ${auto.unit}` : 'Auto off');
+}
+
+// The change that has come due.
+function autoStep() {
+  if (auto.mode !== 'bank') rollLook();
+  else if (bank.filled().length > 0) loadSlot(bank.step(slotOn, 1));
+}
+
+// ---- performing ----------------------------------------------------------------------
+
+// Performance mode: the picture fills the screen and nothing else is drawn over it, not
+// the status line, the options or a notice, whatever the pointer does; and the screen is
+// kept from sleeping. The keys, a controller and messages still work.
+let performing = false;
+// Set when performance mode was what filled the screen, so that leaving it gives the screen back.
+let filledScreen = false;
+let awake = null;
+
+async function stayAwake(on) {
+  try {
+    if (on && !awake) {
+      awake = await navigator.wakeLock.request('screen');
+      awake.addEventListener('release', () => { awake = null; });
+    } else if (!on && awake) {
+      await awake.release();
+    }
+  } catch {
+    // Not every browser keeps a screen awake for a page; the rest of the mode still holds.
+    awake = null;
+  }
+}
+
+function switchPerformance(on = !performing) {
+  if (on === performing || (on && !onStage())) return;
+  performing = on;
+  document.body.classList.toggle('performing', on);
+  stayAwake(on);
+  if (on) {
+    setOptions(false);
+    inputs.close();
+    if (!document.fullscreenElement) {
+      filledScreen = true;
+      // A browser fills the screen only on a key or a click, so a controller's pad may not.
+      (document.documentElement.requestFullscreen?.() ?? Promise.reject()).catch(() => { filledScreen = false; });
+    }
+  } else if (filledScreen) {
+    filledScreen = false;
+    if (document.fullscreenElement) document.exitFullscreen();
+  }
+}
+
+// Esc takes the page off the full screen without telling it: that ends the mode too.
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && performing && filledScreen) {
+    filledScreen = false;
+    switchPerformance(false);
+  }
+});
+// A screen's hold is dropped while the page is out of sight, and taken up again after.
+document.addEventListener('visibilitychange', () => {
+  if (performing && document.visibilityState === 'visible') stayAwake(true);
+});
+
+function switchBlackout(on = !document.body.classList.contains('blackout')) {
+  document.body.classList.toggle('blackout', on);
+}
+
+// Set while the picture is held as it was: nothing moves and nothing is drawn.
+let frozen = false;
+
+function switchFreeze(on = !frozen) {
+  frozen = on;
+}
+
+// ---- control from outside: a controller's pads and knobs, and messages ---------------
+
+const SWITCHES = { blackout: switchBlackout, freeze: switchFreeze, auto: switchAuto, performance: switchPerformance };
+// What each of the ACTIONS does.
+const DO = {
+  roll: () => rollLook(),
+  back: () => unrollLook(),
+  palette: () => nextPalette(),
+  colours: () => nextColours(),
+  'preset next': () => stepPreset(1),
+  'preset previous': () => stepPreset(-1),
+  'slot next': () => stepSlot(1),
+  'slot previous': () => stepSlot(-1),
+  'view reset': () => stage.resetView(),
+  blackout: () => switchBlackout(),
+  freeze: () => switchFreeze(),
+  auto: () => switchAuto(),
+  performance: () => switchPerformance(),
+};
+// Where knobs have been turned to since the last frame, by setting. A knob sends a stream
+// of positions; each setting moves once a frame, to the newest.
+const turned = new Map();
+
+// Does what `target` names. For a setting, `amount` is how far along its range to put it.
+function run(target, amount) {
+  const to = readTarget(target);
+  if (!to || !stage) return;
+  if (to.kind === 'do') DO[to.name]();
+  else if (to.kind === 'slot') loadSlot(to.name);
+  else if (amount !== undefined) turned.set(to.name, amount);
+}
+
+function applyTurned() {
+  for (const [name, amount] of turned) {
+    const s = SETTING.get(name);
+    const value = valueAt(s, amount, s.choicesFor?.(values.palette));
+    if (value !== values[name]) set(name, value);
+  }
+  turned.clear();
+}
+
+// A press on a setting: a switch goes over, and a list moves to its next choice.
+function nudge(name) {
+  const s = SETTING.get(name);
+  if (s.kind === 'boolean') set(name, !values[name]);
+  else if (s.kind === 'choice') {
+    const choices = s.choices ?? s.choicesFor(values.palette);
+    set(name, choices[(choices.indexOf(values[name]) + 1) % choices.length]);
+  }
+}
+
+// Sets `name` to `value` as it arrived from outside, if it is a value the setting can take.
+function setTo(name, value) {
+  const s = SETTING.get(name);
+  if (!s) return;
+  if (s.kind === 'number') {
+    if (typeof value === 'number' && Number.isFinite(value)) set(name, Math.min(s.max, Math.max(s.min, value)));
+  } else if (s.kind === 'boolean') {
+    set(name, value === true || value === 'true' || (typeof value === 'number' && value >= 0.5));
+  } else if ((s.choices ?? s.choicesFor(values.palette)).includes(value)) {
+    set(name, value);
+  }
+}
+
+// The last thing heard from a controller and from the network, for the options to show.
+const heard = { midi: 'not connected', osc: 'off' };
+const LABELS = new Map(targets().map((t) => [t.target, t.label]));
+const mapping = createMapping(prefs.get('midi', {}));
+const pressed = createPresses();
+// The target waiting for a control to be moved, while one is being learned.
+let learning = null;
+
+// The controllers plugged in, by name, as the browser last listed them.
+let controllers = [];
+
+// What the options' midi button says once controllers are being listened to.
+function devicesText() {
+  if (controllers.length === 0) return 'midi: nothing plugged in';
+  return `midi: ${controllers.length === 1 ? controllers[0] : `${controllers.length} controllers`}`.slice(0, 40);
+}
+
+// One message from a controller: learned from, or acted on.
+function onMidi(message) {
+  const key = keyOf(message);
+  if (learning) {
+    mapping.bind(message, learning);
+    prefs.set('midi', mapping.entries());
+    heard.midi = `${key} tied to ${LABELS.get(learning)}`;
+    learning = null;
+    panel?.showLearn('learn');
+    // The movement that was learned from is not also acted on.
+    pressed(message);
+    return;
+  }
+  const target = mapping.targetOf(message);
+  heard.midi = target ? `${key}: ${LABELS.get(target) ?? target}` : key;
+  if (!target) return;
+  const to = readTarget(target);
+  // A knob puts a setting where the knob is; a pad or a button presses.
+  if (to.kind === 'set' && message.kind === 'cc') run(target, message.value);
+  else if (!pressed(message) || !stage) return;
+  else if (to.kind === 'set') nudge(to.name);
+  else run(target);
+}
+
+const midi = createMidi({
+  onMessage: onMidi,
+  onDevices(names) {
+    controllers = names;
+    heard.midi = names.length > 0 ? 'listening' : 'nothing plugged in';
+    panel?.showMidi(devicesText());
+  },
+});
+
+// Starts listening to controllers; resolves to what the button should say.
+async function connectMidi() {
+  if (!midi.available) return 'midi does not work in this browser';
+  const ok = await midi.connect();
+  prefs.set('midiOn', ok);
+  return ok ? null : 'midi was not allowed';
+}
+
+// Waits for a control to tie to `target`, or stops waiting if it already was.
+async function learnMidi(target) {
+  if (learning) {
+    learning = null;
+    return 'learn';
+  }
+  const failed = await connectMidi();
+  if (failed) return failed;
+  learning = target;
+  return 'move a control… (press to cancel)';
+}
+
+function forgetMidi(target) {
+  const count = mapping.forget(target);
+  prefs.set('midi', mapping.entries());
+  heard.midi = count ? `${LABELS.get(target)} untied` : `nothing was tied to ${LABELS.get(target)}`;
+  learning = null;
+  return 'learn';
+}
+
+// A visit that follows one where controllers were in use takes them up again, if the
+// browser will hand them over without asking.
+if (prefs.get('midiOn', false)) midi.allowed().then((ok) => ok && midi.connect());
+
+// The desktop app's side of the page, where there is one: it listens on the network.
+const desktop = window.pulsrDesktop ?? null;
+const osc = { on: prefs.get('osc', false), port: prefs.get('oscPort', 9000), why: '' };
+
+async function listenOsc(change = {}) {
+  if (!desktop) return;
+  Object.assign(osc, change);
+  prefs.set('osc', osc.on);
+  prefs.set('oscPort', osc.port);
+  const result = osc.on ? await desktop.listenOsc(osc.port) : await desktop.closeOsc();
+  heard.osc = !osc.on ? 'off' : result.ok ? `listening on port ${result.port}` : `could not listen: ${result.why}`;
+  // Why it is not listening though switched on, for the control list to say.
+  osc.why = osc.on && !result.ok ? result.why : '';
+  list?.refresh();
+}
+
+function onOsc({ address, args }) {
+  heard.osc = `${address} ${args.join(' ')}`.slice(0, 48);
+  const asked = routeOsc(address, args);
+  if (!asked || !stage) return;
+  if ('switch' in asked) SWITCHES[asked.switch](asked.on);
+  else if ('save' in asked) saveSlot(asked.save);
+  else if ('look' in asked) pasteLook(asked.look);
+  else if ('set' in asked) setTo(asked.set, asked.value);
+  else run(asked.run, asked.amount);
+}
+
+if (desktop) {
+  desktop.onOsc(onOsc);
+  if (osc.on) listenOsc();
+}
+
+// Where OSC messages are to be sent just now, in a line for the control list.
+async function whereToSend() {
+  if (!osc.on) return 'OSC is off: switch on “osc in” in the options.';
+  if (osc.why) return `OSC could not listen on port ${osc.port}: ${osc.why}.`;
+  const here = (await desktop.addresses?.()) ?? [];
+  return `Listening on port ${osc.port}. Send ${here.length > 0 ? `to ${here.join(' or ')} from another device, or ` : ''}to 127.0.0.1 from this computer.`;
+}
+list = createControlList({ desktop: !!desktop, where: whereToSend });
+
 // ---- frames --------------------------------------------------------------------------
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -697,6 +1115,8 @@ const HOLD_EASE = 0.5;
 let lastStamp = 0;
 
 function frame(stamp) {
+  if (turned.size > 0) applyTurned();
+  if (frozen) return;
   const idle = capture.kind === 'none';
   // Before anything has played the ridge moves to its made-up signal; once stopped it is silent.
   const made = idle && document.body.dataset.view !== 'stopped';
@@ -715,12 +1135,13 @@ function frame(stamp) {
   if (staleLook) applyLook();
   if (staleFilters) applyFilters();
   const seconds = stamp / 1000;
-  const heard = made ? !held : !idle && stamp - heardAt <= PAUSE_AFTER_MS;
-  const dt = shared.update(ridge, seconds, heard);
+  const sounding = made ? !held : !idle && stamp - heardAt <= PAUSE_AFTER_MS;
+  const dt = shared.update(ridge, seconds, sounding);
+  if (auto.mode !== 'off' && document.body.dataset.view === 'live' && autoTimer.tick({ ...auto, dt, beats: shared.signals.beats.value, heard: sounding })) autoStep();
   shared.still.value = reducedMotion.matches ? 1 : 0;
   // What each part of the look is told once a frame.
   const palette = findPalette(values.palette);
-  const tick = { seconds, dt, heard, shared, values, camera: stage.camera, palette, gradient: findGradient(palette, values.colours), setColours };
+  const tick = { seconds, dt, heard: sounding, shared, values, camera: stage.camera, palette, gradient: findGradient(palette, values.colours), setColours };
   for (const entry of looking) entry.frame?.(tick);
   for (const entry of filtering) entry.frame?.(tick);
   mesh.frame(ridge, tick);
@@ -768,12 +1189,14 @@ function showStats() {
 
 // Sets every setting to the link's value, or the default under its preset and palette
 // where the link has none, in table order so a palette comes before its colours.
-function applyLink(given) {
+function applyLink(given, kept = NOTHING) {
   const base = defaults(given.values.preset, given.values.palette);
-  for (const s of SETTINGS) set(s.name, s.name in given.values ? given.values[s.name] : base[s.name]);
+  for (const s of SETTINGS) if (!kept.has(s.name)) set(s.name, s.name in given.values ? given.values[s.name] : base[s.name]);
 }
 
 applyLink(link);
+// A link with a view holds the camera there, so it does not also ask it to drift.
+if (link.view && values.drift) set('drift', false);
 // The camera's drift is for a visit that opens on the page as it comes, with nothing asked
 // of it; picking a preset afterwards sets it back to the preset's default, which is off.
 if (Object.keys(link.values).length === 0 && !link.view) set('drift', true);
@@ -825,7 +1248,15 @@ function start() {
   panel = createPanel({
     values, onChange: set, onResetView: () => stage.resetView(), onCopyLook: copyLook, onWild: (on) => { wild = on; },
     lookText, onPasteLook: pasteLook,
+    bank: { onLoad: loadSlot, onSave: saveSlot, onNew: saveNew, onRemove: removeSlot, onRename: renameSlot, onExport: exportBank, onImport: importBank },
+    rolling: { locked, onLock: setLock, auto, onAuto: setAuto },
+    control: {
+      heard, desktop: !!desktop, osc,
+      onPerformance: () => switchPerformance(), onBlackout: () => switchBlackout(), onFreeze: () => switchFreeze(),
+      onConnect: async () => (await connectMidi()) ?? devicesText(), onLearn: learnMidi, onForget: forgetMidi, onOsc: listenOsc, onList: () => list.toggle(),
+    },
   });
+  panel.showBank(bank.slots(), slotOn);
   // A start that beat the graphics is already live.
   if (onStage()) stage.goLive({ view: linkView, drift: values.drift });
 
@@ -835,7 +1266,11 @@ function start() {
   fillFromDemo();
 
   // The first move of the camera retires the nudge and brings in the status line.
-  stage.controls.addEventListener('start', () => document.body.classList.add('handled'));
+  // It also ends the camera's drift, and the setting says so.
+  stage.controls.addEventListener('start', () => {
+    document.body.classList.add('handled');
+    if (values.drift) set('drift', false);
+  });
 
   status.addKey('t', 'palette', nextPalette);
   status.addKey('g', 'colours', nextColours);
@@ -844,6 +1279,9 @@ function start() {
   status.addKey('f', 'full screen', fullScreen);
   pauseKey = status.addKey('q', 'pause on silence', togglePause);
   pauseKey.setAttribute('aria-pressed', String(values.pause));
+  autoKey = status.addKey('a', 'auto', () => switchAuto());
+  autoKey.title = 'changes the look by itself every so often. the options say how';
+  autoKey.setAttribute('aria-pressed', String(auto.mode !== 'off'));
   status.addKey('p', 'options', toggleOptions);
   status.addKey('o', 'open files', openPicker);
   backKey = status.addKey('b', 'back', () => capture.previousFile());
@@ -851,9 +1289,9 @@ function start() {
   inputKey = status.addKey('i', 'input', chooseInput);
   showSourceKeys();
 
-  // The arrow keys move through a file, and keep moving while held.
+  // Shift with the left and right arrows moves through a file, and keeps moving while held.
   window.addEventListener('keydown', (event) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || !filesUp()) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || !event.shiftKey || !filesUp()) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     // In a field or a list the arrows are the field's.
     if (event.target.closest?.('textarea, input, select, [role="slider"]')) return;
@@ -870,11 +1308,22 @@ function start() {
     // menu or one of the options' sliders. R puts on a look at random, and with shift goes
     // back to the one before. Neither brings the status line back, so a look can be tried
     // after another with nothing over the picture.
-    const stepping = (key === 'arrowup' || key === 'arrowdown') && !event.target.closest?.('select, menu, .tp-sldv_t');
-    if (!stepping && key !== 'r') status.stir();
+    const arrows = !event.target.closest?.('select, menu, .tp-sldv_t');
+    const stepping = arrows && (key === 'arrowup' || key === 'arrowdown');
+    // Left and right go back and forward through the bank's slots, as [ and ] do.
+    const banking = arrows && !event.shiftKey && (key === 'arrowleft' || key === 'arrowright');
+    // The number keys are the bank's first ten slots, 0 being the tenth: a key puts its
+    // slot's look on, and with shift keeps the current look there. They are read by
+    // where they are on the keyboard, since shift changes what a number key types.
+    const slot = /^Digit\d$/.test(event.code) ? Number(event.code.slice(5)) || 10 : 0;
+    if (!stepping && !banking && !slot && !'rxz[]'.includes(key)) status.stir();
     if (event.key === 'Escape' && document.body.dataset.view === 'intro') toCover();
+    if (event.key === 'Escape') switchPerformance(false);
+    if (event.key === 'Escape') list.hide();
+    // While performing, the keys that would put something over the picture do nothing.
+    if (performing && 'pdio'.includes(key)) return;
     // A hotkey on a focused list replaces the list's own jump to a matching entry.
-    if (key.length === 1 && 'tgrpfvdsqonib'.includes(key) && event.target instanceof HTMLSelectElement) {
+    if (key.length === 1 && 'tgrpfvdsqonibaxz'.includes(key) && event.target instanceof HTMLSelectElement) {
       event.preventDefault();
       event.target.blur();
     }
@@ -882,11 +1331,21 @@ function start() {
       event.preventDefault();
       stepPreset(key === 'arrowup' ? -1 : 1);
     }
-    if (key === 't') nextPalette();
+    if (banking) {
+      event.preventDefault();
+      stepSlot(key === 'arrowleft' ? -1 : 1);
+    }
+    if (slot) (event.shiftKey ? saveSlot : loadSlot)(slot);
+    else if (key === 't') nextPalette();
     else if (key === 'g') nextColours();
     else if (key === 'r') (event.shiftKey ? unrollLook : rollLook)();
     else if (key === 'p') toggleOptions();
-    else if (key === 'f') fullScreen();
+    else if (key === 'f') (event.shiftKey ? switchPerformance : fullScreen)();
+    else if (key === 'a') switchAuto();
+    else if (key === 'x') switchBlackout();
+    else if (key === 'z') switchFreeze();
+    else if (key === '[') stepSlot(-1);
+    else if (key === ']') stepSlot(1);
     else if (key === 'v') stage.resetView();
     else if (key === 'q') togglePause();
     else if (key === 'd') diagnostics.toggle();
@@ -905,5 +1364,5 @@ function start() {
   stage.renderer.setAnimationLoop(frame);
 
   // A hook for checking the page from a console.
-  window.pulsr = { ring, ridge, stats, stage, mesh, shared, values, set, panel, rollLook, unrollLook, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
+  window.pulsr = { ring, ridge, stats, stage, mesh, shared, values, set, panel, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
 }

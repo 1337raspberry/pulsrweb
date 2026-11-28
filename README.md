@@ -11,6 +11,145 @@ pulsr turns the sound playing on your computer into a ridge of lines that moves 
 
 Nothing leaves your computer: the sound is analysed in the page, and there is no server, account or analytics.
 
+## Keeping looks
+
+Press P for the options. Everything here is in two of their folders (bank, random + auto) and on keys.
+
+**The bank.** Looks you want to keep go in numbered slots, remembered by the browser (or the app) on that device. Shift with a number key keeps the current look in that slot, and the number key alone puts it back on; `0` is slot ten, and the left and right arrows (or `[` and `]`) go back and forward through the slots. Up and down do the same through the presets. With your own files playing, shift with left or right moves through the file. The options name, replace and empty slots, and export the whole bank as a file that another pulsr can import.
+
+**Random and auto.** R puts on a random look. The options can tell it to keep the colours, shape, line, tint, backdrop or filters as they are. A turns auto on and off: the look then changes by itself every so many seconds or beats, either to a random one or to the bank's next slot.
+
+## Playing it live
+
+This part is about the desktop app, which is the one to play a show from. Its controls are in the options' control folder.
+
+**Sound in.** Besides everything the computer plays, the app can listen to a microphone or to the line in from a mixer or sound card: "listen to mic / line in" when it starts, and I picks which input.
+
+**Performance mode.** Shift+F fills the screen and keeps everything else off the picture: no status line, no options, no notices, no pointer, and the screen stays awake. Keys, controllers and messages still work, and any of them can turn the mode on and off. Esc leaves. X fades to black and back, and Z freezes the picture.
+
+**MIDI.** "connect midi" listens to a controller. Pads on notes 36 to 51 and program changes put on the bank's slots. Anything else is tied by hand: pick what to tie, press learn, and move the control. A knob or fader moves a slider through its range or a list through its choices; a pad or button presses.
+
+**OSC.** "osc in" listens for OSC messages on a port of your choosing (9000 unless changed).
+
+- **Where to send.** To the address this computer has on the network, and that port. "control list" shows both once OSC is on. The sender has to be on the same network.
+- **The firewall.** The first time OSC is switched on, the computer's firewall may ask whether pulsr may accept incoming connections. Allow it: until then, only senders on the same computer get through. A firewall that does not ask may need pulsr, or the UDP port, allowed in its settings.
+- **What to send.** A button that sends 1 going down and 0 coming up works as it is. Numbers can be whole or decimal, and names are sent as text.
+
+**The control list.** "control list" opens every key, what a controller does, every OSC address and every setting a message can name, in a sheet beside the options. The same list is here:
+
+<details>
+<summary>The control list</summary>
+
+**Keys**
+
+| key | does |
+| --- | --- |
+| `1 to 9, 0` | the bank’s slots one to ten |
+| `shift + 1 to 9, 0` | keeps the look in that slot |
+| `left, right` | the bank’s previous and next slot (also [ and ]) |
+| `up, down` | the previous and next preset |
+| `R` | a random look; with shift, back one |
+| `A` | auto on and off |
+| `T` | the next palette |
+| `G` | the next colours |
+| `V` | the camera back to the front |
+| `X` | blackout |
+| `Z` | freeze |
+| `F` | full screen |
+| `shift + F` | performance mode; esc leaves |
+| `P` | the options |
+| `Q` | pause on silence |
+| `S` | start or stop listening |
+| `I` | choose the sound input |
+| `O` | open music files |
+| `B, N` | the previous and next file |
+| `shift + left, right` | back and forward ten seconds in a file |
+| `D` | diagnostics |
+
+**MIDI**, before anything is tied
+
+| from the controller | does |
+| --- | --- |
+| notes 36 to 51 | the bank’s slots 1 to 16, on any channel |
+| program change 0 to 15 | the bank’s slots 1 to 16 |
+| any other pad, key or button | whatever it is tied to with learn: an action, a slot, or a switch or list to step through |
+| any knob or fader | the slider or list it is tied to with learn, moved through its whole range |
+
+Learn ties a pad, a key or a button to any of: random look, back one look, next palette, next colours, next preset, previous preset, next slot, previous slot, reset view, blackout, freeze, auto on/off, performance mode; to a slot; or to any setting. It ties a knob or a fader to any slider or list.
+
+**OSC**
+
+| address | does |
+| --- | --- |
+| `/pulsr/roll` | a random look |
+| `/pulsr/back` | back one look |
+| `/pulsr/slot <n>` | the bank’s slot n |
+| `/pulsr/slot/<n>` | the same, for a button that cannot send a number of its own |
+| `/pulsr/slot/next` | the bank’s next slot |
+| `/pulsr/slot/previous` | the bank’s previous slot |
+| `/pulsr/save <n>` | keeps the look in slot n |
+| `/pulsr/preset <name>` | a preset by name |
+| `/pulsr/preset/next` | the next preset |
+| `/pulsr/preset/previous` | the previous preset |
+| `/pulsr/palette [<name>]` | a palette by name, or the next one |
+| `/pulsr/colours [<name>]` | the palette’s colours by name, or the next |
+| `/pulsr/view/reset` | the camera back to the front |
+| `/pulsr/blackout [0 or 1]` | off or on; with nothing, the other of the two |
+| `/pulsr/freeze [0 or 1]` | the same, for freeze |
+| `/pulsr/auto [0 or 1]` | the same, for auto |
+| `/pulsr/performance [0 or 1]` | the same, for performance mode |
+| `/pulsr/set/<setting> <value>` | a setting to a value of its own, as listed below |
+| `/pulsr/knob/<setting> <0 to 1>` | a setting to a point along its range or its list |
+| `/pulsr/look <text>` | a whole look, as “copy look” writes it |
+
+A button that sends 1 going down and 0 coming up works as it is: the 0 is ignored where an address only does something.
+
+Numbers can be whole or decimal. Names are sent as text.
+
+**Settings**, for `/pulsr/set` and `/pulsr/knob`
+
+| setting | in the options | takes |
+| --- | --- | --- |
+| `preset` | visual preset | division, immersive, closeup, sumi, vlookup, blip, borealis, magma, diorama, funnies, lightspeed, 4am, p100, openlate, lido, nightcall, llama, redpill, snowday, bside, ttyl, plasmaball, slinky |
+| `palette` | palette | greyscale, catppuccin, dracula, nord, gruvbox, solarized, tokyo-night, gotham, rose-pine, everforest, kanagawa, one-dark, ayu |
+| `colours` | colours | a name from the colours list of the palette that is on |
+| `shape` | shape | flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing, mobius, sandwich, bounce |
+| `line` | line | solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip |
+| `tint` | tint | height, prism, onetwo, embers, redline, sonar, thermal, chameleon, oilslick, p7, flashbulb, tidelines, haze, borealis, glitter, relief, series, teletext |
+| `backdrop` | backdrop | plain, dusk, smokies, retrosun, pane, cityglow, glyphfall, aurora, eclipse, stargazer, nebula, cinders, flurry, storm, deepend, studio, spreadsheet, pipes, maze, ricochet |
+| `filter` | filter | none, glowup, windowpane, typewriter, tty, braille, telly, kaleido, vortex, echo, fluted, onebit, pocket, ledwall, pressrun, fringe, tracking, tubes, vignette, mirror, plotarea, teletext, vhs, stacker, bonfire, mosh, thermal |
+| `filter2` | second filter | none, glowup, windowpane, typewriter, tty, braille, telly, kaleido, vortex, echo, fluted, onebit, pocket, ledwall, pressrun, fringe, tracking, tubes, vignette, mirror, plotarea, teletext, vhs, stacker, bonfire, mosh, thermal |
+| `peak` | height | 0.05 to 1.5 |
+| `speed` | speed | 2 to 80 |
+| `rows` | depth | 10 to 120 |
+| `gamma` | gamma | 1 to 8 |
+| `floorCut` | floorCut | 0 to 0.9 |
+| `gain` | gain | 0.5 to 3 |
+| `attack` | attack | 0.05 to 1 |
+| `decay` | decay | 0.05 to 1 |
+| `rising` | rising | 0 or 1 |
+| `flow` | flow | away, towards live |
+| `pause` | pause on silence | 0 or 1 |
+| `sync` | file sound sync | -300 to 300 |
+| `lineWidth` | line width | 0.5 to 6 |
+| `spread` | spread | 0 to 4 |
+| `smooth` | smooth | 0 to 0.6 |
+| `grain` | grain | 0 to 0.3 |
+| `noise` | noise | 0 to 0.1 |
+| `span` | span | 0.2 to 1 |
+| `edgeTaper` | edgeTaper | 0 to 0.5 |
+| `axisCurve` | axisCurve | 0.4 to 1.2 |
+| `trench` | trench | 0 to 0.6 |
+| `spacing` | spacing | 0.05 to 0.6 |
+| `depthScale` | depthScale | 0.2 to 1.5 |
+| `fadeCurve` | fadeCurve | 0 to 3 |
+| `alpha` | alpha | 0.1 to 1 |
+| `fov` | fov | 15 to 75 |
+| `tilt` | tilt | 2 to 75 |
+| `drift` | drift | 0 or 1 |
+
+</details>
+
 ## Run it locally
 
 ```

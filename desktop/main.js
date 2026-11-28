@@ -1,13 +1,17 @@
 // The desktop app: one window showing the same page the site serves, built into `dist`.
 // What the app adds is the computer's own sound. Where a browser makes the visitor pick a
 // tab or a screen to share, the page's request is answered here, with whatever the
-// computer is playing and no picker.
+// computer is playing and no picker. It also listens on the network, when the page asks it
+// to, for the OSC messages that control surfaces and VJ software send, and hands them on.
 
-import { app, BrowserWindow, Menu, net, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, net, protocol, session, shell } from 'electron';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { listenOsc } from './osc.js';
 
-const BUILT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const BUILT = path.join(HERE, '..', 'dist');
 // The built page is served from an address of the app's own, so that it runs as a site
 // does: its paths start at `/` and the browser counts it as secure, which sound capture
 // and the analyser's worklet both need.
@@ -16,9 +20,12 @@ const HOME = `${SCHEME}://pulsr/`;
 // `--dev` shows the page from Vite's dev server instead, for working on it.
 const DEV = process.argv.includes('--dev');
 const START = DEV ? 'http://localhost:8137/' : HOME;
-// What the page may ask for: sound inputs and capture, the full screen, and the clipboard
-// for copying a link.
-const ALLOWED = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write']);
+// `--osc-local` hears OSC from this computer alone, which no firewall has to allow.
+const OSC_HOST = process.argv.includes('--osc-local') ? '127.0.0.1' : undefined;
+// What the page may ask for: sound inputs and capture, the full screen, the clipboard for
+// copying a link, and MIDI controllers. A request for controllers arrives under the name
+// of the wider one, for system exclusive messages, though the page asks for none of those.
+const ALLOWED = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write', 'midi', 'midiSysex']);
 
 const ours = (url) => typeof url === 'string' && url.startsWith(START);
 
@@ -54,6 +61,28 @@ function wire() {
   });
 }
 
+// What is listening for OSC, while the page has asked for it.
+let listening = null;
+
+function closeOsc() {
+  listening?.close();
+  listening = null;
+}
+
+// Listens on `port` and sends the messages meant for pulsr on to `page`. Resolves to
+// { ok, port }, or { ok: false, why } where the port cannot be had.
+async function hearOsc(port, page) {
+  closeOsc();
+  const result = await listenOsc(port, (message) => {
+    if (!page.isDestroyed() && message.address.startsWith('/pulsr/')) page.send('osc', message);
+  }, OSC_HOST);
+  if (!result.ok) return result;
+  // A later request may have come in while this one was opening its port.
+  closeOsc();
+  listening = result;
+  return { ok: true, port };
+}
+
 function menu() {
   const mac = process.platform === 'darwin';
   return Menu.buildFromTemplate([
@@ -76,7 +105,10 @@ function open() {
     backgroundColor: '#000000',
     autoHideMenuBar: true,
     show: false,
+    // The page's way of asking for what only the app can do. The page itself stays sandboxed.
+    webPreferences: { preload: path.join(HERE, 'preload.cjs') },
   });
+  window.on('closed', closeOsc);
   window.once('ready-to-show', () => window.show());
   // Links leave for the visitor's browser, and the window stays on the page.
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -91,6 +123,15 @@ function open() {
 
 app.whenReady().then(() => {
   wire();
+  // The addresses other devices reach this computer at, for the page to show a sender.
+  ipcMain.handle('osc:addresses', (event) => (ours(event.senderFrame?.url)
+    ? Object.values(os.networkInterfaces()).flat().filter((at) => at && at.family === 'IPv4' && !at.internal).map((at) => at.address)
+    : []));
+  ipcMain.handle('osc:listen', (event, port) => (ours(event.senderFrame?.url) ? hearOsc(port, event.sender) : { ok: false, why: 'not allowed' }));
+  ipcMain.handle('osc:close', () => {
+    closeOsc();
+    return { ok: true };
+  });
   Menu.setApplicationMenu(menu());
   open();
   // A Mac's apps stay open without a window, and get one back from the dock.

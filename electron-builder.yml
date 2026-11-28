@@ -1,5 +1,5 @@
 # How the desktop app is packaged: `npm run desktop:pack` builds the page, then wraps it
-# and desktop/main.js for the system it runs on. The installers land in `release`.
+# and the files of `desktop` for the system it runs on. The installers land in `release`.
 
 appId: app.pulsrviz.pulsr
 productName: pulsr
@@ -14,6 +14,8 @@ directories:
 files:
   - dist/**
   - desktop/main.js
+  - desktop/osc.js
+  - desktop/preload.cjs
   - package.json
   - "!node_modules/**"
 

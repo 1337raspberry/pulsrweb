@@ -135,7 +135,7 @@ export function createIntro({ where, offer, onStart, onClose }) {
       );
     }
     if (result.why === 'noaudio') {
-      if (route === 'mic') return 'The microphone gave no sound.';
+      if (route === 'mic') return where.desktop ? 'That input gave no sound.' : 'The microphone gave no sound.';
       if (route === 'tab' && result.surface !== 'browser') {
         return 'A window was shared, and a window comes without sound here. Pick from the “Chrome tab” list instead.';
       }
@@ -216,7 +216,7 @@ export function createIntro({ where, offer, onStart, onClose }) {
   $('elsewhere-text').textContent = ELSEWHERE[offer.elsewhere] ?? '';
   $('copylink').hidden = offer.elsewhere !== 'browser' || !navigator.clipboard;
   // An input is its own way in where the offer has one; elsewhere it is a line underneath.
-  $('quiet').hidden = offer.ways.includes('mic') || offer.ways.includes('monitor');
+  $('quiet').hidden = ['mic', 'line', 'monitor'].some((way) => offer.ways.includes(way));
   setStep(1);
 
   return { open, hide, fail, setBusy, showGuide, explain };
