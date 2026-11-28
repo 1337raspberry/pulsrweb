@@ -88,6 +88,9 @@ export function createPresses() {
 export function createMidi({ onMessage, onDevices, host = globalThis.navigator }) {
   const available = typeof host?.requestMIDIAccess === 'function';
   let access = null;
+  // The request while the browser is asked, so that a second connect waits on the same
+  // answer rather than opening the controllers twice and hearing each message twice.
+  let asking = null;
 
   function listen() {
     const names = [];
@@ -106,14 +109,21 @@ export function createMidi({ onMessage, onDevices, host = globalThis.navigator }
   async function connect() {
     if (!available) return false;
     if (access) return true;
-    try {
-      access = await host.requestMIDIAccess({ sysex: false });
-    } catch {
-      return false;
-    }
-    access.onstatechange = listen;
-    listen();
-    return true;
+    asking ??= (async () => {
+      try {
+        access = await host.requestMIDIAccess({ sysex: false });
+      } catch {
+        return false;
+      }
+      access.onstatechange = listen;
+      listen();
+      return true;
+    })();
+    const pending = asking;
+    const ok = await pending;
+    // Refused: a later connect asks again.
+    if (!ok && asking === pending) asking = null;
+    return ok;
   }
 
   // Whether the browser has already been told the page may use them, so that connecting

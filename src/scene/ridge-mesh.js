@@ -185,19 +185,24 @@ export function createRidgeMesh({ history, resolution, pixelRatio, shared }) {
     const level = row.heightAt(index);
 
     // The fragment's side of things: what a pixel of the line knows about where it is.
+    // A device hands on only sixteen values from the vertex stage, and a line style and a
+    // tint bring their own, so these ten travel packed into three.
+    const pointed = varying(vec4(clamp(level.div(GRADIENT_TOP), 0, 1), level, row.fade, alongAt(index)));
+    const sided = varying(vec4(float(index), positionGeometry.y.mul(2), positionGeometry.y.add(0.5), row.near));
+    const aged = varying(vec2(row.far, row.age));
     const v = {
       // Height through the gradient's range, and the raw level.
-      t: varying(clamp(level.div(GRADIENT_TOP), 0, 1)),
-      height: varying(level),
-      fade: varying(row.fade),
-      along: varying(alongAt(index)),
-      pointIndex: varying(float(index)),
+      t: pointed.x,
+      height: pointed.y,
+      fade: pointed.z,
+      along: pointed.w,
+      pointIndex: sided.x,
       // -1 to 1 across the line's width; on the curtain, `up` is 0 at its foot and 1 at its top.
-      across: varying(positionGeometry.y.mul(2)),
-      up: varying(positionGeometry.y.add(0.5)),
-      near: varying(row.near),
-      far: varying(row.far),
-      age: varying(row.age),
+      across: sided.y,
+      up: sided.z,
+      near: sided.w,
+      far: aged.x,
+      age: aged.y,
     };
     const ground = look.ground;
     // What a line fades towards as its row ages.
@@ -283,7 +288,10 @@ export function createRidgeMesh({ history, resolution, pixelRatio, shared }) {
     curtain.visible = !!drape;
     line.visible = style.line !== false;
 
-    for (const mesh of copies) object.remove(mesh);
+    for (const mesh of copies) {
+      object.remove(mesh);
+      mesh.dispose();
+    }
     copies = [];
     for (let i = 1; i < (look.shape.copies ?? 1); i++) {
       for (const [material, visible] of [[curtainMaterial, curtain.visible], [lineMaterial, line.visible]]) {

@@ -65,6 +65,20 @@ test('silence after a signal decays to exactly the floor', () => {
   expect([...bank.s1, ...bank.t1].every((s) => s === 0)).toBe(true);
 });
 
+test('a band whose state stops being a finite number starts again', () => {
+  const rate = 48000;
+  const tone = sine(440, 0.3, 1, rate);
+  const spoilt = tone.slice();
+  spoilt[rate / 2] = NaN;
+  const frames = feed(new FilterBank(64, 240, rate), spoilt, spoilt, 128);
+  const clean = feed(new FilterBank(64, 240, rate), tone, tone, 128);
+  expect(frames.every((f) => f.db.every(Number.isFinite))).toBe(true);
+  // Half a second on, every band reads as it would have without the bad sample.
+  const last = frames.at(-1).db;
+  const want = clean.at(-1).db;
+  for (let i = 0; i < last.length; i++) expect(Math.abs(last[i] - want[i])).toBeLessThan(0.1);
+});
+
 test('reset clears the filter state', () => {
   const rate = 48000;
   const bank = new FilterBank(64, 240, rate);

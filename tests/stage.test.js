@@ -127,3 +127,8 @@ describe('roamedPose', () => {
     expect(roamedPose(home, { zoom: 10 }, limits).framing).toBe(70);
   });
 });
+
+test('a lowered scale shrinks the canvas and the ratio shaders size things by', () => {
+  expect(canvasSize(800, 600, 2, 0.5)).toEqual({ width: 800, height: 600, ratio: 1 });
+  expect(canvasSize(800, 600, 1, 0.75)).toEqual({ width: 600, height: 450, ratio: 0.75 });
+});

@@ -61,6 +61,19 @@ const inputOptions = (deviceId) => ({
 const UNASKED_WAIT_MS = 250;
 // Going back within this long of a file's start goes to the file before; later, to its start.
 const RESTART_AFTER_SEC = 3;
+// An analyser that stops is replaced. One that stops more than this many times, each
+// within this long of the last, is not going to run: the sound is ended instead.
+const MOST_STOPS = 3;
+const STOPS_WITHIN_MS = 10000;
+// How the analyser's node is set up: two channels in, as they come.
+const ANALYSER = {
+  numberOfInputs: 1,
+  numberOfOutputs: 1,
+  outputChannelCount: [1],
+  channelCount: 2,
+  channelCountMode: 'explicit',
+  channelInterpretation: 'speakers',
+};
 
 // Gets sound into the analyser worklet from a shared tab or screen, the computer's own sound
 // in the desktop app, an input such as the microphone, the visitor's own files or the
@@ -89,6 +102,11 @@ export function createCapture({ onFrames, onEnded, onTrack = () => {}, log }) {
   let broken = 0;
   let audible = false;
   let pendingOnset = null;
+  // Switches of input asked for, so that only the latest is carried out.
+  let switches = 0;
+  // How many times in a row the analyser has stopped, and when it last did (ms).
+  let stops = 0;
+  let stoppedAt = -Infinity;
   // Frames and loudest peak seen since the last reset, for the video-drop check.
   const watch = { frames: 0, peak: 0 };
 
@@ -103,6 +121,36 @@ export function createCapture({ onFrames, onEnded, onTrack = () => {}, log }) {
     onFrames(event.data);
   }
 
+  // Makes an analyser in `within`. It only runs while it leads somewhere; this path is silent.
+  function makeAnalyser(within) {
+    const made = new AudioWorkletNode(within, 'pulsr-analyser', ANALYSER);
+    made.port.onmessage = onMessage;
+    made.onprocessorerror = () => replace(made);
+    made.connect(new GainNode(within, { gain: 0 })).connect(within.destination);
+    return made;
+  }
+
+  // An analyser whose code has thrown is dead for good, and the ridge with it, so another
+  // takes its place and the sound goes on into that.
+  function replace(dead) {
+    if (dead !== analyser) return;
+    const now = performance.now();
+    stops = now - stoppedAt < STOPS_WITHIN_MS ? stops + 1 : 1;
+    stoppedAt = now;
+    dead.port.onmessage = null;
+    dead.disconnect();
+    analyser = makeAnalyser(context);
+    if (input) {
+      input.disconnect(dead);
+      input.connect(analyser);
+    }
+    log(`the analyser stopped and was replaced (${stops} in a row)`);
+    if (stops <= MOST_STOPS || kind === 'none') return;
+    stops = 0;
+    stop();
+    onEnded('The sound analysis kept stopping. Start the sound again, or reload the page.');
+  }
+
   // Builds the context and analyser once; a failed attempt leaves nothing behind, so the
   // next call starts over. A browser holds a context still until the page has been
   // clicked: a start that a click led to waits for it to run, and one that came unasked
@@ -113,23 +161,13 @@ export function createCapture({ onFrames, onEnded, onTrack = () => {}, log }) {
       let node;
       try {
         await fresh.audioWorklet.addModule(import.meta.env.BASE_URL + 'audio/analyser.worklet.js');
-        node = new AudioWorkletNode(fresh, 'pulsr-analyser', {
-          numberOfInputs: 1,
-          numberOfOutputs: 1,
-          outputChannelCount: [1],
-          channelCount: 2,
-          channelCountMode: 'explicit',
-          channelInterpretation: 'speakers',
-        });
+        node = makeAnalyser(fresh);
       } catch (error) {
         fresh.close().catch(() => {});
         throw error;
       }
       context = fresh;
       analyser = node;
-      analyser.port.onmessage = onMessage;
-      // The analyser only runs while it leads somewhere; this path is silent.
-      analyser.connect(new GainNode(context, { gain: 0 })).connect(context.destination);
       monitor = new GainNode(context, { gain: audible ? 0.25 : 0 });
       monitor.connect(context.destination);
       log(
@@ -287,13 +325,22 @@ export function createCapture({ onFrames, onEnded, onTrack = () => {}, log }) {
     }
   }
 
-  // Moves to another input while one is in use, which stays if the new one is refused.
+  // Moves to another input while one is in use, which stays if the new one is refused. A
+  // switch overtaken while the browser asks, by a stop, another start or a later switch,
+  // lets the new input go again.
   async function switchInput(deviceId) {
+    const ask = ++switches;
+    const from = stream;
     let granted;
     try {
       granted = await navigator.mediaDevices.getUserMedia(inputOptions(deviceId));
     } catch (error) {
       return refused(error);
+    }
+    if (ask !== switches || kind !== 'microphone' || stream !== from) {
+      for (const track of granted.getTracks()) track.stop();
+      log('input switch dropped: the sound changed while the browser asked');
+      return { ok: false, why: 'cancelled' };
     }
     stop();
     try {

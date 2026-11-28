@@ -32,6 +32,13 @@ export function startTestSignal(context, bus) {
   let step = 0;
   let next = context.currentTime + 0.1;
   const schedule = () => {
+    // Steps whose time went by while the timer was held back, as it is for a page out of
+    // sight, are skipped rather than all played at once.
+    const missed = Math.floor((context.currentTime - next) / sixteenth);
+    if (missed > 0) {
+      step += missed;
+      next += missed * sixteenth;
+    }
     while (next < context.currentTime + 0.25) {
       const s = step % 16;
       const bar = Math.floor(step / 16);

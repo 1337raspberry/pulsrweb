@@ -6,6 +6,8 @@ import { BANDS, CHANNELS, FRAME_RATE, FilterBank } from './filter-bank.js';
 import { LevelMapper } from './level-mapper.js';
 
 const WIDTH = BANDS * CHANNELS;
+// Further from zero than any sound gets, even well past full scale (+24 dBFS).
+const MOST_SAMPLE = 16;
 
 class PulsrAnalyser extends AudioWorkletProcessor {
   constructor() {
@@ -43,14 +45,19 @@ class PulsrAnalyser extends AudioWorkletProcessor {
     const count = Math.min(left.length, right.length);
 
     let peak = 0;
+    let sound = true;
     for (let n = 0; n < count; n++) {
       const a = Math.abs(left[n]);
       const b = Math.abs(right[n]);
+      // False for a sample that is not a number, as well as for one too far out.
+      if (!(a <= MOST_SAMPLE && b <= MOST_SAMPLE)) sound = false;
       if (a > peak) peak = a;
       if (b > peak) peak = b;
     }
-    // A block with a sample that is not a number is heard as silence.
-    if (!(peak < Infinity)) {
+    // A block with a sample that is not a number, or one no sound could make, is heard as
+    // silence: one such sample would stop the filters for good, or hold the running peak
+    // up for minutes.
+    if (!sound) {
       left = this.silence;
       right = this.silence;
       peak = 0;

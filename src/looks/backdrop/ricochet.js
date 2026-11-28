@@ -29,7 +29,9 @@ export default {
   build: ({ renderer, resolution, uv, background, stops }) => {
     const diorama = createDiorama({ renderer, resolution, uv, fov: FOV, near: 1, far: 30 });
     const { scene, camera } = diorama;
-    scene.backgroundNode = background;
+    // The colour itself, which the palette changes in place: given the node, the renderer
+    // would make a mesh to paint it with for every scene built and keep them all.
+    scene.background = background.value;
     camera.position.set(0, 0, BACK);
 
     const most = FIGURES * CORNERS * (COPIES + 1);

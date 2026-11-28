@@ -17,15 +17,17 @@ const BUILT = path.join(HERE, '..', 'dist');
 // and the analyser's worklet both need.
 const SCHEME = 'app';
 const HOME = `${SCHEME}://pulsr/`;
-// `--dev` shows the page from Vite's dev server instead, for working on it.
-const DEV = process.argv.includes('--dev');
+// `--dev` shows the page from Vite's dev server instead, for working on it. A packaged app
+// ignores it, so that nothing else answering on that port is taken for the app's page.
+const DEV = !app.isPackaged && process.argv.includes('--dev');
 const START = DEV ? 'http://localhost:8137/' : HOME;
 // `--osc-local` hears OSC from this computer alone, which no firewall has to allow.
 const OSC_HOST = process.argv.includes('--osc-local') ? '127.0.0.1' : undefined;
 // What the page may ask for: sound inputs and capture, the full screen, the clipboard for
-// copying a link, and MIDI controllers. A request for controllers arrives under the name
-// of the wider one, for system exclusive messages, though the page asks for none of those.
-const ALLOWED = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write', 'midi', 'midiSysex']);
+// copying a link, MIDI controllers, and a screen kept awake while performing. A request
+// for controllers arrives under the name of the wider one, for system exclusive messages,
+// though the page asks for none of those.
+const ALLOWED = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write', 'midi', 'midiSysex', 'screen-wake-lock']);
 
 const ours = (url) => typeof url === 'string' && url.startsWith(START);
 
@@ -50,7 +52,9 @@ function wire() {
   if (!DEV) protocol.handle(SCHEME, serve);
 
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
-    callback(ours(details.requestingUrl) && ALLOWED.has(permission));
+    // Sound inputs only: a request that would open a camera as well is refused.
+    const camera = permission === 'media' && (details.mediaTypes ?? []).includes('video');
+    callback(ours(details.requestingUrl) && ALLOWED.has(permission) && !camera);
   });
 
   // The page's request to share a screen. A share has to carry a picture, so it gets the
@@ -61,24 +65,31 @@ function wire() {
   });
 }
 
-// What is listening for OSC, while the page has asked for it.
+// What is listening for OSC, while the page has asked for it, and a count of the requests
+// to listen or to stop, by which a port that opens after a later request is closed again.
 let listening = null;
+let requests = 0;
 
 function closeOsc() {
+  requests += 1;
   listening?.close();
   listening = null;
 }
 
 // Listens on `port` and sends the messages meant for pulsr on to `page`. Resolves to
-// { ok, port }, or { ok: false, why } where the port cannot be had.
+// { ok, port }, or { ok: false, why } where the port cannot be had or a later request
+// came in while it was opening.
 async function hearOsc(port, page) {
   closeOsc();
+  const request = requests;
   const result = await listenOsc(port, (message) => {
     if (!page.isDestroyed() && message.address.startsWith('/pulsr/')) page.send('osc', message);
   }, OSC_HOST);
+  if (request !== requests) {
+    if (result.ok) result.close();
+    return { ok: false, why: 'replaced by a later request' };
+  }
   if (!result.ok) return result;
-  // A later request may have come in while this one was opening its port.
-  closeOsc();
   listening = result;
   return { ok: true, port };
 }
@@ -121,14 +132,29 @@ function open() {
   window.loadURL(START);
 }
 
-app.whenReady().then(() => {
+// One app at a time: starting it again brings the window that is open to the front.
+const first = app.requestSingleInstanceLock();
+if (!first) app.quit();
+
+app.on('second-instance', () => {
+  const [window] = BrowserWindow.getAllWindows();
+  if (!window) {
+    open();
+    return;
+  }
+  if (window.isMinimized()) window.restore();
+  window.focus();
+});
+
+if (first) app.whenReady().then(() => {
   wire();
   // The addresses other devices reach this computer at, for the page to show a sender.
   ipcMain.handle('osc:addresses', (event) => (ours(event.senderFrame?.url)
     ? Object.values(os.networkInterfaces()).flat().filter((at) => at && at.family === 'IPv4' && !at.internal).map((at) => at.address)
     : []));
   ipcMain.handle('osc:listen', (event, port) => (ours(event.senderFrame?.url) ? hearOsc(port, event.sender) : { ok: false, why: 'not allowed' }));
-  ipcMain.handle('osc:close', () => {
+  ipcMain.handle('osc:close', (event) => {
+    if (!ours(event.senderFrame?.url)) return { ok: false, why: 'not allowed' };
     closeOsc();
     return { ok: true };
   });

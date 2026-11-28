@@ -87,10 +87,24 @@ export function createPanel({ values, onChange, onResetView, onCopyLook, onWild,
     explain(slotList.element, 'the looks you have kept. picking one puts it on. keys 1 to 0 put on the first ten, and shift with the key keeps the current look in that slot. the left and right arrows go back and forward through them');
   }
   listSlots();
+  // The slot a name is being typed for, while the name field has focus: a look put on
+  // meanwhile neither takes the name nor wipes it.
+  let renaming = 0;
   const naming = bankFolder.addBinding(banked, 'name', { label: 'name' }).on('change', (event) => {
-    if (!refreshing && banked.slot) bank.onRename(banked.slot, event.value);
+    const slot = renaming || banked.slot;
+    if (!refreshing && slot) bank.onRename(slot, event.value);
   });
   explain(naming.element, 'what the picked slot is called: type another name and press enter');
+  naming.element.addEventListener('focusin', () => { renaming = banked.slot; });
+  // Left, the field shows the name of the slot that is picked now.
+  naming.element.addEventListener('focusout', () => {
+    renaming = 0;
+    const was = refreshing;
+    refreshing = true;
+    banked.name = slots[banked.slot - 1]?.name ?? '';
+    naming.refresh();
+    refreshing = was;
+  });
   bankFolder.addButton({ title: 'keep as new' }).on('click', () => bank.onNew()).element.title = 'keeps the current look in the first empty slot';
   const over = bankFolder.addButton({ title: 'keep over this slot' }).on('click', () => banked.slot && bank.onSave(banked.slot));
   over.element.title = 'replaces the picked slot’s look with the current one';
@@ -104,7 +118,7 @@ export function createPanel({ values, onChange, onResetView, onCopyLook, onWild,
     refreshing = true;
     slots = next;
     banked.slot = slots[on - 1] ? on : 0;
-    banked.name = slots[banked.slot - 1]?.name ?? '';
+    if (!renaming) banked.name = slots[banked.slot - 1]?.name ?? '';
     listSlots();
     naming.disabled = over.disabled = drop.disabled = !banked.slot;
     naming.refresh();
@@ -145,8 +159,15 @@ export function createPanel({ values, onChange, onResetView, onCopyLook, onWild,
     return button;
   };
   press('performance mode', 'fills the screen and keeps everything else off the picture. shift+F, and esc to leave', () => control.onPerformance());
-  press('blackout', 'fades the picture to black and back. the X key', () => control.onBlackout());
-  press('freeze', 'holds the picture still, and lets it go. the Z key', () => control.onFreeze());
+  // The buttons that switch something show whether it is on.
+  const switches = {
+    blackout: press('blackout', 'fades the picture to black and back. the X key', () => control.onBlackout()),
+    freeze: press('freeze', 'holds the picture still, and lets it go. the Z key', () => control.onFreeze()),
+  };
+  const showSwitches = (on) => {
+    for (const [name, button] of Object.entries(switches)) button.element.querySelector('button')?.setAttribute('aria-pressed', String(!!on[name]));
+  };
+  showSwitches({});
   const connect = press('connect midi', 'listens to a midi controller: its pads put on the bank’s slots, and anything else can be tied below', async () => {
     connect.title = await control.onConnect();
   });
@@ -196,8 +217,9 @@ export function createPanel({ values, onChange, onResetView, onCopyLook, onWild,
   });
   explain(box.element, 'this look as text: copy it out, or paste another in and press enter');
   // The camera moves without the panel hearing of it, so the text is brought up to date as
-  // the box is entered.
+  // the box is entered, and as it is left, since it is not changed while it is in use.
   box.element.addEventListener('focusin', () => showLook());
+  box.element.addEventListener('focusout', () => showLook());
   function showLook() {
     if (written.look === lookText()) return;
     const was = refreshing;
@@ -218,7 +240,8 @@ export function createPanel({ values, onChange, onResetView, onCopyLook, onWild,
     refreshing = true;
     try {
       Object.assign(model, values);
-      written.look = lookText();
+      // Text being typed or pasted into the box stays until it is put on or the box is left.
+      if (!box.element.contains(document.activeElement)) written.look = lookText();
       if (model.palette !== listed) {
         pane.remove(bindings.get('colours'));
         bindings.set('colours', bind(pane, COLOURS, basics.indexOf(COLOURS)));
@@ -244,5 +267,5 @@ export function createPanel({ values, onChange, onResetView, onCopyLook, onWild,
   };
 
   hide();
-  return { show, hide, toggle, refresh, showBank, showAuto, showMidi, showLearn };
+  return { show, hide, toggle, refresh, showBank, showAuto, showMidi, showLearn, showSwitches };
 }

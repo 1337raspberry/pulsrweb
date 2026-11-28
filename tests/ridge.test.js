@@ -48,6 +48,25 @@ test('levels fall to exactly zero when the source stops', () => {
   expect(r.peak).toBe(0);
 });
 
+test('a frame that is not a number does not stay in the levels', () => {
+  const spoilt = {
+    read(t, out) {
+      out.fill(t >= 0.5 && t < 0.55 ? NaN : 1);
+      return true;
+    },
+  };
+  const r = new Ridge({ ...PARAMS });
+  const clean = new Ridge({ ...PARAMS });
+  run(r, 2, spoilt);
+  run(clean, 2, steady(1));
+  expect(r.levels.every(Number.isFinite)).toBe(true);
+  expect(r.grained.every(Number.isFinite)).toBe(true);
+  for (let k = 0; k < r.capacity; k++) expect(r.historyRow(k).every(Number.isFinite)).toBe(true);
+  // Back where the levels would have been without it.
+  expect(r.peak).toBeGreaterThan(0.9);
+  for (let k = 0; k < r.levels.length; k++) expect(r.levels[k]).toBeCloseTo(clean.levels[k], 3);
+});
+
 test('setParams rebuilds tables only when their inputs change', () => {
   const r = new Ridge({ ...PARAMS });
   const axis = r.axis.slice();

@@ -19,16 +19,19 @@ export default {
     // climbs here, in world units of height per world unit along the row.
     const raised = (i) => c.place(c.alongAt(i), c.row.heightAt(i).mul(c.row.rise)).sub(c.place(c.alongAt(i), float(0))).length();
     const step = c.place(c.alongAt(after), float(0)).sub(c.place(c.alongAt(before), float(0))).length().max(1e-4);
-    const slope = varying(raised(after).sub(raised(before)).div(step));
-    const pace = varying(step.div(float(after.sub(before)).max(1)));
-    const height = varying(raised(c.index));
+    // A drip cell's width comes from the row's height scale, so the paint keeps its
+    // proportions. These travel four to a varying: a device hands on only so many.
+    const laid = varying(vec4(raised(after).sub(raised(before)).div(step), step.div(float(after.sub(before)).max(1)), raised(c.index), c.row.rise.mul(0.04).clamp(0.05, 0.35)));
+    const slope = laid.x;
+    const pace = laid.y;
+    const height = laid.z;
+    const unit = laid.w;
     const lineWorld = varying(modelWorldMatrix.mul(vec4(c.place(along, c.level.mul(c.row.rise)), 1)).xyz);
-    // A drip cell's width, from the row's height scale so the paint keeps its proportions.
-    const unit = varying(c.row.rise.mul(0.04).clamp(0.05, 0.35));
-    const serial = varying(seedOf(c.row)).round();
-    // How far the paint has had to run: a row is laid on as it is cut, and its drips have
-    // mostly run within a few rows.
-    const ran = varying(exp(c.row.depth.add(0.5).div(RUN).negate()).oneMinus());
+    // The row's seed, and how far the paint has had to run: a row is laid on as it is cut,
+    // and its drips have mostly run within a few rows.
+    const aged = varying(vec2(seedOf(c.row), exp(c.row.depth.add(0.5).div(RUN).negate()).oneMinus()));
+    const serial = aged.x.round();
+    const ran = aged.y;
 
     // On the curtain: world units along the row, and down from the line.
     const X = c.pointIndex.mul(pace);

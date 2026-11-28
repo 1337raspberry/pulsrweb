@@ -3,7 +3,7 @@
 // the tips, dying down to a line of glowing embers as the row ages. On a light background
 // the fire is drawn in ink.
 import { DoubleSide, InstancedMesh, MeshBasicNodeMaterial } from 'three/webgpu';
-import { exp, float, fwidth, max, min, mix, mx_noise_float, positionGeometry, select, smoothstep, varying, vec2, vec3 } from 'three/tsl';
+import { exp, float, fwidth, max, min, mix, mx_noise_float, positionGeometry, select, smoothstep, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { keepBrightest, random, seedOf, signal, smoothLevel } from '../lib/line-kit.js';
 
 // Fire's own colours, linear: the root, brighter than white so a bloom filter takes it up;
@@ -49,18 +49,23 @@ export default {
     // A small tongue's width in world units, from the row's own height scale, so the fire
     // keeps its proportions at any height setting; and the world length of a step along the
     // row at its foot, so tongues keep their width on long rows (a record's rim) and short.
-    const unit = varying(c.row.rise.mul(0.05).clamp(0.08, 0.45));
+    const unitAt = c.row.rise.mul(0.05).clamp(0.08, 0.45);
     const before = max(c.index.sub(1), 0);
     const after = min(c.index.add(1), c.points - 1);
     const span = c.place(c.alongAt(after), float(0)).sub(c.place(c.alongAt(before), float(0))).length().max(1e-4);
-    const pace = varying(span.div(float(after.sub(before)).max(1)));
-    // How steeply the line climbs here, in world units of height per world unit along.
-    const slope = varying(c.row.heightAt(after).sub(c.row.heightAt(before)).mul(c.row.rise).div(span));
-    const sheet = varying(top.sub(base));
-    const most = varying(tall);
-    const serial = varying(seedOf(c.row)).round();
+    // These travel packed, four and three to a varying: a device hands on only so many.
+    // The slope is how steeply the line climbs here, in world units of height per world
+    // unit along.
+    const laid = varying(vec4(unitAt, span.div(float(after.sub(before)).max(1)), c.row.heightAt(after).sub(c.row.heightAt(before)).mul(c.row.rise).div(span), top.sub(base)));
+    const kindled = varying(vec3(tall, seedOf(c.row), smoulder));
+    const unit = laid.x;
+    const pace = laid.y;
+    const slope = laid.z;
+    const sheet = laid.w;
+    const most = kindled.x;
+    const serial = kindled.y.round();
     const offset = serial.mul(0.731);
-    const burning = varying(smoulder);
+    const burning = kindled.z;
 
     // World units along the row and up the sheet. The flicker slows right down for
     // reduced motion.

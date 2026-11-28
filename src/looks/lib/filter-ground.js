@@ -15,6 +15,9 @@ export function handOn(output, groundAfter) {
   return output;
 }
 
+// The ground a filter handed on with its `output`, if it did.
+export const handedBy = (output) => handed.get(output);
+
 // The ground for a filter's input, as a function of a screen point. `context` is what the
 // filter's `build` was given.
 export function groundOf({ colour, ground, background }) {

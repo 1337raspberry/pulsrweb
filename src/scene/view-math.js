@@ -1,8 +1,9 @@
 // Pure helpers for the view, kept apart from three.js so they test without a GPU.
 
 // The canvas backing store in device pixels; the ratio is capped at 2 to bound fill cost.
-export function canvasSize(clientWidth, clientHeight, devicePixelRatio) {
-  const ratio = Math.min(devicePixelRatio || 1, 2);
+// `scale` is the share of that to draw at, each way, when a look is too heavy for all of it.
+export function canvasSize(clientWidth, clientHeight, devicePixelRatio, scale = 1) {
+  const ratio = Math.min(devicePixelRatio || 1, 2) * scale;
   return {
     width: Math.max(1, Math.round(clientWidth * ratio)),
     height: Math.max(1, Math.round(clientHeight * ratio)),

@@ -200,13 +200,14 @@ a.link { color: inherit; }
 #seek:focus-visible { outline: 1px solid var(--c1); outline-offset: 2px; }
 /* A long file or input name is cut short rather than pushing the keys off the line. */
 #what { max-width: 56ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#hint { color: var(--c3); }
+#hint, #standing { color: var(--c3); }
 .key b { color: var(--c1); margin-right: 1ch; }
 /* A key that switches something shows when it is on. */
 .key[aria-pressed="true"] { color: var(--c1); text-decoration: underline; text-underline-offset: 3px; }
 .key:hover, .key:focus-visible { color: var(--c1); outline: none; text-decoration: underline; text-underline-offset: 3px; }
 body.resting[data-view="live"] { cursor: none; }
-body.resting[data-view="live"] #status:not(.hold) { opacity: 0; }
+/* Faded, it takes no taps: they go through to the ridge. */
+body.resting[data-view="live"] #status:not(.hold) { opacity: 0; pointer-events: none; }
 /* Performance mode: the picture and nothing else, whatever the pointer does. */
 body.performing { cursor: none; }
 body.performing :is(#status, #tips, #controls, #help, #panel, #inputs, #list) { display: none !important; }
@@ -253,6 +254,8 @@ body:has(#panel:not([hidden])) #controls { max-height: calc(50vh - 12px); }
 
 /* What a setting does, in a bubble to the left of its label while the pointer is on it. */
 #controls .explained { cursor: help; }
+/* A button that switches something stays lit while it is on. */
+#controls button[aria-pressed="true"] { background-color: var(--tp-button-background-color-active); color: var(--c1); }
 #help {
   position: fixed; transform: translateY(-50%); max-width: min(260px, calc(100vw - 340px)); padding: 6px 10px;
   font-size: 12px; line-height: 1.4; color: var(--text); pointer-events: none; z-index: 2;

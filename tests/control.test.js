@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
 import { AUTO_DEFAULT, createAuto, readAuto } from '../src/auto.js';
 import { ACTIONS, readTarget, targets, valueAt } from '../src/control/targets.js';
-import { createMapping, createPresses, keyOf, readMidi } from '../src/control/midi.js';
+import { createMapping, createMidi, createPresses, keyOf, readMidi } from '../src/control/midi.js';
 import { routeOsc } from '../src/control/osc-route.js';
+import { createWaiting } from '../src/control/waiting.js';
 import { KEYS, MIDI, OSC, TIES, settingRows } from '../src/control/list.js';
 import { readFileSync } from 'node:fs';
 import dgram from 'node:dgram';
@@ -109,6 +110,53 @@ test('pads and program changes reach the bank until something else is learned', 
   expect(again.forget('do:roll')).toBe(1);
   expect(again.targetOf(readMidi([0x90, 36, 90]))).toBe('slot:1');
   expect(keyOf({ kind: 'cc', number: 7 })).toBe('cc 7');
+});
+
+// A browser hands each request for the controllers its own copy of them, and each copy
+// passes on every message. This one answers when told to, and refuses as often as asked.
+function midiHost({ refusals = 0 } = {}) {
+  const inputs = [];
+  let answer;
+  const asked = new Promise((resolve) => { answer = resolve; });
+  return {
+    inputs,
+    answer: () => answer(),
+    requests: 0,
+    async requestMIDIAccess() {
+      this.requests += 1;
+      await asked;
+      if (refusals-- > 0) throw new Error('not allowed');
+      const input = { name: 'pads', onmidimessage: null };
+      inputs.push(input);
+      return { inputs: new Map([['pads', input]]), onstatechange: null };
+    },
+  };
+}
+
+test('connecting twice at once opens the controllers once, so each message is heard once', async () => {
+  const host = midiHost();
+  const heard = [];
+  const midi = createMidi({ onMessage: (message) => heard.push(message), onDevices() {}, host });
+  const first = midi.connect();
+  const second = midi.connect();
+  host.answer();
+  expect(await Promise.all([first, second])).toEqual([true, true]);
+  expect(host.requests).toBe(1);
+  for (const input of host.inputs) input.onmidimessage?.({ data: [0x90, 36, 100] });
+  expect(heard).toEqual([readMidi([0x90, 36, 100])]);
+  // Once connected, the controllers are not asked for again.
+  expect(await midi.connect()).toBe(true);
+  expect(host.requests).toBe(1);
+});
+
+test('a refused connect can be asked again', async () => {
+  const host = midiHost({ refusals: 1 });
+  const midi = createMidi({ onMessage() {}, onDevices() {}, host });
+  host.answer();
+  expect(await midi.connect()).toBe(false);
+  expect(midi.connected).toBe(false);
+  expect(await midi.connect()).toBe(true);
+  expect(host.requests).toBe(2);
 });
 
 test('a button that sends a control change presses once on the way down', () => {
@@ -251,4 +299,19 @@ test('the README lists every key, osc address and setting of the control list', 
   for (const [key, does] of KEYS) expect(fold, key).toContain(`| \`${key}\` | ${does} |`);
   for (const entry of OSC) expect(fold, entry.address).toContain(`| \`${entry.takes ? `${entry.address} ${entry.takes}` : entry.address}\` | ${entry.does} |`);
   for (const row of settingRows()) expect(fold, row.name).toContain(`| \`${row.name}\` | ${row.label} | ${row.takes} |`);
+});
+
+test('changes that wait for a frame keep the newest of each kind, in the order they last came', () => {
+  const waiting = createWaiting();
+  expect(waiting.size).toBe(0);
+  waiting.put('set:rows', 'rows 40');
+  waiting.put('look', 'look a');
+  waiting.put('set:rows', 'rows 41');
+  waiting.put('set:tilt', 'tilt 2');
+  waiting.put('set:rows', 'rows 42');
+  expect(waiting.size).toBe(3);
+  expect(waiting.take()).toEqual(['look a', 'tilt 2', 'rows 42']);
+  // Taken, they are gone.
+  expect(waiting.size).toBe(0);
+  expect(waiting.take()).toEqual([]);
 });

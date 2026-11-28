@@ -13,6 +13,7 @@ import { createInputs } from './ui/inputs.js';
 import { createTransport } from './ui/transport.js';
 import { createDiagnostics } from './ui/diagnostics.js';
 import { createStage } from './scene/stage.js';
+import { createPace } from './scene/pace.js';
 import { HistoryRows } from './scene/history-rows.js';
 import { posterWidth } from './scene/view-math.js';
 import { createRidgeMesh, WIDTH as ROW_WIDTH } from './scene/ridge-mesh.js';
@@ -27,6 +28,7 @@ import { createAuto, readAuto } from './auto.js';
 import { readTarget, targets, valueAt } from './control/targets.js';
 import { createMapping, createMidi, createPresses, keyOf } from './control/midi.js';
 import { routeOsc } from './control/osc-route.js';
+import { createWaiting } from './control/waiting.js';
 import { findEntry } from './looks/index.js';
 import { createShared } from './looks/shared.js';
 import { createBackdrop } from './scene/backdrop.js';
@@ -202,6 +204,7 @@ const diagnostics = createDiagnostics({
 // live: the ridge alone, moving to what is shared, with a line of tips under it.
 // stopped: the ridge alone and silent, with the status line and its start button.
 function setView(view) {
+  const was = document.body.dataset.view;
   document.body.dataset.view = view;
   const staged = view === 'live' || view === 'stopped';
   // Dragging is for the ridge on its own.
@@ -210,6 +213,11 @@ function setView(view) {
     status.hide();
     setOptions(false);
     switchPerformance(false);
+  }
+  // A picture blacked out or held belongs to the music it was held over.
+  if (!staged || (was === 'live' && view !== 'live')) {
+    switchBlackout(false);
+    switchFreeze(false);
   }
   if (view !== 'live') inputs.close();
   if (view !== 'intro' && view !== 'asking') intro.hide();
@@ -223,14 +231,25 @@ function toCover() {
   if (stage) stage.showCover(TO_COVER_SECONDS);
 }
 
+// The line that says nothing can be drawn, once that is so. From then on the page starts
+// nothing, and the introduction says only this.
+let undrawable = '';
+
 function openIntro(options = {}) {
   setView('intro');
-  intro.open(options);
+  if (undrawable) intro.fail(undrawable);
+  else intro.open(options);
+}
+
+// Stops for good with `notice`: there is no picture to play to.
+function giveUp(notice) {
+  undrawable = notice;
+  openIntro();
 }
 
 function toLive(route) {
-  // A restart finds the camera where it was left.
-  const resumed = document.body.dataset.view === 'stopped';
+  // With the ridge already up, playing or stopped, the camera stays where it was left.
+  const resumed = onStage();
   setView('live');
   status.show(listening(route), STOP[route] ?? 'stop');
   showSourceKeys();
@@ -298,6 +317,11 @@ function setOptions(open) {
   else {
     panel?.hide();
     list?.hide();
+    // A learn left waiting would tie the next pad or knob moved, out of sight, for good.
+    if (learning) {
+      learning = null;
+      panel?.showLearn('learn');
+    }
   }
   document.body.classList.toggle('options', open);
 }
@@ -312,7 +336,7 @@ function toggleOptions() {
 
 // `payload` is what the source plays where it plays something of the visitor's: their files.
 async function begin(route, payload) {
-  if (starting) return;
+  if (starting || undrawable) return;
   starting = true;
   // A start from the introduction keeps it up, busy, while the browser asks.
   const asked = document.body.dataset.view === 'intro';
@@ -333,6 +357,9 @@ async function begin(route, payload) {
   } finally {
     starting = false;
   }
+  // A source can end while it starts, as a file the browser cannot play does; end() has
+  // already said why.
+  if (result.ok && capture.kind === 'none') return;
   if (result.ok) {
     toLive(route);
     if (result.waiting) awaitClick();
@@ -456,8 +483,7 @@ window.addEventListener('drop', async (event) => {
 function lost(info) {
   log(`graphics lost: ${info && info.message}`);
   end();
-  setView('intro');
-  intro.fail('The graphics stopped. Reload the page to start again.');
+  giveUp('The graphics stopped. Reload the page to start again.');
 }
 
 // What a change of preset leaves alone, beside the preset itself.
@@ -660,6 +686,8 @@ function unrollLook() {
   set('preset', before.values.preset, EVERYTHING);
   for (const s of SETTINGS) if (values[s.name] !== before.values[s.name]) set(s.name, before.values[s.name]);
   stage.setView(before.view);
+  // The look gone back to has a whole turn before a look that changes by itself replaces it.
+  autoTimer.reset();
 }
 
 function togglePause() {
@@ -692,7 +720,8 @@ async function copyLook() {
   const text = encode(values, viewNow());
   let notice = 'Look copied';
   try {
-    history.replaceState(null, '', location.origin + location.pathname + (text ? `#${text}` : ''));
+    // The address keeps what the page was opened with (?webgl and the like); only the look changes.
+    history.replaceState(null, '', location.pathname + location.search + (text ? `#${text}` : ''));
     await navigator.clipboard.writeText(lookText());
   } catch {
     notice = 'Could not copy: the look is in the box below';
@@ -705,15 +734,18 @@ async function copyLook() {
 // named in `kept` stay as they are.
 function openLook(look, kept = NOTHING) {
   applyLink(look, kept);
+  // Away from the ridge on its own, the look's view waits for the music; a look without
+  // one leaves none waiting.
+  if (!(stage && onStage())) linkView = look.view;
   if (!look.view) return;
   // A look that says where the camera stands holds it there: a camera that drifts has no
   // place of its own, and none would be kept with the look the next time it is written.
   if (values.drift) set('drift', false);
   if (stage && onStage()) stage.setView(look.view);
-  else linkView = look.view;
 }
 
-// Puts on the look pasted into the options, keeping the one it replaces for Shift+R.
+// Puts on the look pasted into the options, keeping the one it replaces for Shift+R. As a
+// slot does, it leaves the settings that are about this device as they are.
 function pasteLook(text) {
   const look = readLook(text);
   if (!look) {
@@ -722,7 +754,8 @@ function pasteLook(text) {
     return;
   }
   remember();
-  openLook(look);
+  openLook(look, STICKY);
+  autoTimer.reset();
 }
 
 // Not every browser can fill the screen with a page (an iPhone's cannot).
@@ -734,8 +767,8 @@ function fullScreen() {
 // ---- the bank, and looks that change by themselves -----------------------------------
 
 const SETTING = new Map(SETTINGS.map((s) => [s.name, s]));
-// What a look from the bank leaves alone: the settings that are about this device and
-// this sitting rather than about the look.
+// What a look put on from the bank, a paste or a link leaves alone: the settings that are
+// about this device and this sitting rather than about the look.
 const STICKY = new Set(SETTINGS.filter((s) => s.sticky).map((s) => s.name));
 const bank = createBank(prefs.get('bank', []));
 // The slot whose look was last put on or kept, for stepping on from; 0 before any.
@@ -752,7 +785,13 @@ function loadSlot(n) {
   const kept = bank.get(n);
   const look = kept && readLook(kept.look);
   if (!look) {
-    notify(`Slot ${n} is empty`);
+    // A slot can hold a look from another version that this one cannot read. Stepping
+    // through the bank goes on past it.
+    if (kept) {
+      slotOn = n;
+      panel?.showBank(bank.slots(), slotOn);
+    }
+    notify(kept ? `Slot ${n} holds a look this version cannot put on` : `Slot ${n} is empty`);
     return;
   }
   remember();
@@ -867,7 +906,13 @@ let awake = null;
 async function stayAwake(on) {
   try {
     if (on && !awake) {
-      awake = await navigator.wakeLock.request('screen');
+      const hold = await navigator.wakeLock.request('screen');
+      // The mode may have ended, or another hold been taken, while this one was asked for.
+      if (!performing || awake) {
+        hold.release();
+        return;
+      }
+      awake = hold;
       awake.addEventListener('release', () => { awake = null; });
     } else if (!on && awake) {
       await awake.release();
@@ -897,9 +942,10 @@ function switchPerformance(on = !performing) {
   }
 }
 
-// Esc takes the page off the full screen without telling it: that ends the mode too.
+// Esc takes the page off the full screen without telling it, whoever filled the screen:
+// that ends the mode too.
 document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement && performing && filledScreen) {
+  if (!document.fullscreenElement && performing) {
     filledScreen = false;
     switchPerformance(false);
   }
@@ -909,15 +955,29 @@ document.addEventListener('visibilitychange', () => {
   if (performing && document.visibilityState === 'visible') stayAwake(true);
 });
 
+// Blackout and freeze are for the ridge on its own, where the status line can say they are on.
 function switchBlackout(on = !document.body.classList.contains('blackout')) {
+  if (on && !onStage()) return;
   document.body.classList.toggle('blackout', on);
+  showHeld();
 }
 
 // Set while the picture is held as it was: nothing moves and nothing is drawn.
 let frozen = false;
 
 function switchFreeze(on = !frozen) {
+  if (on && !onStage()) return;
   frozen = on;
+  showHeld();
+}
+
+// While the picture is blacked out or held, the status line says so and how to undo it,
+// whatever else it says meanwhile. In performance mode it stays off the picture with the rest.
+function showHeld() {
+  const blackout = document.body.classList.contains('blackout');
+  const lines = [blackout && 'Blackout. Press X to bring the picture back.', frozen && 'Frozen. Press Z to carry on.'];
+  status.stand(lines.filter(Boolean).join(' '));
+  panel?.showSwitches({ blackout, freeze: frozen });
 }
 
 // ---- control from outside: a controller's pads and knobs, and messages ---------------
@@ -1050,6 +1110,8 @@ async function learnMidi(target) {
   }
   const failed = await connectMidi();
   if (failed) return failed;
+  // Options closed while the browser asked leave nothing waiting.
+  if (!optionsOpen) return 'learn';
   learning = target;
   return 'move a control… (press to cancel)';
 }
@@ -1068,7 +1130,9 @@ if (prefs.get('midiOn', false)) midi.allowed().then((ok) => ok && midi.connect()
 
 // The desktop app's side of the page, where there is one: it listens on the network.
 const desktop = window.pulsrDesktop ?? null;
-const osc = { on: prefs.get('osc', false), port: prefs.get('oscPort', 9000), why: '' };
+// The port kept from an earlier visit, where it is one that can be listened on.
+const keptPort = prefs.get('oscPort', 9000);
+const osc = { on: prefs.get('osc', false), port: Number.isInteger(keptPort) && keptPort >= 1024 && keptPort <= 65535 ? keptPort : 9000, why: '' };
 
 async function listenOsc(change = {}) {
   if (!desktop) return;
@@ -1082,15 +1146,30 @@ async function listenOsc(change = {}) {
   list?.refresh();
 }
 
+// Settings and looks asked for by message since the last frame: each setting is set once
+// a frame, to the newest value sent, and one look is put on.
+const waiting = createWaiting();
+
+function applyWaiting() {
+  for (const change of waiting.take()) change();
+}
+
 function onOsc({ address, args }) {
+  // A message that arrives after "osc in" was switched off is not acted on.
+  if (!osc.on) return;
   heard.osc = `${address} ${args.join(' ')}`.slice(0, 48);
   const asked = routeOsc(address, args);
   if (!asked || !stage) return;
-  if ('switch' in asked) SWITCHES[asked.switch](asked.on);
-  else if ('save' in asked) saveSlot(asked.save);
-  else if ('look' in asked) pasteLook(asked.look);
-  else if ('set' in asked) setTo(asked.set, asked.value);
-  else run(asked.run, asked.amount);
+  if ('look' in asked) waiting.put('look', () => pasteLook(asked.look));
+  else if ('set' in asked) waiting.put(`set:${asked.set}`, () => setTo(asked.set, asked.value));
+  else {
+    // Anything else is done at once, after what was sent before it: a slot kept straight
+    // after a setting was sent keeps that setting.
+    applyWaiting();
+    if ('switch' in asked) SWITCHES[asked.switch](asked.on);
+    else if ('save' in asked) saveSlot(asked.save);
+    else run(asked.run, asked.amount);
+  }
 }
 
 if (desktop) {
@@ -1113,10 +1192,20 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 // How fast the hold on the picture moves to a new value, in seconds of hold a second.
 const HOLD_EASE = 0.5;
 let lastStamp = 0;
+// Lowers the resolution under a look that is too heavy to keep the picture moving.
+const pace = createPace();
+// A resolution asked for, put on as the next frame starts: a change of resolution resizes
+// the canvas, which wipes it, so it is made before a frame is drawn rather than after.
+let scaleDue = null;
 
 function frame(stamp) {
+  if (waiting.size > 0) applyWaiting();
   if (turned.size > 0) applyTurned();
-  if (frozen) return;
+  if (frozen) {
+    // A resize wipes the canvas, so the held picture is drawn again as it was when held.
+    if (stage.takeResized()) stage.render(lastStamp, shared.updateCamera);
+    return;
+  }
   const idle = capture.kind === 'none';
   // Before anything has played the ridge moves to its made-up signal; once stopped it is silent.
   const made = idle && document.body.dataset.view !== 'stopped';
@@ -1132,6 +1221,12 @@ function frame(stamp) {
   lastStamp = stamp;
   ring.hold += Math.min(Math.max(hold - ring.hold, -step * HOLD_EASE), step * HOLD_EASE);
   if (!held) ridge.advance(stamp / 1000, made ? demo : idle ? quiet : ring);
+  // A new look starts at full resolution, whatever the last one needed.
+  if ((staleLook || staleFilters) && pace.reset()) scaleDue = 1;
+  if (scaleDue !== null) {
+    stage.setScale(scaleDue);
+    scaleDue = null;
+  }
   if (staleLook) applyLook();
   if (staleFilters) applyFilters();
   const seconds = stamp / 1000;
@@ -1152,6 +1247,11 @@ function frame(stamp) {
   // The camera's uniforms are written once it has moved for this frame.
   stage.render(stamp, shared.updateCamera);
   stats.paints += 1;
+  const share = document.visibilityState === 'visible' ? pace.feed(step * 1000) : null;
+  if (share !== null) {
+    scaleDue = share;
+    log(`frames were slow: drawing at ${Math.round(share * 100)}% of full resolution until the look changes`);
+  }
 }
 
 function showStats() {
@@ -1166,6 +1266,7 @@ function showStats() {
     sampleRate: capture.context ? capture.context.sampleRate : 0,
     holdMs: ring.hold * 1000,
     heardAfterMs: capture.heardAfter * 1000,
+    scale: pace.scale,
   });
 
   // A share that delivers nothing but zeros gets a line of direction.
@@ -1202,7 +1303,7 @@ if (link.view && values.drift) set('drift', false);
 if (Object.keys(link.values).length === 0 && !link.view) set('drift', true);
 // A link pasted into this tab changes only the fragment, which does not reload the page.
 window.addEventListener('hashchange', () => {
-  openLook(decode(location.hash.slice(1)));
+  openLook(decode(location.hash.slice(1)), STICKY);
 });
 toCover();
 $('panel').hidden = !query.has('debug');
@@ -1223,8 +1324,7 @@ try {
   stage = await createStage(canvas, { forceWebGL: query.has('webgl'), onLost: lost });
 } catch (error) {
   log(`graphics did not start: ${error && error.message}`);
-  setView('intro');
-  intro.fail('This browser could not start its graphics, so there is nothing to draw the ridge with.');
+  giveUp('This browser could not start its graphics, so there is nothing to draw the ridge with.');
 }
 if (stage) start();
 
@@ -1322,8 +1422,9 @@ function start() {
     if (event.key === 'Escape') list.hide();
     // While performing, the keys that would put something over the picture do nothing.
     if (performing && 'pdio'.includes(key)) return;
-    // A hotkey on a focused list replaces the list's own jump to a matching entry.
-    if (key.length === 1 && 'tgrpfvdsqonibaxz'.includes(key) && event.target instanceof HTMLSelectElement) {
+    // A hotkey on a focused list replaces the list's own jump to a matching entry: a number
+    // key would otherwise put on a slot and then jump the list to an entry such as 4am.
+    if ((slot || (key.length === 1 && 'tgrpfvdsqonibaxz[]'.includes(key))) && event.target instanceof HTMLSelectElement) {
       event.preventDefault();
       event.target.blur();
     }

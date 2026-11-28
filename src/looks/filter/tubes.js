@@ -1,7 +1,7 @@
 // Every line becomes a glass tube of neon on a dark wall: a white-hot core, coloured glass
 // either side of it, and a soft haze round it that swells with the bass.
 // A backdrop stays on the wall, dimmed, and only the ridge's own lines light up.
-import { clamp, float, max, mix, vec3, vec4 } from 'three/tsl';
+import { clamp, float, max, mix, rtt, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
@@ -24,7 +24,10 @@ export default {
     // Its colour is the line's own, at full strength; on a light palette the glass is white,
     // as unlit tubes look by day.
     const own = mix(fullHue(colour.rgb, behind), vec3(1), light.mul(0.85));
-    const marks = vec4(own.mul(core), core);
+    // The blur and the bloom both read the marks from a texture. Given a bare node each
+    // would draw one of its own and never free it, so one is made here for both, and freed
+    // with the rest.
+    const marks = rtt(vec4(own.mul(core), core));
     // The glass: each line spread to a few pixels across, keeping the colour of the tube
     // nearest.
     const spread = gaussianBlur(marks, 1, 2, { resolutionScale: 0.5 });
@@ -38,6 +41,6 @@ export default {
     const shine = haze.rgb.mul(hue.add(0.2)).mul(0.6);
     const output = handOn(vec4(wall(uv).add(tube).add(shine), 1), wall);
 
-    return { output, dispose: () => { spread.dispose(); haze.dispose(); } };
+    return { output, dispose: () => { spread.dispose(); haze.dispose(); marks.dispose(); } };
   },
 };

@@ -108,7 +108,9 @@ export default {
   build: ({ renderer, resolution, uv, background, stops, light, signals }) => {
     const diorama = createDiorama({ renderer, resolution, uv, fov: FOV, near: 0.05, far: 60 });
     const { scene, camera } = diorama;
-    scene.backgroundNode = background;
+    // The colour itself, which the palette changes in place: given the node, the renderer
+    // would make a mesh to paint it with for every scene built and keep them all.
+    scene.background = background.value;
     // The corridor fades into the background's colour where the light gives out.
     const reach = uniform(REACH[0]);
     scene.fogNode = fog(background, rangeFogFactor(0.5, reach));

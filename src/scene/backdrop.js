@@ -16,24 +16,26 @@ export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer
   // into the veil rather than into the picture. `pictured` says whether there is a picture
   // at all, for a line style that would show the surroundings in itself.
   function set(entry) {
-    if (made) {
-      if (made.object) scene.remove(made.object);
-      made.dispose?.();
-      made = null;
-    }
-    if (picture) {
-      picture.renderTarget.dispose();
-      picture = null;
-    }
+    // The new backdrop is built before the old one is let go, so one that fails to build
+    // leaves the old in place.
+    const old = made;
+    const oldPicture = picture;
     // The renderer is handed on for a backdrop that draws a scene of its own into its picture.
     const context = { ...shared, resolution, pixelRatio, renderer, uv: uv() };
     made = entry.build ? entry.build(context) : {};
+    picture = null;
+    if (old) {
+      if (old.object) scene.remove(old.object);
+      old.dispose?.();
+    }
+    // The texture, and the material that drew into it.
+    if (oldPicture) oldPicture.dispose();
     const colour = made.colour ?? entry.colour?.(context);
     let ground = shared.background;
     if (colour) {
       // The picture's own coordinates run from the bottom left corner, as a texture's do;
       // the screen's run from the top left.
-      picture = rtt(colour);
+      picture = rtt(colour, null, null, { depthBuffer: false });
       ground = picture.sample(vec2(screenUV.x, screenUV.y.oneMinus())).rgb;
     }
     scene.backgroundNode = ground;

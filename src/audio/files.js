@@ -39,7 +39,14 @@ async function walk(entry, found) {
   const reader = entry.createReader();
   // A folder is read a batch at a time until a batch comes back empty.
   for (let batch = await batchOf(reader); batch.length > 0; batch = await batchOf(reader)) {
-    for (const inner of batch) await walk(inner, found);
+    for (const inner of batch) {
+      try {
+        await walk(inner, found);
+      } catch {
+        // A file or folder in it that cannot be read (a file kept online only, say) is
+        // passed over; the rest of the folder still plays.
+      }
+    }
   }
 }
 

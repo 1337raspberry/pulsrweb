@@ -81,7 +81,9 @@ export function readOsc(packet) {
 export function listenOsc(port, onMessage, host) {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) return Promise.resolve({ ok: false, why: 'not a port' });
   return new Promise((resolve) => {
-    const socket = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+    // Not shared with another program: one that holds the port already is reported, where
+    // sharing would leave one of the two hearing nothing.
+    const socket = dgram.createSocket('udp4');
     socket.once('error', (error) => {
       socket.close();
       resolve({ ok: false, why: error.code === 'EADDRINUSE' ? 'the port is in use' : error.code || 'error' });

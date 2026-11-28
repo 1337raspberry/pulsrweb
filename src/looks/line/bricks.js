@@ -55,11 +55,18 @@ export default {
     const previous = stack(columnOf(c.index), c.rowAt(c.row.k.add(1)));
     const top = c.place(c.alongAt(c.index).add(shift(c.index)), own.top);
     const topWorld = varying(modelWorldMatrix.mul(vec4(top, 1)).xyz);
-    const blockWorld = varying(own.block.mul(own.scale));
-    const blockHeight = varying(own.block.div(c.row.rise.max(1e-4)));
-    const count = varying(own.count);
-    const grown = varying(previous.count);
-    const x = varying(float(c.index).add(across(c.index))).add(0.5).div(COLUMN);
+    // New blocks flash for a moment when their column grows on a hit: on the live row while
+    // the hit lasts, and on rows cut on a kick as they leave.
+    const fresh = signal(c, 'hit').mul(exp(c.row.depth.negate()));
+    const kicked = c.row.born.beat.mul(exp(c.row.depth.div(c.u.speed.max(1e-3)).div(0.25).negate()));
+    // What the fragment needs of the stack, four to a varying: a device hands on only so many.
+    const stacked = varying(vec4(own.block.mul(own.scale), own.block.div(c.row.rise.max(1e-4)), own.count, previous.count));
+    const laid = varying(vec4(float(c.index).add(across(c.index)), seedOf(c.row), max(fresh, kicked), own.top.div(c.row.rise.max(1e-4))));
+    const blockWorld = stacked.x;
+    const blockHeight = stacked.y;
+    const count = stacked.z;
+    const grown = stacked.w;
+    const x = laid.x.add(0.5).div(COLUMN);
     const column = x.floor().min(COLUMNS - 1);
     const u = x.sub(column).clamp(0, 1);
     const down = positionWorld.sub(topWorld).length().div(blockWorld);
@@ -70,15 +77,11 @@ export default {
 
     // The block's colour: the tint at the block's height, a little lighter or darker for
     // each block on its own.
-    const seed = varying(seedOf(c.row)).round();
+    const seed = laid.y.round();
     const vary = random(seed, column.mul(61).add(block.max(0)).mod(4096));
     const level = block.add(0.5).mul(blockHeight);
     const base = c.tintOf({ t: clamp(level.div(GRADIENT_TOP), 0, 1), height: level }).mul(vary.sub(0.5).mul(0.22).add(1));
-    // New blocks flash for a moment when their column grows on a hit: on the live row while
-    // the hit lasts, and on rows cut on a kick as they leave.
-    const fresh = signal(c, 'hit').mul(exp(c.row.depth.negate()));
-    const kicked = c.row.born.beat.mul(exp(c.row.depth.div(c.u.speed.max(1e-3)).div(0.25).negate()));
-    const flash = varying(max(fresh, kicked)).mul(step(grown.sub(0.5), block));
+    const flash = laid.z.mul(step(grown.sub(0.5), block));
     const face = mix(base, mix(base, vec3(1), 0.6).mul(1.4), flash);
 
     // The bevel: each pixel's nearest edge of its block, and whether it is in the gap, on the
@@ -101,7 +104,7 @@ export default {
     const tiny = smoothstep(0.12, 0.35, aa);
     const painted = mix(tile, face.mul(0.92), tiny);
     const curtain = mix(c.ground, painted, c.fade.mul(inStack));
-    const topLevel = varying(own.top.div(c.row.rise.max(1e-4)));
+    const topLevel = laid.w;
     const edge = mix(c.tintOf({ t: clamp(topLevel.div(GRADIENT_TOP), 0, 1), height: topLevel }), vec3(1), 0.45);
     return {
       lift,

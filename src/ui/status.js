@@ -1,6 +1,7 @@
-// The status line along the bottom of the ridge: what is playing, an optional hint, the
-// button that stops or starts the sound, and the key buttons. The page's fading parts,
-// this line among them while sound plays, fade once the pointer has rested this long, in ms.
+// The status line along the bottom of the ridge: what is playing, an optional hint and a
+// standing line, the button that stops or starts the sound, and the key buttons. The
+// page's fading parts, this line among them while sound plays, fade once the pointer has
+// rested this long, in ms.
 const REST_AFTER_MS = 2500;
 
 const $ = (id) => document.getElementById(id);
@@ -16,11 +17,21 @@ export function createStatus({ onToggle }) {
     restTimer = setTimeout(() => document.body.classList.add('resting'), REST_AFTER_MS);
   }
 
+  // Held: a line with a hint or a standing line does not fade with the pointer.
+  const hold = () => $('status').classList.toggle('hold', !$('hint').hidden || !$('standing').hidden);
+
   function hint(text) {
     $('hint').textContent = text;
     $('hint').hidden = !text;
-    // Held: a line with a hint does not fade with the pointer.
-    $('status').classList.toggle('hold', !!text);
+    hold();
+  }
+
+  // A line that stays beside any passing hint for as long as what it says holds, until it
+  // is set to nothing.
+  function stand(text) {
+    $('standing').textContent = text;
+    $('standing').hidden = !text;
+    hold();
   }
 
   // `text` says what is going on and `label` what the stop or start button does next.
@@ -59,5 +70,5 @@ export function createStatus({ onToggle }) {
 
   $('end').addEventListener('click', () => onToggle());
 
-  return { show, say, hide, hint, stir, addKey };
+  return { show, say, hide, hint, stand, stir, addKey };
 }

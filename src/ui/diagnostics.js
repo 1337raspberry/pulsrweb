@@ -46,13 +46,13 @@ export function createDiagnostics({
   }
 
   // Shows the counts gathered since the last call.
-  function tick({ paints, frames, peak, lateMs, kind, sampleRate, holdMs = 0, heardAfterMs = 0 }) {
+  function tick({ paints, frames, peak, lateMs, kind, sampleRate, holdMs = 0, heardAfterMs = 0, scale = 1 }) {
     const now = performance.now();
     const span = (now - lastTick) / 1000;
     lastTick = now;
     $('stats').textContent =
       `source  ${kind}\n` +
-      `paint   ${(paints / span).toFixed(0)} fps   analysis ${(frames / span).toFixed(0)} frames/s   ` +
+      `paint   ${(paints / span).toFixed(0)} fps${scale < 1 ? ` at ${Math.round(scale * 100)}% size` : ''}   analysis ${(frames / span).toFixed(0)} frames/s   ` +
       `arriving ${lateMs.toFixed(1)} ms late\n` +
       `input   ${db(peak)}${sampleRate ? `   ${sampleRate} Hz` : ''}` +
       // For sound the page plays itself: when the speakers play it, and how far the picture waits.

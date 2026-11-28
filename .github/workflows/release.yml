@@ -7,9 +7,11 @@ name: Release
 #
 #   git tag v0.2.0 && git push origin v0.2.0
 #
-# The tag has to be the version in package.json with a `v` in front. A suffix after a
-# hyphen (v0.2.0-rc1) is allowed and marks the release as a pre-release. Running the
-# workflow by hand with a tag builds that tag again and replaces the files on its release.
+# The tag has to be the version in package.json with a `v` in front, suffix and all: a
+# version with a suffix after a hyphen (0.2.0-rc1, tagged v0.2.0-rc1) marks the release as
+# a pre-release, and its installers carry the whole version, so that the release without
+# the suffix counts as newer. Running the workflow by hand with a tag builds that tag
+# again and replaces the files on its release.
 #
 # What comes out:
 #   macOS    one .dmg that runs on Apple silicon and Intel
@@ -62,8 +64,7 @@ jobs:
       - name: Check the tag against package.json
         run: |
           version=$(jq -r .version package.json)
-          tagged=${TAG#v}
-          if [ "v$tagged" != "$TAG" ] || [ "${tagged%%-*}" != "$version" ]; then
+          if [ "$TAG" != "v$version" ]; then
             echo "::error::tag $TAG does not match version $version in package.json"
             exit 1
           fi

@@ -71,6 +71,19 @@ test('a file that is not a bank is not read as one', () => {
   expect(bank.get(5).name.length).toBe(40);
 });
 
+test('a slot another version kept stays kept, though this one cannot put it on', () => {
+  // Looks that name only an entry or a preset no longer offered, as an earlier version may
+  // have kept them, beside text that is not written as a look at all.
+  const old = [{ name: 'pipes', look: 'line=pipes' }, { name: 'sheet', look: 'preset=sheet' }, { name: 'x', look: 'nope' }];
+  const bank = createBank(old);
+  expect(bank.filled()).toEqual([1, 2]);
+  // Written back as they came, so the next save does not lose them.
+  expect(createBank(bank.slots()).slots()).toEqual(old.slice(0, 2));
+  // A bank's file brings them the same way, but a look kept from now on has to read.
+  expect(createBank().merge(old)).toBe(2);
+  expect(bank.put(3, 'line=pipes')).toBe(false);
+});
+
 test('merging keeps what is there and finds room for the rest', () => {
   const bank = createBank();
   bank.put(1, A, 'mine');

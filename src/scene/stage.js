@@ -6,9 +6,10 @@
 // them keeps the framing, so the ridge holds its size while its depth opens up.
 
 import { Color, PerspectiveCamera, RenderPipeline, Scene, Vector2, Vector3, WebGPURenderer } from 'three/webgpu';
-import { pass, rtt, screenUV, uniform } from 'three/tsl';
+import { pass, rtt, screenUV, uniform, vec4 } from 'three/tsl';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { WIDTH } from './ridge-mesh.js';
+import { handOn, handedBy } from '../looks/lib/filter-ground.js';
 import { TARGET_MARGIN, canvasSize, distanceFor, driftPose, mixPose, posterWidth, poseToPosition, positionToPose, roamedPose, safeView } from './view-math.js';
 
 const rad = (degrees) => (degrees * Math.PI) / 180;
@@ -31,12 +32,20 @@ const MIN_FRAMING = 5;
 const MAX_FRAMING = 70;
 // The camera's clip planes sit this far either side of the target.
 const CLIP_REACH = 80;
-const GLIDE_SECONDS = 0.6;
+// How long the camera takes to reach a view it is sent to, in seconds.
+const GLIDE_SECONDS = 0.35;
+// How long the lens takes between the cover's and the setting's, and between one setting
+// and another while the ridge is up, as when a look brings its own.
 const LENS_SECONDS = 2.4;
+const REFOCUS_SECONDS = 0.5;
 // How long the camera takes to reach the front view of a layout just switched to, and how
 // long the drift takes to reach its full sway, in seconds.
-const REHOME_SECONDS = 1.2;
+const REHOME_SECONDS = 0.5;
 const DRIFT_EASE_SECONDS = 4;
+// The most a move of the camera or its lens goes forward in one frame, in seconds. A look
+// being built holds the page still for a while; the move waits with it and is then seen
+// whole, where it would otherwise have ended unseen.
+const MOST_MOVE_STEP = 1 / 30;
 // How closely the camera keeps up with a ridge that leads it: the time it takes to close
 // most of a gap, in seconds.
 const LEAD_SECONDS = 0.25;
@@ -90,15 +99,35 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   const resolution = uniform(new Vector2(1, 1));
   const pixelRatio = uniform(1);
 
+  // The share of the screen's own resolution the picture is drawn at, each way.
+  let scale = 1;
+  // Set by a resize, which wipes the canvas, until takeResized() reads it.
+  let resized = false;
+
   // The backing store follows the CSS size; the stylesheet owns the CSS size.
   function resize() {
-    const size = canvasSize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio);
+    const size = canvasSize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio, scale);
     renderer.setPixelRatio(1);
     renderer.setSize(size.width, size.height, false);
     camera.aspect = size.width / size.height;
     camera.updateProjectionMatrix();
     resolution.value.set(size.width, size.height);
     pixelRatio.value = size.ratio;
+    resized = true;
+  }
+
+  // Whether the canvas has been resized, and so wiped, since this was last asked.
+  function takeResized() {
+    const was = resized;
+    resized = false;
+    return was;
+  }
+
+  // Draws at `share` of the full resolution from now on; the page stretches it to fit.
+  function setScale(share) {
+    if (share === scale) return;
+    scale = share;
+    resize();
   }
 
   new ResizeObserver(resize).observe(canvas);
@@ -159,12 +188,12 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   }
 
   function run(pose, seconds, once = false) {
-    const blend = seconds > 0 && !reducedMotion.matches ? { from: poseNow(), seconds } : null;
+    const blend = seconds > 0 && !reducedMotion.matches ? { from: poseNow(), seconds, spent: 0 } : null;
     script = { pose, blend, once, start: lastNow };
   }
 
-  // Sends the lens to the cover's or the setting's; `snap` skips the move.
-  function setLens(toFlat, snap = false) {
+  // Sends the lens to the cover's or the setting's, over `seconds`; `snap` skips the move.
+  function setLens(toFlat, snap = false, seconds = LENS_SECONDS) {
     flat = toFlat;
     const goal = flat ? COVER_FOV : liveFov;
     if (snap) {
@@ -172,7 +201,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
       fov = goal;
       place(pose);
     }
-    lens = goal === fov ? null : { from: fov, to: goal, start: lastNow };
+    lens = goal === fov ? null : { from: fov, to: goal, seconds, spent: 0 };
   }
 
   // The cover: the front pose, held until goLive(). The sleeve is seen through the long
@@ -257,8 +286,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   // src/looks/filter), each reading the one before as a texture. With none that do
   // anything, the scene is drawn straight to the canvas. `context` is what every filter
   // is given beside the picture.
-  // The scene is drawn into one pass for the stage's life; a pipeline is built over it
-  // while any filter is in use.
+  // The scene is drawn into a pass, and a pipeline built over it, while any filter is in use.
   let scenePass = null;
   let pipeline = null;
   // What the filters in use made beside their output: each `{ frame?, dispose? }`, and
@@ -266,31 +294,57 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   let filtering = [];
   let handovers = [];
   function setFilters(entries, context) {
-    for (const made of filtering) made.dispose?.();
-    for (const texture of handovers) texture.dispose?.();
-    filtering = [];
-    handovers = [];
+    // The new chain is built before the old one is let go, so a filter that fails to
+    // build leaves the picture as it was.
+    const old = [...filtering, ...handovers];
+    const release = () => { for (const made of old) made.dispose?.(); };
     const filters = entries.filter((entry) => entry.build);
     if (filters.length === 0) {
+      release();
+      filtering = [];
+      handovers = [];
+      // With no filter the scene goes straight to the canvas, and the pass's own picture
+      // of it, as large as the screen and antialiased, is given back.
       if (pipeline) pipeline.dispose();
       pipeline = null;
+      if (scenePass) scenePass.dispose();
+      scenePass = null;
       return;
     }
     scenePass ??= pass(scene, camera);
     let colour = scenePass.getTextureNode('output');
     let output = colour;
-    filters.forEach((entry, i) => {
-      // Each filter after the first reads the one before from a texture of its own, so a
-      // filter that bends the picture is not lost under the next.
-      if (i > 0) {
-        colour = rtt(output);
-        handovers.push(colour);
-      }
-      // A filter gives back its output node, or `{ output, frame?, dispose? }`.
-      const made = entry.build({ ...context, pass: scenePass, colour, depth: scenePass.getTextureNode('depth'), uv: screenUV, resolution, pixelRatio, renderer, scene, camera: context.camera, sceneCamera: camera });
-      output = made.isNode ? made : made.output;
-      if (!made.isNode) filtering.push(made);
-    });
+    const built = [];
+    const handed = [];
+    try {
+      filters.forEach((entry, i) => {
+        // Each filter after the first reads the one before from a texture of its own, so a
+        // filter that bends the picture is not lost under the next.
+        if (i > 0) {
+          // The same goes for the ground the one before hands on, which may be as much
+          // work as its picture: left as a formula, the next filter would work it out
+          // afresh at every point it asks about, several times a pixel.
+          const ground = handedBy(output)?.(screenUV);
+          if (ground && !ground.isUniformNode && !ground.isConstNode) {
+            const drawn = rtt(vec4(ground, 1), null, null, { depthBuffer: false });
+            handed.push(drawn);
+            handOn(output, (at) => drawn.sample(at).rgb);
+          }
+          colour = rtt(output, null, null, { depthBuffer: false });
+          handed.push(colour);
+        }
+        // A filter gives back its output node, or `{ output, frame?, dispose? }`.
+        const made = entry.build({ ...context, pass: scenePass, colour, depth: scenePass.getTextureNode('depth'), uv: screenUV, resolution, pixelRatio, renderer, scene, camera: context.camera, sceneCamera: camera });
+        output = made.isNode ? made : made.output;
+        if (!made.isNode) built.push(made);
+      });
+    } catch (error) {
+      for (const made of [...built, ...handed]) made.dispose?.();
+      throw error;
+    }
+    release();
+    filtering = built;
+    handovers = handed;
     pipeline ??= new RenderPipeline(renderer);
     pipeline.outputNode = output;
     pipeline.needsUpdate = true;
@@ -303,7 +357,8 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
 
   function setFov(degrees) {
     liveFov = degrees;
-    if (!flat) setLens(false);
+    // A lens already on its way from the cover's keeps the time it set out with.
+    if (!flat) setLens(false, false, lens ? lens.seconds : REFOCUS_SECONDS);
   }
 
   // Views are written as they would be through the setting's lens, whatever the camera has
@@ -376,9 +431,14 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   // called once the camera is where this frame sees from, before anything is drawn.
   function render(now = performance.now(), placed = null) {
     lastNow = now;
+    // The time since the last frame, in seconds, and as much of it as a move goes forward by.
+    const step = Math.min(Math.max((now - lastUpdate) / 1000, 0), 0.1);
+    const moved = Math.min(step, MOST_MOVE_STEP);
+    lastUpdate = now;
 
     if (lens) {
-      const t = reducedMotion.matches ? 1 : (now - lens.start) / 1000 / LENS_SECONDS;
+      lens.spent += moved;
+      const t = reducedMotion.matches ? 1 : lens.spent / lens.seconds;
       const c = Math.min(1, Math.max(0, t));
       const next = lens.from + (lens.to - lens.from) * c * c * (3 - 2 * c);
       // The camera backs away as the lens lengthens, so the framing holds.
@@ -402,7 +462,8 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
       const seconds = (now - script.start) / 1000;
       let pose = script.pose(seconds);
       if (script.blend) {
-        const t = seconds / script.blend.seconds;
+        script.blend.spent += moved;
+        const t = script.blend.spent / script.blend.seconds;
         pose = mixPose(script.blend.from, pose, t);
         if (t >= 1) script.blend = null;
       }
@@ -410,13 +471,13 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
       if (script.once && !script.blend) script = null;
     } else {
       // The time step keeps a spinning camera to the same speed on any screen.
-      controls.update(Math.min(Math.max((now - lastUpdate) / 1000, 0), 0.1));
+      controls.update(step);
     }
-    const step = Math.min(Math.max((now - lastUpdate) / 1000, 0), 0.1);
-    lastUpdate = now;
     if (leading) wanted.set(leading[0] - centre[0], leading[1] - centre[1], leading[2] - centre[2]);
     else wanted.set(0, 0, 0);
     lead.lerp(wanted, 1 - Math.exp(-step / LEAD_SECONDS));
+    // A point that is not a number would carry the camera off for good.
+    if (!Number.isFinite(lead.x + lead.y + lead.z)) lead.set(0, 0, 0);
 
     // The clip planes follow the camera, so depth stays precise from far away.
     const distance = camera.position.distanceTo(controls.target);
@@ -436,6 +497,6 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
 
   return {
     renderer, scene, camera, controls, backend, resolution, pixelRatio,
-    resize, setBackground, setFilters, frameFilters, setFov, setDrift, isDrifting, setLayout, setLead, getView, setView, roam, resetView, showCover, goLive, render,
+    resize, takeResized, setScale, setBackground, setFilters, frameFilters, setFov, setDrift, isDrifting, setLayout, setLead, getView, setView, roam, resetView, showCover, goLive, render,
   };
 }

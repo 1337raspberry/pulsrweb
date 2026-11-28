@@ -44,6 +44,13 @@ export class FrameRing {
     this.head = (this.head + 1) % this.capacity;
     this.count = Math.min(this.count + 1, this.capacity);
 
+    // After a gap in arrivals the audio clock may have stood still (a context held up, a
+    // change of device), leaving the old offset short of the new one: start afresh.
+    if (at - this.lastArrival > STALE_SEC) {
+      this.windowMin = Infinity;
+      this.previousMin = Infinity;
+      this.windowStart = at;
+    }
     if (at - this.windowStart > 2) {
       this.previousMin = this.windowMin;
       this.windowMin = Infinity;

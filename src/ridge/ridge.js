@@ -195,6 +195,8 @@ export class Ridge {
       const level = this.smoothed[k];
       let value = before + (level - before) * (level > before ? attack : decay);
       if (!haveFrame && value < SILENCE) value = 0;
+      // A level that is not a number would never ease back: it starts again from zero.
+      if (!Number.isFinite(value)) value = 0;
       this.levels[k] = value;
       if (value > peak) peak = value;
     }

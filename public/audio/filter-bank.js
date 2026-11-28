@@ -112,6 +112,14 @@ export class FilterBank {
         lt1 = lb1 * p - la1 * e + lt2;
         lt2 = lb2 * p - la2 * e;
       }
+      // State that is not a finite number would stay that way: the band starts again.
+      if (!Number.isFinite(bs1 + bs2 + lt1 + lt2 + e)) {
+        bs1 = 0;
+        bs2 = 0;
+        lt1 = 0;
+        lt2 = 0;
+        e = 0;
+      }
       if (Math.abs(bs1) < STATE_FLOOR && Math.abs(bs2) < STATE_FLOOR) {
         bs1 = 0;
         bs2 = 0;

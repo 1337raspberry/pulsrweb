@@ -40,7 +40,9 @@ export default {
   build: ({ renderer, resolution, uv, background, stops, light, time, signals }) => {
     const diorama = createDiorama({ renderer, resolution, uv, fov: FOV, near: 0.5, far: 80 });
     const { scene, camera } = diorama;
-    scene.backgroundNode = background;
+    // The colour itself, which the palette changes in place: given the node, the renderer
+    // would make a mesh to paint it with for every scene built and keep them all.
+    scene.background = background.value;
     // Far pipes sink into the background's colour.
     scene.fogNode = fog(background, rangeFogFactor(BACK + 1, BACK + GRID[2] + 3));
     const sun = new DirectionalLight(0xffffff, 2.4);

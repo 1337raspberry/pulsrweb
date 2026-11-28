@@ -7,22 +7,32 @@ import { readLook } from './settings.js';
 
 export const MOST_SLOTS = 64;
 const MOST_NAME = 40;
+// The longest look a slot holds: as long as a link may carry.
+const MOST_LOOK = 2000;
 // What a bank's file says it is.
 const KIND = 'bank';
 const VERSION = 1;
 
 const tidy = (name, n) => (typeof name === 'string' && name.trim() ? name.trim().slice(0, MOST_NAME) : `look ${n}`);
 
-// A slot's entry as it is kept, or null for anything that is not a look under a name.
-function entry(given, n) {
-  if (!given || typeof given !== 'object' || !readLook(given.look)) return null;
-  return { name: tidy(given.name, n), look: given.look.trim() };
+// Text written as a look is, name=value pairs joined by &, after any #, whether or not
+// this version knows the names and values in it.
+const written = (look) => look.length <= MOST_LOOK && /^\w+=[^&]*(&\w+=[^&]*)*$/.test(look.slice(look.indexOf('#') + 1));
+
+// A slot's entry as it is kept, or null for anything that is not a look under a name. A
+// look a bank already held, or a bank's file brings, is kept when it is written as one
+// though nothing in it reads here: another version of pulsr kept it, and may read it again.
+function entry(given, n, stored = false) {
+  if (!given || typeof given !== 'object' || typeof given.look !== 'string') return null;
+  const look = given.look.trim();
+  if (!readLook(look) && !(stored && written(look))) return null;
+  return { name: tidy(given.name, n), look };
 }
 
 // `saved` is what slots() returned on an earlier visit; anything else in it is dropped.
 export function createBank(saved = []) {
   const held = [];
-  if (Array.isArray(saved)) saved.slice(0, MOST_SLOTS).forEach((given, i) => { held[i] = entry(given, i + 1); });
+  if (Array.isArray(saved)) saved.slice(0, MOST_SLOTS).forEach((given, i) => { held[i] = entry(given, i + 1, true); });
 
   const valid = (n) => Number.isInteger(n) && n >= 1 && n <= MOST_SLOTS;
   const get = (n) => (valid(n) ? held[n - 1] ?? null : null);
@@ -83,7 +93,7 @@ export function createBank(saved = []) {
   // Takes in the slots of another bank: first each under its own number where that is
   // free, then the rest in the lowest slots still free. Returns how many were taken in.
   function merge(others) {
-    const given = (Array.isArray(others) ? others : []).slice(0, MOST_SLOTS).map((other, i) => entry(other, i + 1));
+    const given = (Array.isArray(others) ? others : []).slice(0, MOST_SLOTS).map((other, i) => entry(other, i + 1, true));
     const displaced = [];
     let taken = 0;
     given.forEach((kept, i) => {

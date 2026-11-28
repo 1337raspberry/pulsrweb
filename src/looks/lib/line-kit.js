@@ -119,14 +119,15 @@ export const keepBrightest = (c) => ({
 export function halo(c, { core, reach }) {
   const radius = max(min(reach, rowGap(c).mul(0.25)), px(c, 0.5));
   const half = core.add(radius.mul(2.3));
-  const quad = varying(half);
+  // One varying for the four: a device hands on only so many.
+  const sized = varying(vec4(half, core, radius, radius.div(max(reach, 1e-3)).pow(1.5)));
   return {
     width: half.div(baseHalf(c)),
-    half: quad,
-    d: c.across.abs().mul(quad),
-    core: varying(core),
-    reach: varying(radius),
-    strength: varying(radius.div(max(reach, 1e-3)).pow(1.5)),
+    half: sized.x,
+    d: c.across.abs().mul(sized.x),
+    core: sized.y,
+    reach: sized.z,
+    strength: sized.w,
   };
 }
 
