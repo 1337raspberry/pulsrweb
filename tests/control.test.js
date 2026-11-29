@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { AUTO_DEFAULT, createAuto, readAuto } from '../src/auto.js';
+import { AUTO_DEFAULT, AUTO_LEAD, AUTO_MOST_HELD, createAuto, readAuto } from '../src/auto.js';
 import { ACTIONS, readTarget, targets, valueAt } from '../src/control/targets.js';
 import { createMapping, createMidi, createPresses, keyOf, readMidi } from '../src/control/midi.js';
 import { routeOsc } from '../src/control/osc-route.js';
@@ -34,6 +34,50 @@ test('auto counts beats, and not those from before it started counting', () => {
   expect(auto.tick({ ...turn, beats: 900 })).toBe(false);
   expect(auto.tick({ ...turn, beats: 903 })).toBe(false);
   expect(auto.tick({ ...turn, beats: 904 })).toBe(true);
+});
+
+test('auto says a change is coming a little before it is due', () => {
+  const auto = createAuto();
+  const turn = { every: 10, unit: 'seconds', beats: 0, heard: true, dt: 0.5 };
+  const early = (10 - AUTO_LEAD.seconds) / 0.5;
+  for (let i = 0; i < early - 1; i++) auto.tick(turn);
+  expect(auto.soon(turn)).toBe(false);
+  auto.tick(turn);
+  expect(auto.soon(turn)).toBe(true);
+  // A change starts the wait again.
+  while (!auto.tick(turn));
+  expect(auto.soon(turn)).toBe(false);
+  // In beats the lead is counted in beats.
+  const beat = { every: 16, unit: 'beats', dt: 0.016, heard: true };
+  auto.reset();
+  auto.tick({ ...beat, beats: 100 });
+  auto.tick({ ...beat, beats: 100 + 16 - AUTO_LEAD.beats - 1 });
+  expect(auto.soon(beat)).toBe(false);
+  auto.tick({ ...beat, beats: 100 + 16 - AUTO_LEAD.beats });
+  expect(auto.soon(beat)).toBe(true);
+});
+
+test('a change that is due waits for its look, but not for long', () => {
+  const auto = createAuto();
+  const turn = { every: 2, unit: 'seconds', beats: 0, heard: true, dt: 0.5 };
+  for (let i = 0; i < 3; i++) expect(auto.tick({ ...turn, ready: false })).toBe(false);
+  // Due now, and held back while the look is not ready.
+  expect(auto.tick({ ...turn, ready: false })).toBe(false);
+  expect(auto.tick({ ...turn, ready: false })).toBe(false);
+  expect(auto.tick({ ...turn, ready: true })).toBe(true);
+  // The next turn is counted from the change, not from when it was due.
+  for (let i = 0; i < 3; i++) expect(auto.tick(turn)).toBe(false);
+  expect(auto.tick(turn)).toBe(true);
+  // A look that never comes ready is waited for no longer than the most.
+  let waited = 0;
+  while (!auto.tick({ ...turn, ready: false })) waited += turn.dt;
+  expect(waited).toBeGreaterThanOrEqual(2 - turn.dt + AUTO_MOST_HELD);
+  expect(waited).toBeLessThanOrEqual(2 + AUTO_MOST_HELD);
+  // A change by hand forgets the wait.
+  for (let i = 0; i < 6; i++) auto.tick({ ...turn, ready: false });
+  auto.reset();
+  for (let i = 0; i < 3; i++) expect(auto.tick(turn)).toBe(false);
+  expect(auto.tick(turn)).toBe(true);
 });
 
 test('an auto setup read from storage is put right', () => {

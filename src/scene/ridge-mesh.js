@@ -1,4 +1,4 @@
-// The ridge as two instanced meshes, one instance per row. A curtain hides whatever lies
+// The ridge as pairs of instanced meshes, one instance per row. A curtain hides whatever lies
 // behind a row; a line of constant screen width traces its top. Row heights come from the
 // history texture, so only uniforms change from frame to frame.
 //
@@ -157,27 +157,23 @@ export function createRidgeMesh({ history, resolution, pixelRatio, shared }) {
 
   const geometry = new PlaneGeometry(1, 1, points - 1, 1);
   const count = MAX_ROWS + 1;
-  const curtain = new InstancedMesh(geometry, new MeshBasicNodeMaterial(), count);
-  const line = new InstancedMesh(geometry, new MeshBasicNodeMaterial(), count);
-  for (const mesh of [curtain, line]) mesh.frustumCulled = false;
 
   const object = new Group();
-  object.add(curtain, line);
   // A shape may draw the ridge more than once (a reflection, a facing wall): each copy is
   // another pair of meshes with the same materials, told apart by its number.
   const copy = userData('copy', 'float');
-  for (const mesh of [curtain, line]) mesh.userData.copy = 0;
-  let copies = [];
-  // Whatever else the current line style draws, each `{ object, frame?, setRows?, dispose? }`.
-  let extras = [];
+  // The look that is on: what makeLook() gave, once putLook() has taken it.
+  let on = null;
   let rows = count;
 
-  // Builds the two materials for `look`: `{ shape, line, tint, ground, veil, solid }`, the
-  // first three entries of their slots, `ground` a colour node for what is behind the ridge,
-  // `veil` what the backdrop would paint the curtains with, if anything, and `solid` whether
-  // the ridge hides that backdrop outright, its lines fading into the veil as well.
-  // `groundAt(uv)`, where the backdrop paints a picture, reads it at any screen point.
-  function setLook(look) {
+  // Makes the ridge for `look` without putting it on: `{ shape, line, tint, ground, veil,
+  // solid }`, the first three entries of their slots, `ground` a colour node for what is
+  // behind the ridge, `veil` what the backdrop would paint the curtains with, if anything,
+  // and `solid` whether the ridge hides that backdrop outright, its lines fading into the
+  // veil as well. `groundAt(uv)`, where the backdrop paints a picture, reads it at any
+  // screen point. Gives back `{ group, dispose() }`: the group holds everything the look
+  // draws, so it can be compiled before it is seen, and goes to putLook() or is disposed of.
+  function makeLook(look) {
     const row = rowAt(int(instanceIndex), look.shape.fold ?? null);
     const index = int(round(positionGeometry.x.add(0.5).mul(points - 1)));
     // World position of a point `along` a row (0 to 1) at `height` world units above its base.
@@ -282,38 +278,52 @@ export function createRidgeMesh({ history, resolution, pixelRatio, shared }) {
     curtainMaterial.polygonOffsetFactor = 1;
     curtainMaterial.polygonOffsetUnits = 1;
 
-    for (const mesh of [curtain, line]) mesh.material.dispose();
-    curtain.material = curtainMaterial;
-    line.material = lineMaterial;
-    curtain.visible = !!drape;
-    line.visible = style.line !== false;
-
-    for (const mesh of copies) {
-      object.remove(mesh);
-      mesh.dispose();
-    }
-    copies = [];
-    for (let i = 1; i < (look.shape.copies ?? 1); i++) {
-      for (const [material, visible] of [[curtainMaterial, curtain.visible], [lineMaterial, line.visible]]) {
+    // One pair of meshes for each copy of the ridge the shape draws.
+    const group = new Group();
+    const meshes = [];
+    for (let i = 0; i < (look.shape.copies ?? 1); i++) {
+      for (const [material, visible] of [[curtainMaterial, !!drape], [lineMaterial, style.line !== false]]) {
         const mesh = new InstancedMesh(geometry, material, count);
         mesh.frustumCulled = false;
         mesh.userData.copy = i;
         mesh.visible = visible;
-        mesh.count = rows;
-        copies.push(mesh);
-        object.add(mesh);
+        meshes.push(mesh);
+        group.add(mesh);
       }
     }
+    // Whatever else the line style and the shape draw, each `{ object, frame?, setRows?, dispose? }`.
+    const extras = [...(style.extras ?? []), ...(look.shape.extras?.(c) ?? [])];
+    for (const extra of extras) group.add(extra.object);
 
-    for (const extra of extras) {
-      object.remove(extra.object);
-      extra.dispose?.();
+    return {
+      group, meshes, extras,
+      dispose() {
+        curtainMaterial.dispose();
+        lineMaterial.dispose();
+        for (const mesh of meshes) mesh.dispose();
+        for (const extra of extras) extra.dispose?.();
+      },
+    };
+  }
+
+  function showRows(made) {
+    for (const mesh of made.meshes) mesh.count = rows;
+    for (const extra of made.extras) extra.setRows?.(rows);
+  }
+
+  // Puts on a look that makeLook() made, in place of the one that was on.
+  function putLook(made) {
+    if (on) {
+      object.remove(on.group);
+      on.dispose();
     }
-    extras = [...(style.extras ?? []), ...(look.shape.extras?.(c) ?? [])];
-    for (const extra of extras) {
-      object.add(extra.object);
-      extra.setRows?.(rows);
-    }
+    on = made;
+    object.add(made.group);
+    showRows(made);
+  }
+
+  function setLook(look) {
+    putLook(makeLook(look));
   }
 
   // Takes a full settings object; writes uniforms and the row count only.
@@ -321,8 +331,7 @@ export function createRidgeMesh({ history, resolution, pixelRatio, shared }) {
     for (const name of VALUE_UNIFORMS) u[name].value = values[name];
     rising.value = values.rising ? 1 : 0;
     rows = Math.min(Math.max(Math.round(values.rows), 1), count);
-    for (const mesh of [curtain, line, ...copies]) mesh.count = rows;
-    for (const extra of extras) extra.setRows?.(rows);
+    if (on) showRows(on);
   }
 
   // `tick` is the frame's `{ seconds, dt, ... }`, for whatever the line style animates on its own.
@@ -334,8 +343,8 @@ export function createRidgeMesh({ history, resolution, pixelRatio, shared }) {
     newest.value = history.newest;
     cuts.value = ridge.cuts % 1048576;
     phase.value = ridge.phase;
-    for (const extra of extras) extra.frame?.(tick);
+    if (on) for (const extra of on.extras) extra.frame?.(tick);
   }
 
-  return { object, setValues, setLook, frame };
+  return { object, setValues, setLook, makeLook, putLook, frame };
 }

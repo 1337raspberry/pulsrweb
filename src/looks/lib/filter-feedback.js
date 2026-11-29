@@ -10,6 +10,15 @@ import { context, passTexture, texture, uniform, uv } from 'three/tsl';
 
 const drawn = /*@__PURE__*/ new Vector2();
 
+// Counts the times every memory has been told to start again.
+let forgotten = 0;
+
+// Has every memory start again with its next frame, as if nothing had been drawn before:
+// for a chain of filters that was drawn ahead of time over another picture.
+export function forgetAll() {
+  forgotten += 1;
+}
+
 class FeedbackNode extends Node {
   static get type() {
     return 'FeedbackNode';
@@ -33,6 +42,7 @@ class FeedbackNode extends Node {
     this.quad = new QuadMesh(this.material);
     this.quad.name = 'Feedback';
     this.saved = undefined;
+    this.forgotten = forgotten;
     this.updateBeforeType = NodeUpdateType.FRAME;
   }
 
@@ -54,6 +64,10 @@ class FeedbackNode extends Node {
     if (this.writing.width !== w || this.writing.height !== h) {
       this.writing.setSize(w, h);
       this.kept.setSize(w, h);
+      this.fresh.value = 1;
+    }
+    if (this.forgotten !== forgotten) {
+      this.forgotten = forgotten;
       this.fresh.value = 1;
     }
     this.saved = RendererUtils.resetRendererState(renderer, this.saved);

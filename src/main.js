@@ -579,18 +579,132 @@ function applyLook() {
   if (entries.some((entry, i) => entry !== looking[i])) applyPalette();
   looking = entries;
   staleLook = false;
-  const set = backdrop.set(behind);
+  // A look made ahead of time is put on as it is, where it is this look.
+  const made = takeAhead(lookKey(values, shared.light.value));
+  const set = made ? backdrop.put(made.behind) : backdrop.set(behind);
   groundAt = set.groundAt;
-  mesh.setLook({ ...look, ground: set.ground, veil: set.veil, solid: set.solid, groundAt: set.pictured ? set.groundAt : null });
+  if (made) mesh.putLook(made.ridge);
+  else mesh.setLook(ridgeLook(look, set));
   // The filters read the backdrop's picture too.
   staleFilters = true;
+  chainAhead = made ? { chain: made.chain } : null;
   applyValues();
 }
+
+// What the ridge is made from: the look's entries, and what the backdrop `set` gives it.
+const ridgeLook = (look, set) => ({ ...look, ground: set.ground, veil: set.veil, solid: set.solid, groundAt: set.pictured ? set.groundAt : null });
 
 function applyFilters() {
   staleFilters = false;
   filtering = [findEntry('filter', values.filter), findEntry('filter', values.filter2)];
-  stage.setFilters(filtering, { ...shared, ground: groundAt });
+  if (chainAhead) stage.putFilters(chainAhead.chain);
+  else stage.setFilters(filtering, { ...shared, ground: groundAt });
+  chainAhead = null;
+}
+
+// ---- the next look, made ahead --------------------------------------------------------
+
+// A look that changes by itself is made before it is due, while the one before is still
+// drawn, and its shaders are compiled in the background: compiling them as the look is put
+// on would hold the picture still for as long as it took. `ahead` is that look:
+// `{ plan, key, parts, ready }`, where `plan` is what the change will be, `key` what the
+// look is made from and `parts` its backdrop, ridge and chain of filters. It is put on only
+// if the change turns out to be the look it was made for; any other is built as it comes.
+let ahead = null;
+// Set while a look is being compiled, which is done for one at a time.
+let preparing = null;
+// The chain of filters of a look just put on from `ahead`, for applyFilters(): `{ chain }`.
+let chainAhead = null;
+
+const SLOT_OF = { shape: 'shape', line: 'line', tint: 'tint', backdrop: 'backdrop', filter: 'filter', filter2: 'filter' };
+// What a look is made from: its six entries, and whether it is built for a light background.
+const lookKey = (of, light) => [...Object.keys(SLOT_OF).map((name) => findEntry(SLOT_OF[name], of[name]).name), light].join(' ');
+const lightOf = (colour) => (0.2126 * colour.r + 0.7152 * colour.g + 0.0722 * colour.b > 0.18 ? 1 : 0);
+
+function letGo(parts) {
+  parts.behind.dispose();
+  parts.ridge.dispose();
+  stage.dropFilters(parts.chain);
+}
+
+// The parts of the look made ahead, if it is ready and is the look `key` asks for.
+function takeAhead(key) {
+  if (!ahead || !ahead.ready || ahead.key !== key) return null;
+  const { parts } = ahead;
+  ahead = null;
+  return parts;
+}
+
+// Gives up the look made ahead. One still being compiled is let go once that is over.
+function dropAhead() {
+  const made = ahead;
+  ahead = null;
+  if (!made || !made.parts) return;
+  if (made.busy) made.dropped = true;
+  else letGo(made.parts);
+}
+
+// Makes the look that `after` describes (every setting as it will be) and starts
+// compiling it. `plan` is the change it is made for.
+function makeAhead(plan, after) {
+  const gradient = findGradient(findPalette(after.palette), after.colours);
+  // A look may be built differently for a light background and a dark one.
+  const light = lightOf(shared.background.value.clone().set(gradient.background));
+  const made = { plan, key: lookKey(after, light), parts: null, ready: false, busy: false, dropped: false };
+  ahead = made;
+  const lightNow = shared.light.value;
+  shared.light.value = light;
+  try {
+    made.parts = stage.atFullSize(() => {
+      const look = { shape: findEntry('shape', after.shape), line: findEntry('line', after.line), tint: findEntry('tint', after.tint) };
+      const behind = backdrop.make(findEntry('backdrop', after.backdrop));
+      let ridged = null;
+      try {
+        ridged = mesh.makeLook(ridgeLook(look, behind));
+        const chain = stage.makeFilters([findEntry('filter', after.filter), findEntry('filter', after.filter2)], { ...shared, ground: behind.groundAt });
+        return { behind, ridge: ridged, chain };
+      } catch (error) {
+        behind.dispose();
+        ridged?.dispose();
+        throw error;
+      }
+    });
+  } catch (error) {
+    // Left in place with nothing made, so that it is not tried again before the change.
+    log(`a look could not be made ahead: ${error && error.message}`);
+    return;
+  } finally {
+    shared.light.value = lightNow;
+  }
+  const { parts } = made;
+  made.busy = true;
+  preparing = stage.prepare([parts.behind.group, parts.ridge.group], parts.chain, (tick) => parts.behind.frame(tick)).then(
+    () => { made.ready = true; },
+    (error) => { log(`a look could not be compiled ahead: ${error && error.message}`); },
+  ).finally(() => {
+    preparing = null;
+    made.busy = false;
+    if (made.dropped) letGo(parts);
+    else if (!made.ready && ahead === made) dropAhead();
+  });
+}
+
+// Works out the change that will come due next, and makes its look.
+function planAhead() {
+  if (auto.mode === 'bank') {
+    const n = bank.step(slotOn, 1);
+    const kept = n && n !== slotOn ? bank.get(n) : null;
+    const look = kept && readLook(kept.look);
+    if (!look) return;
+    // Every setting as loading the slot will leave it.
+    const base = defaults(look.values.preset, look.values.palette);
+    const after = { ...values };
+    for (const s of SETTINGS) if (!STICKY.has(s.name)) after[s.name] = s.name in look.values ? look.values[s.name] : base[s.name];
+    makeAhead({ slot: n }, after);
+    return;
+  }
+  const rolled = pickRoll();
+  makeAhead({ rolled, wild }, { ...values, ...Object.fromEntries(rolled.names.map((name) => [name, rolled.next[name]])) });
 }
 
 // The palette's colours as the look's parts see them. An entry's `frame` may move them
@@ -599,7 +713,7 @@ function setColours({ background, stops, ink }) {
   if (background !== undefined) {
     shared.background.value.set(background);
     const c = shared.background.value;
-    const light = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.18 ? 1 : 0;
+    const light = lightOf(c);
     // A look may be built differently for a light background and a dark one.
     if (light !== shared.light.value) staleLook = true;
     shared.light.value = light;
@@ -658,6 +772,8 @@ let locked = prefs.get('locked', []).filter((name) => Object.hasOwn(LOCKS, name)
 function setLock(name, on) {
   locked = on ? [...new Set([...locked, name])] : locked.filter((other) => other !== name);
   prefs.set('locked', locked);
+  // A look made ahead was rolled without this.
+  dropAhead();
 }
 
 // Keeps the look and the view as they are now, for Shift+R to go back to.
@@ -666,17 +782,29 @@ function remember() {
   if (passed.length > MOST_PASSED) passed.shift();
 }
 
-// Puts on a look at random, keeping what it replaces. What is locked stays as it is.
-function rollLook() {
+// A look at random that differs from the one that is on: the settings a roll may change,
+// with what is locked left out, and what each is to be.
+function pickRoll(given = null) {
   const still = lockedNames(locked);
   const names = (wild ? ROLLED_WILD : ROLLED).filter((name) => !still.has(name));
-  let next = roll(Math.random, wild);
+  let next = given ?? roll(Math.random, wild);
   while (names.every((name) => next[name] === values[name])) next = roll(Math.random, wild);
+  return { names, next, still };
+}
+
+// Puts on a look at random, keeping what it replaces. What is locked stays as it is.
+// `given` is a roll made earlier, to be put on now if it still can be.
+function putRoll(given = null) {
+  const { names, next, still } = pickRoll(given);
   remember();
   const kept = new Set([...UNROLLED, ...still]);
   for (const name of names) set(name, next[name], kept);
   if (wild) stage.roam(rollView());
   autoTimer.reset();
+}
+
+function rollLook() {
+  putRoll();
 }
 
 // Back to every setting and the view as the last roll found them.
@@ -876,6 +1004,7 @@ function setAuto(change) {
   if (auto.mode !== 'off') autoMode = auto.mode;
   prefs.set('auto', auto);
   autoTimer.reset();
+  dropAhead();
   autoKey?.setAttribute('aria-pressed', String(auto.mode !== 'off'));
   panel?.showAuto(auto);
 }
@@ -887,9 +1016,12 @@ function switchAuto(on = auto.mode === 'off') {
   notify(on ? `Auto: ${what} every ${auto.every} ${auto.unit}` : 'Auto off');
 }
 
-// The change that has come due.
+// The change that has come due. A look made ahead for it is put on as the frame after
+// builds the look, if it is the one the change asks for, and is given up if it is not.
 function autoStep() {
-  if (auto.mode !== 'bank') rollLook();
+  if (ahead) ahead.due = true;
+  const rolled = ahead?.plan.rolled && ahead.plan.wild === wild ? ahead.plan.rolled.next : null;
+  if (auto.mode !== 'bank') putRoll(rolled);
   else if (bank.filled().length > 0) loadSlot(bank.step(slotOn, 1));
 }
 
@@ -1227,12 +1359,22 @@ function frame(stamp) {
     stage.setScale(scaleDue);
     scaleDue = null;
   }
+  // A look made ahead is put on whole, though only its filters differ from the one that is on.
+  if (staleFilters && !staleLook && ahead?.ready && ahead.key === lookKey(values, shared.light.value)) staleLook = true;
   if (staleLook) applyLook();
   if (staleFilters) applyFilters();
+  // The change a look was made ahead for has been and gone without it.
+  if (ahead?.due) dropAhead();
   const seconds = stamp / 1000;
   const sounding = made ? !held : !idle && stamp - heardAt <= PAUSE_AFTER_MS;
   const dt = shared.update(ridge, seconds, sounding);
-  if (auto.mode !== 'off' && document.body.dataset.view === 'live' && autoTimer.tick({ ...auto, dt, beats: shared.signals.beats.value, heard: sounding })) autoStep();
+  if (auto.mode !== 'off' && document.body.dataset.view === 'live') {
+    // A change that is due waits for the look being made for it.
+    if (autoTimer.tick({ ...auto, dt, beats: shared.signals.beats.value, heard: sounding, ready: !ahead || !ahead.busy })) autoStep();
+    else if (!ahead && !preparing && autoTimer.soon(auto)) planAhead();
+  } else if (ahead) {
+    dropAhead();
+  }
   shared.still.value = reducedMotion.matches ? 1 : 0;
   // What each part of the look is told once a frame.
   const palette = findPalette(values.palette);
@@ -1346,7 +1488,7 @@ function start() {
   stage.controls.enabled = onStage();
   applyPalette();
   panel = createPanel({
-    values, onChange: set, onResetView: () => stage.resetView(), onCopyLook: copyLook, onWild: (on) => { wild = on; },
+    values, onChange: set, onResetView: () => stage.resetView(), onCopyLook: copyLook, onWild: (on) => { wild = on; dropAhead(); },
     lookText, onPasteLook: pasteLook,
     bank: { onLoad: loadSlot, onSave: saveSlot, onNew: saveNew, onRemove: removeSlot, onRename: renameSlot, onExport: exportBank, onImport: importBank },
     rolling: { locked, onLock: setLock, auto, onAuto: setAuto },
@@ -1465,5 +1607,5 @@ function start() {
   stage.renderer.setAnimationLoop(frame);
 
   // A hook for checking the page from a console.
-  window.pulsr = { ring, ridge, stats, stage, mesh, shared, values, set, panel, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
+  window.pulsr = { ring, ridge, stats, stage, mesh, shared, values, set, panel, lookAhead: () => ahead, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
 }

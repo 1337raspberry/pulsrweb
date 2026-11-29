@@ -5,10 +5,11 @@
 // the ridge into a drawing; everything else through the `fov` setting. Moving between
 // them keeps the framing, so the ridge holds its size while its depth opens up.
 
-import { Color, PerspectiveCamera, RenderPipeline, Scene, Vector2, Vector3, WebGPURenderer } from 'three/webgpu';
+import { Color, Group, PerspectiveCamera, RenderPipeline, Scene, Vector2, Vector3, WebGPURenderer } from 'three/webgpu';
 import { pass, rtt, screenUV, uniform, vec4 } from 'three/tsl';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { WIDTH } from './ridge-mesh.js';
+import { forgetAll } from '../looks/lib/filter-feedback.js';
 import { handOn, handedBy } from '../looks/lib/filter-ground.js';
 import { TARGET_MARGIN, canvasSize, distanceFor, driftPose, mixPose, posterWidth, poseToPosition, positionToPose, roamedPose, safeView } from './view-math.js';
 
@@ -49,6 +50,8 @@ const MOST_MOVE_STEP = 1 / 30;
 // How closely the camera keeps up with a ridge that leads it: the time it takes to close
 // most of a gap, in seconds.
 const LEAD_SECONDS = 0.25;
+// The most a look is drawn ahead of time to have all it needs compiled.
+const MOST_REHEARSALS = 4;
 
 // Starts the renderer on `canvas`; rejects if neither backend starts. `onLost(info)` is
 // called if the graphics device or context is lost later, after which nothing draws.
@@ -282,38 +285,34 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     scene.background.set(hex);
   }
 
-  // The finished picture goes through `entries` in turn (filter entries, see
+  // The finished picture goes through a chain of filters in turn (filter entries, see
   // src/looks/filter), each reading the one before as a texture. With none that do
-  // anything, the scene is drawn straight to the canvas. `context` is what every filter
-  // is given beside the picture.
-  // The scene is drawn into a pass, and a pipeline built over it, while any filter is in use.
+  // anything, the scene is drawn straight to the canvas.
+  // The scene is drawn into a pass while any chain that reads it exists.
   let scenePass = null;
-  let pipeline = null;
-  // What the filters in use made beside their output: each `{ frame?, dispose? }`, and
-  // the textures made to hand one filter's result to the next.
-  let filtering = [];
-  let handovers = [];
-  function setFilters(entries, context) {
-    // The new chain is built before the old one is let go, so a filter that fails to
-    // build leaves the picture as it was.
-    const old = [...filtering, ...handovers];
-    const release = () => { for (const made of old) made.dispose?.(); };
+  // The chain in use, if any, and those made but not yet put on.
+  let chain = null;
+  const waiting = new Set();
+
+  // With no chain left to read it, the pass's own picture of the scene, as large as the
+  // screen and antialiased, is given back.
+  function tidyPass() {
+    if (!scenePass || chain || waiting.size > 0) return;
+    scenePass.dispose();
+    scenePass = null;
+  }
+
+  // Makes the chain for `entries` without putting it on: null where none of them does
+  // anything. `context` is what every filter is given beside the picture. The chain goes
+  // to putFilters(), or to dropFilters() if it is never used.
+  function makeFilters(entries, context) {
     const filters = entries.filter((entry) => entry.build);
-    if (filters.length === 0) {
-      release();
-      filtering = [];
-      handovers = [];
-      // With no filter the scene goes straight to the canvas, and the pass's own picture
-      // of it, as large as the screen and antialiased, is given back.
-      if (pipeline) pipeline.dispose();
-      pipeline = null;
-      if (scenePass) scenePass.dispose();
-      scenePass = null;
-      return;
-    }
+    if (filters.length === 0) return null;
     scenePass ??= pass(scene, camera);
     let colour = scenePass.getTextureNode('output');
     let output = colour;
+    // What the filters made beside their output, each `{ frame?, dispose? }`, and the
+    // textures made to hand one filter's result to the next.
     const built = [];
     const handed = [];
     try {
@@ -340,19 +339,179 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
       });
     } catch (error) {
       for (const made of [...built, ...handed]) made.dispose?.();
+      tidyPass();
       throw error;
     }
-    release();
-    filtering = built;
-    handovers = handed;
-    pipeline ??= new RenderPipeline(renderer);
-    pipeline.outputNode = output;
-    pipeline.needsUpdate = true;
+    const made = {
+      built,
+      pipeline: new RenderPipeline(renderer, output),
+      dispose() {
+        for (const part of [...built, ...handed]) part.dispose?.();
+        made.pipeline.dispose();
+      },
+    };
+    waiting.add(made);
+    return made;
+  }
+
+  // Puts on a chain that makeFilters() made, or none, in place of the one in use.
+  function putFilters(made) {
+    const old = chain;
+    chain = made;
+    if (made) waiting.delete(made);
+    // A chain made ahead has been drawn over the look before it, which it is not to remember.
+    forgetAll();
+    old?.dispose();
+    tidyPass();
+  }
+
+  // Lets go of a chain that was made and never put on.
+  function dropFilters(made) {
+    if (!made) return;
+    waiting.delete(made);
+    made.dispose();
+    tidyPass();
+  }
+
+  // The new chain is made before the old one is let go, so a filter that fails to build
+  // leaves the picture as it was.
+  function setFilters(entries, context) {
+    putFilters(makeFilters(entries, context));
   }
 
   // `tick` is the frame's `{ seconds, dt, ... }`, for filters that keep time of their own.
   function frameFilters(tick) {
-    for (const made of filtering) made.frame?.(tick);
+    lastTick = tick;
+    if (chain) for (const made of chain.built) made.frame?.(tick);
+  }
+
+  // Compiling a look's shaders holds the picture still for as long as it takes, unless the
+  // compiling is asked for ahead of time and left to finish in the background. While a look
+  // is being made ready that way, every pipeline its own draws ask for is asked for so,
+  // and collected here. A draw whose pipeline is not ready yet is left out.
+  let ahead = null;
+  let rehearsing = false;
+  // Draws of the look being made ready, to be done once with the next frame:
+  // `{ before, after }`, either side of the frame's own picture.
+  let rehearsal = null;
+  // The last frame's tick, for a look's own doings to be tried with.
+  let lastTick = null;
+  const createPipeline = renderer.backend.createRenderPipeline.bind(renderer.backend);
+  // WebGL 2 programs still being linked in the background, each with the promise of its end.
+  const linking = new Map();
+  renderer.backend.createRenderPipeline = (renderObject, promises) => {
+    // `_precompilationState` is set while the renderer works through `compileAsync()`,
+    // where a draw nested in another (a picture drawn into a texture) would otherwise
+    // compile its pipeline at once.
+    const early = ahead && (rehearsing || renderer._precompilationState) ? ahead : null;
+    const asked = promises ?? early;
+    const before = asked ? asked.length : 0;
+    createPipeline(renderObject, asked);
+    if (backend === 'webgl2' && asked && asked.length > before) {
+      const { pipeline } = renderObject;
+      const linked = asked[asked.length - 1];
+      linking.set(pipeline, linked);
+      linked.then(() => linking.delete(pipeline));
+    }
+  };
+  // The WebGL 2 backend asks about a program every frame until it is linked, and would go
+  // on asking for ever about one destroyed meanwhile: a material set up again before its
+  // first program is ready has that program dropped for the next. Such a program is
+  // destroyed once it has been linked.
+  if (backend === 'webgl2') {
+    const destroyPipeline = renderer.backend.destroyPipeline.bind(renderer.backend);
+    renderer.backend.destroyPipeline = (pipeline) => {
+      const linked = linking.get(pipeline);
+      if (linked) linked.then(() => destroyPipeline(pipeline));
+      else destroyPipeline(pipeline);
+    };
+  }
+
+  function rehearse(draw) {
+    rehearsing = true;
+    try {
+      draw();
+    } finally {
+      rehearsing = false;
+    }
+  }
+
+  // Makes a look ready to be put on without a pause: `groups` hold what it adds to the
+  // scene, `made` is its chain of filters, from makeFilters(), or null, and `frame(tick)`,
+  // if given, is what else of the look is told once a frame. Resolves when everything the
+  // look needs has been compiled, with the picture carrying on meanwhile. One look at a time.
+  async function prepare(groups, made, frame = null) {
+    const group = new Group();
+    group.add(...groups);
+    const asked = [];
+    ahead = asked;
+    const compiled = async () => {
+      while (asked.length > 0) await Promise.all(asked.splice(0));
+    };
+    // The look is drawn the way it will be, which builds every shader it uses and asks for
+    // their pipelines. Its chain is drawn over the scene as it is now, just before the
+    // frame's own picture, which then covers it.
+    const chained = () => made.pipeline.render();
+    // Its scene is drawn with its own things in place of those that are on, and with
+    // whatever it does for itself each frame done once: into the pass after the frame's
+    // picture has been taken from it, or, where the look has no chain, to the canvas
+    // before the frame's picture covers it.
+    const scened = () => {
+      const shown = scene.children.filter((child) => child.visible);
+      for (const child of shown) child.visible = false;
+      scene.add(...groups);
+      try {
+        if (lastTick) {
+          frame?.(lastTick);
+          if (made) for (const part of made.built) part.frame?.(lastTick);
+        }
+        renderer.setRenderTarget(made ? scenePass.renderTarget : null);
+        renderer.render(scene, camera);
+      } finally {
+        renderer.setRenderTarget(null);
+        scene.remove(...groups);
+        for (const child of shown) child.visible = true;
+      }
+    };
+    const drawn = (before, after) => new Promise((done, failed) => {
+      rehearsal = { before, after, done, failed };
+    });
+    try {
+      // The chain first, which also sets the pass up for the scene to be compiled into.
+      if (made) await drawn(chained, null);
+      // The scene's own things are compiled a piece at a time, as they will be drawn:
+      // into the pass where there is a chain, else as the canvas takes them.
+      if (made) renderer.setRenderTarget(scenePass.renderTarget);
+      const pieces = renderer.compileAsync(group, camera, scene);
+      renderer.setRenderTarget(null);
+      await pieces;
+      await compiled();
+      // A draw left out for want of its pipeline hides what the draws after it need. The
+      // look is drawn again, with what it has now, until a draw asks for nothing more.
+      for (let i = 0; i < MOST_REHEARSALS; i++) {
+        await (made ? drawn(chained, scened) : drawn(scened, null));
+        if (asked.length === 0) break;
+        await compiled();
+      }
+    } finally {
+      if (ahead === asked) ahead = null;
+      rehearsal = null;
+    }
+  }
+
+  // Runs `make` with the canvas's size as it is at full resolution, for a look made while
+  // the picture is drawn smaller: it is put on at full resolution.
+  function atFullSize(make) {
+    const kept = [resolution.value.clone(), pixelRatio.value];
+    const size = canvasSize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio, 1);
+    resolution.value.set(size.width, size.height);
+    pixelRatio.value = size.ratio;
+    try {
+      return make();
+    } finally {
+      resolution.value.copy(kept[0]);
+      pixelRatio.value = kept[1];
+    }
   }
 
   function setFov(degrees) {
@@ -488,8 +647,25 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     camera.position.add(lead);
     camera.updateMatrixWorld();
     if (placed) placed(camera);
-    if (pipeline) pipeline.render();
+    // Compiling ahead may leave the renderer pointed at a texture between its steps.
+    if (renderer.getRenderTarget() !== null) renderer.setRenderTarget(null);
+    const tried = rehearsal;
+    rehearsal = null;
+    let failure = null;
+    try {
+      if (tried?.before) rehearse(tried.before);
+    } catch (error) {
+      failure = error;
+    }
+    if (chain) chain.pipeline.render();
     else renderer.render(scene, camera);
+    try {
+      if (tried?.after && !failure) rehearse(tried.after);
+    } catch (error) {
+      failure = error;
+    }
+    if (failure) tried.failed(failure);
+    else tried?.done();
     camera.position.sub(lead);
   }
 
@@ -497,6 +673,6 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
 
   return {
     renderer, scene, camera, controls, backend, resolution, pixelRatio,
-    resize, takeResized, setScale, setBackground, setFilters, frameFilters, setFov, setDrift, isDrifting, setLayout, setLead, getView, setView, roam, resetView, showCover, goLive, render,
+    resize, takeResized, setScale, setBackground, setFilters, makeFilters, putFilters, dropFilters, prepare, atFullSize, frameFilters, setFov, setDrift, isDrifting, setLayout, setLead, getView, setView, roam, resetView, showCover, goLive, render,
   };
 }
