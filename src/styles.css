@@ -252,6 +252,12 @@ body.files #tips { bottom: 96px; }
 /* Leaves the lower half to the diagnostics while they are open. */
 body:has(#panel:not([hidden])) #controls { max-height: calc(50vh - 12px); }
 
+/* An open list is drawn by the system, which on Windows and Linux takes each choice's
+   colours from the page. The list itself is see-through, so left alone its choices would
+   be the palette's text on the system's own white. Both colours are stated instead: the
+   palette's text on the palette's background. */
+#controls select :is(option, optgroup) { background-color: var(--background); color: var(--text); }
+
 /* What a setting does, in a bubble to the left of its label while the pointer is on it. */
 #controls .explained { cursor: help; }
 /* A button that switches something stays lit while it is on. */
