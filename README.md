@@ -115,10 +115,10 @@ Numbers can be whole or decimal. Names are sent as text.
 | `colours` | colours | a name from the colours list of the palette that is on |
 | `shape` | shape | flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing, mobius, sandwich, bounce |
 | `line` | line | solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip |
-| `tint` | tint | height, prism, onetwo, embers, redline, sonar, thermal, chameleon, oilslick, p7, flashbulb, tidelines, haze, borealis, glitter, relief, series, teletext |
+| `tint` | tint | none, swell, crest, wake, recede, prism, onetwo, embers, redline, sonar, thermal, chameleon, oilslick, p7, flashbulb, tidelines, haze, borealis, glitter, relief, series, teletext |
 | `backdrop` | backdrop | plain, dusk, smokies, retrosun, pane, cityglow, glyphfall, aurora, eclipse, stargazer, nebula, cinders, flurry, storm, deepend, studio, spreadsheet, pipes, maze, ricochet |
-| `filter` | filter | none, glowup, windowpane, typewriter, tty, braille, telly, kaleido, vortex, echo, fluted, onebit, pocket, ledwall, pressrun, fringe, tracking, tubes, vignette, mirror, plotarea, teletext, vhs, stacker, bonfire, mosh, thermal |
-| `filter2` | second filter | none, glowup, windowpane, typewriter, tty, braille, telly, kaleido, vortex, echo, fluted, onebit, pocket, ledwall, pressrun, fringe, tracking, tubes, vignette, mirror, plotarea, teletext, vhs, stacker, bonfire, mosh, thermal |
+| `filter` | filter | none, glowup, windowpane, typewriter, tty, braille, telly, kaleido, vortex, echo, fluted, onebit, pocket, ledwall, pressrun, fringe, tracking, tubes, vignette, mirror, plotarea, teletext, vhs, stacker, bonfire, mosh, thermal, arcade, vector, scope, vfd, holo, nightsight, bodycam, cctv, fpv, super8, tiltshift, haze, cracked, ripple, foil, mirage, solarise, xerox, spot, blueprint, bleed |
+| `filter2` | second filter | none, glowup, windowpane, typewriter, tty, braille, telly, kaleido, vortex, echo, fluted, onebit, pocket, ledwall, pressrun, fringe, tracking, tubes, vignette, mirror, plotarea, teletext, vhs, stacker, bonfire, mosh, thermal, arcade, vector, scope, vfd, holo, nightsight, bodycam, cctv, fpv, super8, tiltshift, haze, cracked, ripple, foil, mirage, solarise, xerox, spot, blueprint, bleed |
 | `peak` | height | 0.05 to 1.5 |
 | `speed` | speed | 2 to 80 |
 | `rows` | depth | 10 to 120 |

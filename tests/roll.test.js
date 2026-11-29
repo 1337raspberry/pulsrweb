@@ -56,7 +56,7 @@ test('a second filter is a light one, and only over a first', () => {
   const looks = many(2000);
   for (const look of looks) {
     if (look.filter2 === 'none') continue;
-    expect(['glowup', 'vignette', 'fringe', 'telly']).toContain(look.filter2);
+    expect(['glowup', 'vignette', 'fringe', 'telly', 'tiltshift', 'ripple', 'solarise', 'spot']).toContain(look.filter2);
     expect(look.filter).not.toBe('none');
     expect(look.filter2).not.toBe(look.filter);
   }
@@ -74,6 +74,9 @@ test('about half the rolls keep the flat shape, and half go unfiltered', () => {
   expect(share('filter', 'none')).toBeLessThan(0.6);
   expect(share('backdrop', 'plain')).toBeGreaterThan(0.3);
   expect(share('backdrop', 'plain')).toBeLessThan(0.5);
+  // A quarter leave the palette untinted.
+  expect(share('tint', 'none')).toBeGreaterThan(0.18);
+  expect(share('tint', 'none')).toBeLessThan(0.32);
 });
 
 test('every entry that is not kept out turns up', () => {

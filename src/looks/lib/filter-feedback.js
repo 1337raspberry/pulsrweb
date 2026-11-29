@@ -9,8 +9,6 @@ import { HalfFloatType, Node, NodeMaterial, NodeUpdateType, QuadMesh, RenderTarg
 import { context, passTexture, texture, uniform, uv } from 'three/tsl';
 
 const drawn = /*@__PURE__*/ new Vector2();
-const quad = /*@__PURE__*/ new QuadMesh();
-let saved;
 
 class FeedbackNode extends Node {
   static get type() {
@@ -30,6 +28,11 @@ class FeedbackNode extends Node {
     this.fresh = uniform(1);
     this.material = new NodeMaterial();
     this.material.name = 'Feedback';
+    // Its own quad and its own copy of the renderer's state: one of these may be drawn while
+    // another is part-way through its own draw, when one filter's memory feeds the next's.
+    this.quad = new QuadMesh(this.material);
+    this.quad.name = 'Feedback';
+    this.saved = undefined;
     this.updateBeforeType = NodeUpdateType.FRAME;
   }
 
@@ -53,14 +56,12 @@ class FeedbackNode extends Node {
       this.kept.setSize(w, h);
       this.fresh.value = 1;
     }
-    saved = RendererUtils.resetRendererState(renderer, saved);
+    this.saved = RendererUtils.resetRendererState(renderer, this.saved);
     this.previous.value = this.kept.texture;
     this.output.value = this.writing.texture;
     renderer.setRenderTarget(this.writing);
-    quad.material = this.material;
-    quad.name = 'Feedback';
-    quad.render(renderer);
-    RendererUtils.restoreRendererState(renderer, saved);
+    this.quad.render(renderer);
+    RendererUtils.restoreRendererState(renderer, this.saved);
     // What was just written is the next frame's memory; `output` still points at it.
     [this.writing, this.kept] = [this.kept, this.writing];
     this.fresh.value = 0;

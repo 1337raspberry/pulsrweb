@@ -334,7 +334,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
           handed.push(colour);
         }
         // A filter gives back its output node, or `{ output, frame?, dispose? }`.
-        const made = entry.build({ ...context, pass: scenePass, colour, depth: scenePass.getTextureNode('depth'), uv: screenUV, resolution, pixelRatio, renderer, scene, camera: context.camera, sceneCamera: camera });
+        const made = entry.build({ ...context, pass: scenePass, colour, depth: scenePass.getTextureNode('depth'), uv: screenUV, resolution, pixelRatio, renderer, scene, camera: context.camera, sceneCamera: camera, sceneTarget: controls.target, sceneLead: lead });
         output = made.isNode ? made : made.output;
         if (!made.isNode) built.push(made);
       });

@@ -40,7 +40,11 @@ export const fromLab = Fn(([o]) => {
 // `a` to `b` by `t`, through OKLab.
 export const mixLab = (a, b, t) => fromLab(mix(toLab(a), toLab(b), t));
 
-// The palette's three stops by `t` (0 to 1), as the height tint runs them, but through OKLab.
+// The palette's three stops by `t` (0 to 1), mixed straight from one to the next in two
+// halves: the palette as it is written.
+export const rampPlain = (stops, t) => select(t.lessThan(0.5), mix(stops[0], stops[1], t.mul(2)), mix(stops[1], stops[2], t.mul(2).sub(1)));
+
+// The same three stops by `t`, but through OKLab.
 export const ramp3 = (stops, t) => {
   const [a, b, c] = stops.map((stop) => toLab(stop));
   return fromLab(select(t.lessThan(0.5), mix(a, b, t.mul(2)), mix(b, c, t.mul(2).sub(1))));
