@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createRecorder, frameAt, pickFormat, takeName } from '../src/record.js';
 import { keepTake } from '../desktop/takes.js';
-import { tallBy } from '../src/scene/view-math.js';
+import { fitTo, fovFor, tallBy } from '../src/scene/view-math.js';
 
 test('takeName: the sound, the look and the time, in letters and numbers only', () => {
   const when = new Date(2026, 10, 29, 9, 5, 7);
@@ -19,6 +19,24 @@ test('tallBy: no change at a landscape size, standing back on a tall one', () =>
   const tall = tallBy({ width: 1080, height: 1920 });
   expect(tall).toBeGreaterThan(1.5);
   expect(tall).toBeLessThan(16 / 10 / (1080 / 1920));
+});
+
+test('fitTo: a shape that fills the picture keeps its area and takes a tall picture\'s proportions', () => {
+  expect(fitTo(null)).toEqual({ wide: 1, tall: 1 });
+  expect(fitTo({ width: 1920, height: 1080 })).toEqual({ wide: 1, tall: 1 });
+  expect(fitTo({ width: 2560, height: 1080 })).toEqual({ wide: 1, tall: 1 });
+  const { wide, tall } = fitTo({ width: 1080, height: 1920 });
+  expect(wide * tall).toBeCloseTo(1);
+  // A 16 by 9 passage becomes a 9 by 16 one.
+  expect(16 * wide).toBeCloseTo(9);
+  expect(9 * tall).toBeCloseTo(16);
+});
+
+test('fovFor: the lens that shows that much more of the height from the same place', () => {
+  expect(fovFor(30, 1)).toBeCloseTo(30);
+  const wider = fovFor(30, 16 / 9);
+  expect(Math.tan((wider * Math.PI) / 360)).toBeCloseTo(Math.tan((30 * Math.PI) / 360) * (16 / 9));
+  expect(fovFor(75, 16 / 9)).toBeLessThan(180);
 });
 
 // ---- the recorder, with the encoding library stood in for ----

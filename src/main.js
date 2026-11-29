@@ -586,7 +586,7 @@ function applyLayout() {
   const own = layout();
   if (stage) {
     stage.setLayout({
-      depth, sleeve, framing: own.framing, target: own.target, orbit: own.orbit, spin: own.spin,
+      depth, sleeve, framing: own.framing, target: own.target, orbit: own.orbit, spin: own.spin, fits: own.fits,
       tilt: own.tilt ?? values.tilt, ownTilt: own.tilt !== undefined,
     });
   }
@@ -1607,6 +1607,7 @@ function start() {
     history: new HistoryRows(ridge.fineCount, ridge.capacity),
     resolution: stage.resolution,
     pixelRatio: stage.pixelRatio,
+    fit: stage.fit,
     shared,
   });
   backdrop = createBackdrop({ scene: stage.scene, shared, resolution: stage.resolution, pixelRatio: stage.pixelRatio, renderer: stage.renderer });

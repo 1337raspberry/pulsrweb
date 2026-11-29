@@ -11,7 +11,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { WIDTH } from './ridge-mesh.js';
 import { forgetAll } from '../looks/lib/filter-feedback.js';
 import { handOn, handedBy } from '../looks/lib/filter-ground.js';
-import { TARGET_MARGIN, canvasSize, tallBy, distanceFor, driftPose, mixPose, posterWidth, poseToPosition, positionToPose, roamedPose, safeView } from './view-math.js';
+import { TARGET_MARGIN, canvasSize, fitTo, fovFor, tallBy, distanceFor, driftPose, mixPose, posterWidth, poseToPosition, positionToPose, roamedPose, safeView } from './view-math.js';
 
 const rad = (degrees) => (degrees * Math.PI) / 180;
 
@@ -83,6 +83,10 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   let rigNow = '';
   // Scene height an open layout's front view shows at its target.
   let openFraming = 12.7;
+  // Whether the layout's shape fills the picture, taking the picture's proportions.
+  let fits = false;
+  // What the layout was last set to.
+  let laid = null;
   let front = { ...FRONT };
   let centre = [0, SLEEVE_TARGET_Y, -SLEEVE_DEPTH / 2];
   const controls = new OrbitControls(camera, canvas);
@@ -101,6 +105,9 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   // Canvas size in device pixels, and the pixel ratio behind it, for shaders.
   const resolution = uniform(new Vector2(1, 1));
   const pixelRatio = uniform(1);
+  // How much narrower and taller than it was drawn a shape that fills the picture is made,
+  // for shaders: 1 and 1 but at a fixed size taller than the shape was drawn for.
+  const fit = uniform(new Vector2(1, 1));
 
   // The share of the screen's own resolution the picture is drawn at, each way.
   let scale = 1;
@@ -146,7 +153,11 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   // brings the camera to the front view for the new shape.
   function setFixedSize(size) {
     fixed = size ? { width: size.width, height: size.height } : null;
+    const { wide, tall } = fitTo(fixed);
+    fit.value.set(wide, tall);
     resize();
+    // A layout that fills the picture has its target and framing from the picture's shape.
+    if (laid) setLayout(laid);
     resetView();
   }
 
@@ -194,7 +205,8 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
 
   // The front pose: on the sleeve, framed so a row is as wide on screen as the poster.
   function home() {
-    if (!sleeve) return { ...front, framing: openFraming * tallBy(fixed) };
+    // A shape that fills the picture grows with it; any other is stood back from.
+    if (!sleeve) return { ...front, framing: openFraming * (fits ? fit.value.y : tallBy(fixed)) };
     const width = canvas.clientWidth || 1;
     const height = canvas.clientHeight || 1;
     return { ...front, framing: (WIDTH * height) / posterWidth(width, height) };
@@ -212,10 +224,14 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     script = { pose, blend, once, start: lastNow };
   }
 
+  // The lens while the ridge is up: the setting's, opened up for a shape that fills a
+  // picture taller than it was drawn for.
+  const seenFov = () => (fits ? fovFor(liveFov, fit.value.y) : liveFov);
+
   // Sends the lens to the cover's or the setting's, over `seconds`; `snap` skips the move.
   function setLens(toFlat, snap = false, seconds = LENS_SECONDS) {
     flat = toFlat;
-    const goal = flat ? COVER_FOV : liveFov;
+    const goal = flat ? COVER_FOV : seenFov();
     if (snap) {
       const pose = poseNow();
       fov = goal;
@@ -264,9 +280,12 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   // straight in front, polar down from straight above), or `'free'` for no limit;
   // `spin` turns the camera about its target at that many degrees a second while it is
   // left alone; `ownTilt` says the tilt is the layout's and may be level or straight down.
-  function setLayout({ depth, tilt, ownTilt = false, sleeve: toSleeve = true, framing = openFraming, target: lookAt = OPEN_TARGET, orbit = null, spin = 0 }) {
-    const next = toSleeve ? [0, SLEEVE_TARGET_Y, -depth / 2] : [...lookAt];
-    const rig = JSON.stringify([orbit, spin, ownTilt ? tilt : null]);
+  function setLayout(layout) {
+    const { depth, tilt, ownTilt = false, sleeve: toSleeve = true, framing = openFraming, target: lookAt = OPEN_TARGET, orbit = null, spin = 0, fits: toFits = false } = layout;
+    laid = layout;
+    // A shape that fills the picture stands on the floor, so its target rises as it grows taller.
+    const next = toSleeve ? [0, SLEEVE_TARGET_Y, -depth / 2] : [lookAt[0], lookAt[1] * (toFits ? fit.value.y : 1), lookAt[2]];
+    const rig = JSON.stringify([orbit, spin, ownTilt ? tilt : null, toFits]);
     const changed = toSleeve !== sleeve || rig !== rigNow || (!toSleeve && (framing !== openFraming || next.some((n, i) => n !== centre[i])));
     rigNow = rig;
     const azimuth = orbit?.azimuth ?? [-70, 70];
@@ -283,12 +302,15 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     const pose = poseNow();
     const panned = changed ? [0, 0, 0] : target().map((n, i) => n - centre[i]);
     sleeve = toSleeve;
+    fits = toFits;
     openFraming = framing;
     front = { azimuth: 0, polar: rad(90 - Math.min(mostTilt, Math.max(leastTilt, tilt))) };
     centre = next;
     controls.cursor.set(...centre);
     controls.target.set(...centre.map((n, i) => n + panned[i]));
     place(pose);
+    // The lens follows a change to or from a shape that fills the picture.
+    if (!flat && (lens ? lens.to : fov) !== seenFov()) setLens(false, false, REFOCUS_SECONDS);
     if (!changed) return;
     if (covering) {
       run(home, REHOME_SECONDS);
@@ -689,7 +711,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   showCover();
 
   return {
-    renderer, scene, camera, controls, backend, resolution, pixelRatio,
+    renderer, scene, camera, controls, backend, resolution, pixelRatio, fit,
     resize, takeResized, setScale, setFixedSize, setBackground, setFilters, makeFilters, putFilters, dropFilters, prepare, atFullSize, frameFilters, setFov, setDrift, isDrifting, setLayout, setLead, getView, setView, roam, resetView, showCover, goLive, render,
   };
 }

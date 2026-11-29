@@ -22,6 +22,24 @@ export function tallBy(size) {
   return aspect >= FRAMED_FOR ? 1 : (FRAMED_FOR / aspect) ** TALL_FIT;
 }
 
+// A shape that fills the picture is drawn for a 16:9 one. On a fixed size taller than that
+// it is made narrower by `wide` and taller by `tall`: the same area in the picture's own
+// proportions, so its lines and peaks keep their size on screen.
+const DRAWN_FOR = 16 / 9;
+export function fitTo(size) {
+  const aspect = size ? size.width / size.height : DRAWN_FOR;
+  if (aspect >= DRAWN_FOR) return { wide: 1, tall: 1 };
+  const wide = Math.sqrt(aspect / DRAWN_FOR);
+  return { wide, tall: 1 / wide };
+}
+
+// The lens that shows `tall` times as much of the scene's height as one of `fovDegrees`
+// does from the same place. A shape made taller to fill a tall picture is seen through
+// it, so the camera stands where it did and the shape keeps its depth.
+export function fovFor(fovDegrees, tall) {
+  return (2 * Math.atan(Math.tan(rad(fovDegrees) / 2) * tall) * 180) / Math.PI;
+}
+
 // How far a view's target may stray from the opening target, per axis.
 export const TARGET_MARGIN = 6;
 

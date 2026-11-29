@@ -75,9 +75,11 @@ const ease = (from, to, x) => {
   return t.mul(t).mul(float(3).sub(t.mul(2)));
 };
 
+// `fit` is how much narrower (x) and taller (y) a shape that fills the picture is to make
+// itself, for a picture taller than the shape was drawn for.
 // `shared` holds the uniforms every part of a look reads: time, the sound's signals, the
 // palette's background and stops (see src/looks/shared.js).
-export function createRidgeMesh({ history, resolution, pixelRatio, shared }) {
+export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }) {
   const points = history.width;
   const texture = new DataTexture(history.data, history.width, history.height, RedFormat, FloatType);
   texture.minFilter = NearestFilter;
@@ -177,7 +179,7 @@ export function createRidgeMesh({ history, resolution, pixelRatio, shared }) {
     const row = rowAt(int(instanceIndex), look.shape.fold ?? null);
     const index = int(round(positionGeometry.x.add(0.5).mul(points - 1)));
     // World position of a point `along` a row (0 to 1) at `height` world units above its base.
-    const place = (along, height, r = row) => look.shape.place({ ...shared, along, height, row: r, u, copy, phase, cuts, WIDTH });
+    const place = (along, height, r = row) => look.shape.place({ ...shared, along, height, row: r, u, copy, phase, cuts, WIDTH, fit });
     const level = row.heightAt(index);
 
     // The fragment's side of things: what a pixel of the line knows about where it is.
@@ -206,7 +208,7 @@ export function createRidgeMesh({ history, resolution, pixelRatio, shared }) {
     const paint = {
       ...shared,
       ...v,
-      u, resolution, pixelRatio, ground, copy, phase, cuts,
+      u, resolution, pixelRatio, fit, ground, copy, phase, cuts,
       groundAt: look.groundAt ?? null,
       // A colour faded towards what is behind the ridge, as the row's age asks.
       faded: (colour) => mix(into, colour, v.fade),
