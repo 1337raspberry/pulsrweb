@@ -26,6 +26,7 @@ import { createBank, readBank, writeBank } from './bank.js';
 import { createPrefs } from './prefs.js';
 import { createAuto, readAuto } from './auto.js';
 import { createTaps } from './tempo.js';
+import { createRecorder } from './record.js';
 import { readTarget, targets, valueAt } from './control/targets.js';
 import { createMapping, createMidi, createPresses, keyOf } from './control/midi.js';
 import { routeOsc } from './control/osc-route.js';
@@ -163,6 +164,10 @@ const log = (text) => diagnostics.log(text);
 const capture = createCapture({
   log,
   onEnded: (notice) => end(notice),
+  // A take follows a file from its start to its end, and the sound stops with the take.
+  onPlayback(event) {
+    if (recorder.heard(event) && event.event === 'end') end();
+  },
   onTrack(next) {
     track = next;
     if (document.body.dataset.view === 'live' && capture.kind === 'files') status.say(listening('files'));
@@ -1114,6 +1119,71 @@ document.addEventListener('visibilitychange', () => {
   if (performing && document.visibilityState === 'visible') stayAwake(true);
 });
 
+// ---- portrait and takes --------------------------------------------------------------
+
+// Built in only with PULSR_TAKES=1; otherwise the keys and buttons for them are left out.
+const TAKES = __PULSR_TAKES__;
+
+// Portrait: the picture is drawn at a phone video's size, fitted into the window, with
+// the parts a video app covers with its own buttons and caption shaded over it.
+const PORTRAIT = { width: 1080, height: 1920 };
+let portrait = false;
+
+function switchPortrait(on = !portrait) {
+  if (on === portrait || !stage) return;
+  portrait = on;
+  prefs.set('portrait', on);
+  document.body.classList.toggle('portrait', on);
+  stage.setFixedSize(on ? PORTRAIT : null);
+  applyValues();
+  notify(on ? 'Portrait: 1080 × 1920' : 'Portrait off');
+}
+
+// A take is saved by the desktop app into the computer's videos folder, with the look
+// beside it; a browser downloads the video alone.
+async function saveTake({ blob, name, ending, text }) {
+  if (desktop?.saveTake) {
+    const result = await desktop.saveTake({ bytes: await blob.arrayBuffer(), name, ending, text });
+    if (!result?.ok) throw new Error(result?.why || 'not saved');
+    return result.path;
+  }
+  const url = URL.createObjectURL(blob);
+  const link = Object.assign(document.createElement('a'), { href: url, download: `${name}.${ending}` });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return `${name}.${ending}`;
+}
+
+const SITE = 'https://pulsrviz.app/';
+const recorder = createRecorder({
+  canvas,
+  log,
+  // The picture is held back to meet the sound as it is heard; the take is too.
+  lag: () => ring.hold,
+  describe: () => ({
+    look: [values.shape, values.line, values.palette].join('-'),
+    text: `${lookText()}\n\n${SITE}#${encode(values, viewNow())}\n`,
+  }),
+  save: saveTake,
+  onState(state, detail) {
+    document.body.classList.toggle('recording', state === 'recording');
+    const standing = {
+      armed: 'Armed: open or drop a sound to record it (C to cancel)',
+      recording: 'Recording (C to throw it away)',
+      saving: 'Saving the take',
+    };
+    status.stand(standing[state] ?? '');
+    if (state === 'saved') status.hint(`Saved ${detail}`);
+    if (state === 'failed') status.hint(`Not recorded: ${detail}`);
+  },
+});
+
+// C arms a take, or calls off one that is armed or under way.
+function switchTake() {
+  if (recorder.state === 'armed' || recorder.state === 'recording') recorder.cancel();
+  else recorder.arm();
+}
+
 // Blackout and freeze are for the ridge on its own, where the status line can say they are on.
 function switchBlackout(on = !document.body.classList.contains('blackout')) {
   if (on && !onStage()) return;
@@ -1446,6 +1516,7 @@ function frame(stamp) {
   stage.frameFilters(tick);
   // The camera's uniforms are written once it has moved for this frame.
   stage.render(stamp, shared.updateCamera);
+  recorder.frame(stamp / 1000);
   stats.paints += 1;
   const share = document.visibilityState === 'visible' ? pace.feed(step * 1000) : null;
   if (share !== null) {
@@ -1553,11 +1624,13 @@ function start() {
     rolling: { locked, onLock: setLock, auto, onAuto: setAuto },
     control: {
       heard, desktop: !!desktop, osc,
+      ...(TAKES && { onPortrait: () => switchPortrait(), onTake: () => switchTake() }),
       onPerformance: () => switchPerformance(), onBlackout: () => switchBlackout(), onFreeze: () => switchFreeze(),
       onConnect: async () => (await connectMidi()) ?? devicesText(), onLearn: learnMidi, onForget: forgetMidi, onOsc: listenOsc, onList: () => list.toggle(),
     },
   });
   panel.showBank(bank.slots(), slotOn);
+  if (TAKES && prefs.get('portrait', false)) switchPortrait(true);
   // A start that beat the graphics is already live.
   if (onStage()) stage.goLive({ view: linkView, drift: values.drift });
 
@@ -1617,7 +1690,7 @@ function start() {
     // slot's look on, and with shift keeps the current look there. They are read by
     // where they are on the keyboard, since shift changes what a number key types.
     const slot = /^Digit\d$/.test(event.code) ? Number(event.code.slice(5)) || 10 : 0;
-    if (!stepping && !banking && !slot && !'rxzm[]'.includes(key)) status.stir();
+    if (!stepping && !banking && !slot && !(TAKES ? 'rxzmc[]' : 'rxzm[]').includes(key)) status.stir();
     if (event.key === 'Escape' && document.body.dataset.view === 'intro') toCover();
     if (event.key === 'Escape') switchPerformance(false);
     if (event.key === 'Escape') list.hide();
@@ -1625,7 +1698,7 @@ function start() {
     if (performing && 'pdio'.includes(key)) return;
     // A hotkey on a focused list replaces the list's own jump to a matching entry: a number
     // key would otherwise put on a slot and then jump the list to an entry such as 4am.
-    if ((slot || (key.length === 1 && 'tgrpfvdsqonibaxzm[]'.includes(key))) && event.target instanceof HTMLSelectElement) {
+    if ((slot || (key.length === 1 && (TAKES ? 'tgrpfvdsqonibaxzmc[]' : 'tgrpfvdsqonibaxzm[]').includes(key))) && event.target instanceof HTMLSelectElement) {
       event.preventDefault();
       event.target.blur();
     }
@@ -1647,6 +1720,7 @@ function start() {
     else if (key === 'x') switchBlackout();
     else if (key === 'z') switchFreeze();
     else if (key === 'm') (event.shiftKey ? hearBeats : tapTempo)();
+    else if (key === 'c' && TAKES) (event.shiftKey ? switchPortrait : switchTake)();
     else if (key === '[') stepSlot(-1);
     else if (key === ']') stepSlot(1);
     else if (key === 'v') stage.resetView();

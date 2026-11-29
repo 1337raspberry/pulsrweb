@@ -1,6 +1,6 @@
 // What the page can ask of the desktop app: to listen for OSC messages on a port, to stop,
 // to be handed each message that arrives, and to be told the addresses this computer has
-// on its networks, which a sender needs. Loaded before the page, in a world of its own; the
+// on its networks, which a sender needs; and to keep a recorded take. Loaded before the page, in a world of its own; the
 // page sees only the functions below.
 const { contextBridge, ipcRenderer } = require('electron');
 
@@ -14,4 +14,7 @@ contextBridge.exposeInMainWorld('pulsrDesktop', {
   },
   // Resolves to a list of addresses such as "192.168.1.20", empty with no network.
   addresses: () => ipcRenderer.invoke('osc:addresses'),
+  // Keeps a recorded take, { bytes, name, ending, text }, in the videos folder. Resolves to
+  // { ok, path }, or { ok: false, why }.
+  saveTake: (take) => ipcRenderer.invoke('take:save', take),
 });

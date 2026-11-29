@@ -11,7 +11,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { WIDTH } from './ridge-mesh.js';
 import { forgetAll } from '../looks/lib/filter-feedback.js';
 import { handOn, handedBy } from '../looks/lib/filter-ground.js';
-import { TARGET_MARGIN, canvasSize, distanceFor, driftPose, mixPose, posterWidth, poseToPosition, positionToPose, roamedPose, safeView } from './view-math.js';
+import { TARGET_MARGIN, canvasSize, tallBy, distanceFor, driftPose, mixPose, posterWidth, poseToPosition, positionToPose, roamedPose, safeView } from './view-math.js';
 
 const rad = (degrees) => (degrees * Math.PI) / 180;
 
@@ -104,12 +104,21 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
 
   // The share of the screen's own resolution the picture is drawn at, each way.
   let scale = 1;
+  // A size the picture is drawn at whatever the page's size, as { width, height } in
+  // pixels, or null to follow the page.
+  let fixed = null;
   // Set by a resize, which wipes the canvas, until takeResized() reads it.
   let resized = false;
 
-  // The backing store follows the CSS size; the stylesheet owns the CSS size.
+  // The backing store follows the CSS size, or the fixed size where one is set, which is
+  // drawn whole and never scaled down; the stylesheet owns the CSS size either way.
+  function sizeAt(share) {
+    if (!fixed) return canvasSize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio, share);
+    return { width: fixed.width, height: fixed.height, ratio: fixed.width / Math.max(canvas.clientWidth, 1) };
+  }
+
   function resize() {
-    const size = canvasSize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio, scale);
+    const size = sizeAt(scale);
     renderer.setPixelRatio(1);
     renderer.setSize(size.width, size.height, false);
     camera.aspect = size.width / size.height;
@@ -131,6 +140,14 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     if (share === scale) return;
     scale = share;
     resize();
+  }
+
+  // Draws at exactly `size` ({ width, height }), or with null back to the page's size, and
+  // brings the camera to the front view for the new shape.
+  function setFixedSize(size) {
+    fixed = size ? { width: size.width, height: size.height } : null;
+    resize();
+    resetView();
   }
 
   new ResizeObserver(resize).observe(canvas);
@@ -177,7 +194,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
 
   // The front pose: on the sleeve, framed so a row is as wide on screen as the poster.
   function home() {
-    if (!sleeve) return { ...front, framing: openFraming };
+    if (!sleeve) return { ...front, framing: openFraming * tallBy(fixed) };
     const width = canvas.clientWidth || 1;
     const height = canvas.clientHeight || 1;
     return { ...front, framing: (WIDTH * height) / posterWidth(width, height) };
@@ -503,7 +520,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   // the picture is drawn smaller: it is put on at full resolution.
   function atFullSize(make) {
     const kept = [resolution.value.clone(), pixelRatio.value];
-    const size = canvasSize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio, 1);
+    const size = sizeAt(1);
     resolution.value.set(size.width, size.height);
     pixelRatio.value = size.ratio;
     try {
@@ -673,6 +690,6 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
 
   return {
     renderer, scene, camera, controls, backend, resolution, pixelRatio,
-    resize, takeResized, setScale, setBackground, setFilters, makeFilters, putFilters, dropFilters, prepare, atFullSize, frameFilters, setFov, setDrift, isDrifting, setLayout, setLead, getView, setView, roam, resetView, showCover, goLive, render,
+    resize, takeResized, setScale, setFixedSize, setBackground, setFilters, makeFilters, putFilters, dropFilters, prepare, atFullSize, frameFilters, setFov, setDrift, isDrifting, setLayout, setLead, getView, setView, roam, resetView, showCover, goLive, render,
   };
 }

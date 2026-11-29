@@ -61,6 +61,8 @@ const inputOptions = (deviceId) => ({
 const UNASKED_WAIT_MS = 250;
 // Going back within this long of a file's start goes to the file before; later, to its start.
 const RESTART_AFTER_SEC = 3;
+// A file that starts playing this close to its beginning counts as setting off from it.
+const FROM_START_SEC = 0.1;
 // An analyser that stops is replaced. One that stops more than this many times, each
 // within this long of the last, is not going to run: the sound is ended instead.
 const MOST_STOPS = 3;
@@ -81,7 +83,7 @@ const ANALYSER = {
 // message the analyser posts. `onEnded(notice)` is called when the sound stops from
 // outside the page, or when no file would play, with a line saying so. `onTrack` is told
 // each file as it comes up: { name, index, count }.
-export function createCapture({ onFrames, onEnded, onTrack = () => {}, log }) {
+export function createCapture({ onFrames, onEnded, onTrack = () => {}, onPlayback = () => {}, log }) {
   let context = null;
   let analyser = null;
   let monitor = null;
@@ -408,9 +410,18 @@ export function createCapture({ onFrames, onEnded, onTrack = () => {}, log }) {
     const fresh = !!list || !player;
     if (!player) {
       const element = new Audio();
-      element.addEventListener('ended', () => kind === 'files' && advance(1));
+      // `onPlayback` hears a file set off from its start and reach its end; it may stop
+      // the sound before the next file is put on.
+      element.addEventListener('ended', () => {
+        if (kind !== 'files') return;
+        onPlayback({ event: 'end', name: queue[at]?.name ?? '', file: queue[at] });
+        if (kind === 'files') advance(1);
+      });
       element.addEventListener('error', () => kind === 'files' && skip());
-      element.addEventListener('playing', () => (broken = 0));
+      element.addEventListener('playing', () => {
+        broken = 0;
+        if (kind === 'files' && element.currentTime < FROM_START_SEC) onPlayback({ event: 'start', name: queue[at]?.name ?? '', file: queue[at] });
+      });
       player = { element, node: null, url: null };
     }
     stopSignal = () => player.element.pause();

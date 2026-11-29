@@ -11,6 +11,17 @@ export function canvasSize(clientWidth, clientHeight, devicePixelRatio, scale = 
   };
 }
 
+// Open layouts are framed for a landscape screen. On a fixed size taller than that, the
+// camera stands back by this much so most of a row's width stays in the picture, while
+// the ridge still fills more of the height than a whole-width fit would give it.
+const FRAMED_FOR = 16 / 10;
+const TALL_FIT = 0.7;
+export function tallBy(size) {
+  if (!size) return 1;
+  const aspect = size.width / size.height;
+  return aspect >= FRAMED_FOR ? 1 : (FRAMED_FOR / aspect) ** TALL_FIT;
+}
+
 // How far a view's target may stray from the opening target, per axis.
 export const TARGET_MARGIN = 6;
 

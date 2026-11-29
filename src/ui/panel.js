@@ -165,6 +165,8 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
     button.element.title = hint;
     return button;
   };
+  if (control.onPortrait) press('portrait', 'draws the picture at 1080 × 1920 for a phone video, and shades where a video app puts its buttons. shift+C', () => control.onPortrait());
+  if (control.onTake) press('record a take', 'arms a recording: the next sound file opened or dropped is recorded from its start to its end, then saved. the C key, again to cancel', () => control.onTake());
   press('performance mode', 'fills the screen and keeps everything else off the picture. shift+F, and esc to leave', () => control.onPerformance());
   // The buttons that switch something show whether it is on.
   const switches = {

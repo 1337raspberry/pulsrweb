@@ -28,6 +28,12 @@ export const KEYS = [
   ['O', 'open music files'],
   ['B, N', 'the previous and next file'],
   ['shift + left, right', 'back and forward ten seconds in a file'],
+  ...(typeof __PULSR_TAKES__ !== 'undefined' && __PULSR_TAKES__
+    ? [
+        ['C', 'record a take of the next sound file, from its start to its end; again to cancel'],
+        ['shift + C', 'portrait: the picture at 1080 × 1920, for a phone video'],
+      ]
+    : []),
   ['D', 'diagnostics'],
 ];
 

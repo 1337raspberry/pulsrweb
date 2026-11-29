@@ -16,6 +16,7 @@ files:
   - desktop/main.js
   - desktop/osc.js
   - desktop/preload.cjs
+  - desktop/takes.js
   - package.json
   - "!node_modules/**"
 

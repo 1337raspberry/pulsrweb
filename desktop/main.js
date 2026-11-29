@@ -2,13 +2,15 @@
 // What the app adds is the computer's own sound. Where a browser makes the visitor pick a
 // tab or a screen to share, the page's request is answered here, with whatever the
 // computer is playing and no picker. It also listens on the network, when the page asks it
-// to, for the OSC messages that control surfaces and VJ software send, and hands them on.
+// to, for the OSC messages that control surfaces and VJ software send, and hands them on,
+// and keeps the takes the page records.
 
 import { app, BrowserWindow, ipcMain, Menu, net, protocol, session, shell } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { listenOsc } from './osc.js';
+import { keepTake } from './takes.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BUILT = path.join(HERE, '..', 'dist');
@@ -157,6 +159,15 @@ if (first) app.whenReady().then(() => {
     if (!ours(event.senderFrame?.url)) return { ok: false, why: 'not allowed' };
     closeOsc();
     return { ok: true };
+  });
+  // A take the page recorded, kept in the computer's videos folder.
+  ipcMain.handle('take:save', async (event, take) => {
+    if (!ours(event.senderFrame?.url)) return { ok: false, why: 'not allowed' };
+    try {
+      return await keepTake(path.join(app.getPath('videos'), 'pulsr'), take);
+    } catch (error) {
+      return { ok: false, why: error.message };
+    }
   });
   Menu.setApplicationMenu(menu());
   open();
