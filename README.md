@@ -1,11 +1,11 @@
 ## try it on the web here - https://pulsrviz.app/ or download a standalone version in [releases](https://github.com/1337raspberry/pulsrweb/releases)
 
-### its just a dumb visualiser but it looks cool imo. i'm autistic as shit and i like when music syncs up with visuals. do whatever you want with this
+### its just a silly lil visualiser but it looks very cool imo. 
+### i'm autistic as shit and i like when music syncs up with visuals. do whatever you want with this
 
---------------------
-### a bunch of slop prose from the robot below that i cba rewriting:
---------------------
+#### below is the readme proper featuring a bunch of slop prose from the robot. I'll rewrite it all properly at some point so it doesn't sound so dreadful
 
+# README:
 
 pulsr turns the sound playing on your computer into a ridge of lines that moves with the music, drawn in 3D in the browser. Play something in another tab, share that tab with the page, and watch it. Sharing a tab's sound needs Chrome or Edge on a computer. Every browser can play your own music files (pick them, or drop files or a folder on the page; they never leave your computer) or listen through a sound input, which in Firefox on Linux can be the "Monitor of …" input that carries everything the computer plays.
 
