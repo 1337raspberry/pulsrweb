@@ -19,8 +19,8 @@ import { posterWidth } from './scene/view-math.js';
 import { createRidgeMesh, WIDTH as ROW_WIDTH } from './scene/ridge-mesh.js';
 import { createPanel } from './ui/panel.js';
 import { createControlList } from './ui/list.js';
-import { FLOWS, LAYOUTS, PRESETS, PRESET_COLOURS, SETTINGS, decode, defaults, encode, readLook, writeLook } from './settings.js';
-import { PALETTES, findPalette, findGradient } from './palettes.js';
+import { FLOWS, LAYOUTS, PRESET_COLOURS, SETTINGS, decode, defaults, encode, readLook, writeLook } from './settings.js';
+import { findPalette, findGradient } from './palettes.js';
 import { LOCKS, ROLLED, ROLLED_WILD, lockedNames, roll, rollView } from './roll.js';
 import { createBank, readBank, writeBank } from './bank.js';
 import { createPrefs } from './prefs.js';
@@ -741,15 +741,17 @@ function applyPalette() {
   setColours({ background: gradient.background, stops: gradient.stops, ink: gradient.text });
 }
 
+// The palette after the one in use, in the order the list has them.
 function nextPalette() {
-  const i = PALETTES.indexOf(findPalette(values.palette));
-  set('palette', PALETTES[(i + 1) % PALETTES.length].name);
+  const { choices } = SETTING.get('palette');
+  set('palette', choices[(choices.indexOf(findPalette(values.palette).name) + 1) % choices.length]);
 }
 
 // The preset `by` places along the list from the one in use, coming round at either end.
 function stepPreset(by) {
-  const i = Math.max(PRESETS.indexOf(values.preset), 0);
-  set('preset', PRESETS[(i + by + PRESETS.length) % PRESETS.length]);
+  const { choices } = SETTING.get('preset');
+  const i = Math.max(choices.indexOf(values.preset), 0);
+  set('preset', choices[(i + by + choices.length) % choices.length]);
 }
 
 function nextColours() {

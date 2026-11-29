@@ -300,3 +300,18 @@ test('text that is no look reads as nothing, rather than as the opening look', (
   // One setting it knows is enough, and what it does not know is dropped.
   expect(readLook('nonsense=1&tilt=20')).toEqual({ values: { tilt: 20 }, view: null });
 });
+
+test('every list is offered in alphabetical order, with "none" ahead of the rest', () => {
+  const inOrder = (names) => {
+    const rest = names.filter((name) => name !== 'none');
+    expect(names.indexOf('none')).toBeLessThanOrEqual(0);
+    expect(rest).toEqual([...rest].sort((a, b) => a.localeCompare(b, 'en')));
+  };
+  for (const s of SETTINGS.filter((s) => s.kind === 'choice')) {
+    if (s.choices) inOrder(s.choices);
+    else for (const palette of SETTINGS.find((other) => other.name === 'palette').choices) inOrder(s.choicesFor(palette));
+  }
+  // The order of the list is not the order things are kept in: what comes first stays the default.
+  expect(SETTINGS.find((s) => s.name === 'preset').default).toBe(OPENING_PRESET);
+  expect(SETTINGS.find((s) => s.name === 'shape').default).toBe('flat');
+});

@@ -29,24 +29,28 @@ const num = (name, def, min, max, step, label = name, group = 'basic') => ({
 });
 const more = (folder) => ({ group: 'more', folder });
 
+// The names of a list in the order they are offered in: alphabetical, whatever order they
+// are kept in, with "none" ahead of the rest.
+const listed = (names) => [...names].sort((a, b) => (b === 'none') - (a === 'none') || a.localeCompare(b, 'en'));
+
 const flag = (name, def, folder, label = name) => ({ name, kind: 'boolean', default: def, label, ...more(folder) });
 // A choice among the entries of one of a look's slots; the slot's first is the default.
 const slot = (name, label = name, from = name) => ({
-  name, kind: 'choice', default: SLOTS[from][0].name, label, group: 'look', choices: SLOTS[from].map((entry) => entry.name),
+  name, kind: 'choice', default: SLOTS[from][0].name, label, group: 'look', choices: listed(SLOTS[from].map((entry) => entry.name)),
 });
 
 export const SETTINGS = [
   {
     name: 'preset', kind: 'choice', default: OPENING_PRESET, label: 'visual preset', group: 'basic',
-    choices: PRESETS,
+    choices: listed(PRESETS),
   },
   {
     name: 'palette', kind: 'choice', default: OPENING_PALETTE, label: 'palette', group: 'basic',
-    choices: PALETTES.map((p) => p.name),
+    choices: listed(PALETTES.map((p) => p.name)),
   },
   {
     name: 'colours', kind: 'choice', default: PALETTES[0].gradients[0].name, label: 'colours', group: 'basic',
-    choicesFor: (paletteName) => findPalette(paletteName).gradients.map((g) => g.name),
+    choicesFor: (paletteName) => listed(findPalette(paletteName).gradients.map((g) => g.name)),
   },
   slot('shape'),
   slot('line'),

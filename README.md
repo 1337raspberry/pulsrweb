@@ -110,15 +110,15 @@ Numbers can be whole or decimal. Names are sent as text.
 
 | setting | in the options | takes |
 | --- | --- | --- |
-| `preset` | visual preset | division, immersive, closeup, sumi, vlookup, blip, borealis, magma, diorama, funnies, lightspeed, 4am, p100, openlate, lido, nightcall, llama, redpill, snowday, bside, ttyl, plasmaball, slinky |
-| `palette` | palette | greyscale, catppuccin, dracula, nord, gruvbox, solarized, tokyo-night, gotham, rose-pine, everforest, kanagawa, one-dark, ayu |
+| `preset` | visual preset | 4am, blip, borealis, bside, closeup, diorama, division, funnies, immersive, lido, lightspeed, llama, magma, nightcall, openlate, p100, plasmaball, redpill, slinky, snowday, sumi, ttyl, vlookup |
+| `palette` | palette | ayu, catppuccin, dracula, everforest, gotham, greyscale, gruvbox, kanagawa, nord, one-dark, rose-pine, solarized, tokyo-night |
 | `colours` | colours | a name from the colours list of the palette that is on |
-| `shape` | shape | flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing, mobius, sandwich, bounce |
-| `line` | line | solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip |
-| `tint` | tint | none, swell, crest, wake, recede, prism, onetwo, embers, redline, sonar, thermal, chameleon, oilslick, p7, flashbulb, tidelines, haze, borealis, glitter, relief, series, teletext |
-| `backdrop` | backdrop | plain, dusk, smokies, retrosun, pane, cityglow, glyphfall, aurora, eclipse, stargazer, nebula, cinders, flurry, storm, deepend, studio, spreadsheet, pipes, maze, ricochet |
-| `filter` | filter | none, glowup, windowpane, typewriter, tty, braille, telly, kaleido, vortex, echo, fluted, onebit, pocket, ledwall, pressrun, fringe, tracking, tubes, vignette, mirror, plotarea, teletext, vhs, stacker, bonfire, mosh, thermal, arcade, vector, scope, vfd, holo, nightsight, bodycam, cctv, fpv, super8, tiltshift, haze, cracked, ripple, foil, mirage, solarise, xerox, spot, blueprint, bleed |
-| `filter2` | second filter | none, glowup, windowpane, typewriter, tty, braille, telly, kaleido, vortex, echo, fluted, onebit, pocket, ledwall, pressrun, fringe, tracking, tubes, vignette, mirror, plotarea, teletext, vhs, stacker, bonfire, mosh, thermal, arcade, vector, scope, vfd, holo, nightsight, bodycam, cctv, fpv, super8, tiltshift, haze, cracked, ripple, foil, mirage, solarise, xerox, spot, blueprint, bleed |
+| `shape` | shape | barrel, bounce, canyon, drum, flat, galaxy, joyride, marble, meander, mobius, plumbing, puddle, radar, rollup, sandwich, smallworld, totem, twirl, vinyl, wormhole |
+| `line` | line | area, bricks, chrome, clay, dashed, dots, drip, fairy, flames, glass, grid, neon, nib, papercut, ribbon, scope, sketch, skyline, solid, sparks, veils, yarn, zap |
+| `tint` | tint | none, borealis, chameleon, crest, embers, flashbulb, glitter, haze, oilslick, onetwo, p7, prism, recede, redline, relief, series, sonar, swell, teletext, thermal, tidelines, wake |
+| `backdrop` | backdrop | aurora, cinders, cityglow, deepend, dusk, eclipse, flurry, glyphfall, maze, nebula, pane, pipes, plain, retrosun, ricochet, smokies, spreadsheet, stargazer, storm, studio |
+| `filter` | filter | none, arcade, bleed, blueprint, bodycam, bonfire, braille, cctv, cracked, echo, fluted, foil, fpv, fringe, glowup, haze, holo, kaleido, ledwall, mirage, mirror, mosh, nightsight, onebit, plotarea, pocket, pressrun, ripple, scope, solarise, spot, stacker, super8, teletext, telly, thermal, tiltshift, tracking, tty, tubes, typewriter, vector, vfd, vhs, vignette, vortex, windowpane, xerox |
+| `filter2` | second filter | none, arcade, bleed, blueprint, bodycam, bonfire, braille, cctv, cracked, echo, fluted, foil, fpv, fringe, glowup, haze, holo, kaleido, ledwall, mirage, mirror, mosh, nightsight, onebit, plotarea, pocket, pressrun, ripple, scope, solarise, spot, stacker, super8, teletext, telly, thermal, tiltshift, tracking, tty, tubes, typewriter, vector, vfd, vhs, vignette, vortex, windowpane, xerox |
 | `peak` | height | 0.05 to 1.5 |
 | `speed` | speed | 2 to 80 |
 | `rows` | depth | 10 to 120 |
