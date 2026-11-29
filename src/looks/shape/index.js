@@ -19,5 +19,6 @@ import plumbing from './plumbing.js';
 import mobius from './mobius.js';
 import sandwich from './sandwich.js';
 import bounce from './bounce.js';
+import hallway from './hallway.js';
 
-export default [flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing, mobius, sandwich, bounce];
+export default [flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing, mobius, sandwich, bounce, hallway];

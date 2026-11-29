@@ -115,7 +115,7 @@ Numbers can be whole or decimal. Names are sent as text.
 | `preset` | visual preset | 4am, blip, borealis, bside, closeup, diorama, division, funnies, immersive, lido, lightspeed, llama, magma, nightcall, openlate, p100, plasmaball, redpill, slinky, snowday, sumi, ttyl, vlookup |
 | `palette` | palette | ayu, catppuccin, dracula, everforest, gotham, greyscale, gruvbox, kanagawa, nord, one-dark, rose-pine, solarized, tokyo-night |
 | `colours` | colours | a name from the colours list of the palette that is on |
-| `shape` | shape | barrel, bounce, canyon, drum, flat, galaxy, joyride, marble, meander, mobius, plumbing, puddle, radar, rollup, sandwich, smallworld, totem, twirl, vinyl, wormhole |
+| `shape` | shape | barrel, bounce, canyon, drum, flat, galaxy, hallway, joyride, marble, meander, mobius, plumbing, puddle, radar, rollup, sandwich, smallworld, totem, twirl, vinyl, wormhole |
 | `line` | line | area, bricks, chrome, clay, dashed, dots, drip, fairy, flames, glass, grid, neon, nib, papercut, ribbon, scope, sketch, skyline, solid, sparks, veils, yarn, zap |
 | `tint` | tint | none, borealis, chameleon, crest, embers, flashbulb, glitter, haze, oilslick, onetwo, p7, prism, recede, redline, relief, series, sonar, swell, teletext, thermal, tidelines, wake |
 | `backdrop` | backdrop | aurora, cinders, cityglow, deepend, dusk, eclipse, flurry, glyphfall, maze, nebula, pane, pipes, plain, retrosun, ricochet, smokies, spreadsheet, stargazer, storm, studio |
