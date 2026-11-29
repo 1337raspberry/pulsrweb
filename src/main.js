@@ -1337,7 +1337,7 @@ async function whereToSend() {
   const here = (await desktop.addresses?.()) ?? [];
   return `Listening on port ${osc.port}. Send ${here.length > 0 ? `to ${here.join(' or ')} from another device, or ` : ''}to 127.0.0.1 from this computer.`;
 }
-list = createControlList({ desktop: !!desktop, where: whereToSend });
+list = createControlList({ desktop: !!desktop, where: whereToSend, version: __PULSR_VERSION__ });
 
 // ---- frames --------------------------------------------------------------------------
 

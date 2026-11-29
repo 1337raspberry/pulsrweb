@@ -4,7 +4,7 @@ import { ACTIONS, readTarget, targets, valueAt } from '../src/control/targets.js
 import { createMapping, createMidi, createPresses, keyOf, readMidi } from '../src/control/midi.js';
 import { routeOsc } from '../src/control/osc-route.js';
 import { createWaiting } from '../src/control/waiting.js';
-import { KEYS, MIDI, OSC, TIES, settingRows } from '../src/control/list.js';
+import { KEYS, MIDI, OSC, TIES, listMarkup, settingRows } from '../src/control/list.js';
 import { readFileSync } from 'node:fs';
 import dgram from 'node:dgram';
 import { listenOsc, readOsc } from '../desktop/osc.js';
@@ -343,6 +343,25 @@ test('the README lists every key, osc address and setting of the control list', 
   for (const [key, does] of KEYS) expect(fold, key).toContain(`| \`${key}\` | ${does} |`);
   for (const entry of OSC) expect(fold, entry.address).toContain(`| \`${entry.takes ? `${entry.address} ${entry.takes}` : entry.address}\` | ${entry.does} |`);
   for (const row of settingRows()) expect(fold, row.name).toContain(`| \`${row.name}\` | ${row.label} | ${row.takes} |`);
+});
+
+// The sheet on the page and the list on paper are the one piece of markup.
+test('the control list as markup carries every row, and the osc part only where asked', () => {
+  const whole = listMarkup({ where: 'send to <here> & there', version: '1.2.3', buttons: ['print', 'close'] });
+  for (const [key] of KEYS) expect(whole, key).toContain(`<code>${key}</code>`);
+  for (const row of settingRows()) expect(whole, row.name).toContain(`<code>${row.name}</code>`);
+  // What an address takes is written with angle brackets, which must come out as text.
+  expect(whole).toContain('<code>/pulsr/slot &lt;n&gt;</code>');
+  expect(whole).toContain('<p class="where">send to &lt;here&gt; &amp; there</p>');
+  expect(whole).not.toMatch(/<(?!\/?(header|h2|h3|span|button|table|tr|th|td|code|p|footer)\b)/);
+  expect(whole).toContain('<button class="link" data-does="print">print</button>');
+  expect(whole).toContain('<footer>pulsr 1.2.3</footer>');
+
+  const page = listMarkup({ osc: false });
+  expect(page).toContain('<h3>midi</h3>');
+  expect(page).not.toContain('/pulsr/');
+  expect(page).not.toContain('<button');
+  expect(page).not.toContain('<footer>');
 });
 
 test('changes that wait for a frame keep the newest of each kind, in the order they last came', () => {

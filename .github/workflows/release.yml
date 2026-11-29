@@ -17,6 +17,8 @@ name: Release
 #   macOS    one .dmg that runs on Apple silicon and Intel
 #   Windows  an .exe installer for 64-bit Intel and AMD machines
 #   Linux    a .deb and an .rpm, each for 64-bit Intel/AMD and for 64-bit ARM
+#   a PDF of the control list for that version, to print: every key, what a controller
+#   does, every OSC address and every setting
 #
 # Nothing is signed with a certificate, so there are no secrets in this workflow. The macOS
 # app carries an ad hoc signature and the Windows installer none, and each system warns
@@ -183,6 +185,14 @@ jobs:
               ;;
           esac
 
+      # Electron lays the list out by the page's own print rules. Once is enough, and the
+      # list is the same on every system.
+      - name: Write the control list
+        if: matrix.platform == 'macos'
+        run: |
+          npm run list:pdf
+          ls -l release/*.pdf
+
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -199,4 +209,5 @@ jobs:
             cat "$installer.sha256"
             attach+=("$installer" "$installer.sha256")
           done
+          attach+=(*.pdf)
           gh release upload "$TAG" "${attach[@]}" --clobber

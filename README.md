@@ -37,7 +37,7 @@ This part is about the desktop app, which is the one to play a show from. Its co
 - **The firewall.** The first time OSC is switched on, the computer's firewall may ask whether pulsr may accept incoming connections. Allow it: until then, only senders on the same computer get through. A firewall that does not ask may need pulsr, or the UDP port, allowed in its settings.
 - **What to send.** A button that sends 1 going down and 0 coming up works as it is. Numbers can be whole or decimal, and names are sent as text.
 
-**The control list.** "control list" opens every key, what a controller does, every OSC address and every setting a message can name, in a sheet beside the options. The same list is here:
+**The control list.** "control list" opens every key, what a controller does, every OSC address and every setting a message can name, in a sheet beside the options. "print" on the sheet puts it on paper, and each release comes with the list for that version as a PDF. The same list is here:
 
 <details>
 <summary>The control list</summary>

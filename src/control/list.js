@@ -1,6 +1,7 @@
 // The control list: every key, what a controller does before anything is tied to it, every
 // OSC address, and the name and range of every setting a message can move. The page shows
-// it as a sheet beside the options, and the README carries the same list.
+// it as a sheet beside the options, which can be printed, each release carries it as a
+// PDF, and the README carries the same list.
 import { SETTINGS } from '../settings.js';
 import { ACTIONS, PAD_SLOTS } from './targets.js';
 import { FIRST_PAD } from './midi.js';
@@ -81,3 +82,40 @@ export function settingRows() {
         : s.choices ? s.choices.join(', ') : 'a name from the colours list of the palette that is on',
   }));
 }
+
+// Text as it is written into markup.
+const plain = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// A table of [what is pressed or sent, what it does], the first of each in the code face.
+const table = (rows) => `<table>${rows.map(([first, second]) => `<tr><th scope="row"><code>${plain(first)}</code></th><td>${plain(second)}</td></tr>`).join('')}</table>`;
+const lines = (texts) => texts.map((text) => `<p>${plain(text)}</p>`).join('');
+
+// The whole list as markup, the same on the page's sheet and on paper. `osc` says whether
+// the OSC addresses and the settings they name are part of it, `where` is the line on
+// where messages are to be sent (the page fills it in again as that changes), `version`
+// is the pulsr the list belongs to, and `buttons` are what the sheet's heading offers.
+export function listMarkup({ osc = true, where = '', version = '', buttons = [] } = {}) {
+  const parts = [
+    `<header><h2>control list</h2><span>${buttons.map((name) => `<button class="link" data-does="${plain(name)}">${plain(name)}</button>`).join('')}</span></header>`,
+    '<h3>keys</h3>',
+    table(KEYS),
+    '<h3>midi</h3>',
+    lines(['“connect midi” in the options starts listening. Before anything is tied:']),
+    table(MIDI),
+    lines([`Learn ties a pad, a key or a button to any of: ${TIES.join(', ')}; to a slot; or to any setting. It ties a knob or a fader to any slider or list.`]),
+  ];
+  if (osc) {
+    parts.push(
+      '<h3>osc</h3>',
+      `<p class="where">${plain(where)}</p>`,
+      lines(['The sender has to be on the same network. The first time, the computer’s firewall may ask whether pulsr may accept incoming connections: until it is allowed, only this computer gets through.']),
+      table(OSC.map((entry) => [entry.takes ? `${entry.address} ${entry.takes}` : entry.address, entry.does])),
+      lines(OSC_NOTES),
+      '<h3>settings, for /pulsr/set and /pulsr/knob</h3>',
+      table(settingRows().map((s) => [s.name, s.label === s.name ? s.takes : `${s.label}: ${s.takes}`])),
+    );
+  }
+  if (version) parts.push(`<footer>pulsr ${plain(version)}</footer>`);
+  return parts.join('');
+}
+

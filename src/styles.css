@@ -289,6 +289,8 @@ body:has(#panel:not([hidden])) #controls { max-height: calc(50vh - 12px); }
 #list th, #list td { padding: 1px 0; text-align: left; vertical-align: top; font-weight: 400; }
 #list th { padding-right: 2ch; white-space: nowrap; }
 #list code { font: inherit; color: var(--c1); }
+#list header span { display: flex; gap: 1.5ch; }
+#list footer { margin-top: 1.6em; opacity: 0.7; }
 /* A window too narrow for both: the sheet takes the width, over the options. */
 @media (max-width: 760px) {
   #list { width: calc(100vw - 24px); z-index: 1; }
@@ -318,3 +320,29 @@ body:has(#panel:not([hidden])) #controls { max-height: calc(50vh - 12px); }
   #intro, #title span, .step, .cta.glow, .way.main { animation: none; }
   .cta::after, .way.main::after { display: none; }
 }
+
+/* On paper the page is its control list and nothing else, black on white, whether or not
+   the list is open. A list printed by itself, as each release carries it, is laid out by
+   the same rules. */
+@page { margin: 14mm; }
+@media print {
+  html, body { height: auto; overflow: visible; background: #fff; color: #000; }
+  body > :not(#list) { display: none !important; }
+  body #list, body.performing #list {
+    display: block !important; position: static; width: auto; overflow: visible; padding: 0; border: 0;
+    background: none; backdrop-filter: none; font-size: 9pt; line-height: 1.45;
+  }
+  #list header { position: static; margin: 0; padding: 0; background: none; }
+  #list header span { display: none; }
+  #list h2 { font-size: 18pt; opacity: 1; }
+  #list h2::before { content: 'pulsr '; }
+  #list h3 { margin-top: 1.4em; font-size: 11pt; font-weight: 700; color: #000; border-color: #000; break-after: avoid; }
+  #list :is(code, .where) { color: #000; }
+  #list p { max-width: none; break-inside: avoid; }
+  #list table { width: 100%; }
+  #list tr { break-inside: avoid; }
+  #list th, #list td { padding: 2px 0; }
+  #list th { width: 1%; padding-right: 3ch; font-weight: 700; white-space: nowrap; }
+  #list footer { opacity: 1; }
+}
+
