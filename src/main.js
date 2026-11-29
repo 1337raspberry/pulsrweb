@@ -6,7 +6,7 @@ import { dropped, picked, title } from './audio/files.js';
 import { better, currentOf, isLoopback, plain } from './audio/inputs.js';
 import { createDemo } from './audio/demo-source.js';
 import { createIntro } from './ui/intro.js';
-import { detect, named, offerFor } from './ways.js';
+import { appFor, detect, named, offerFor } from './ways.js';
 import { createPoster } from './ui/poster.js';
 import { createStatus } from './ui/status.js';
 import { createInputs } from './ui/inputs.js';
@@ -184,6 +184,7 @@ const capture = createCapture({
 const intro = createIntro({
   where,
   offer,
+  app: appFor(where),
   // Files are picked first; the pick is what starts them.
   onStart: (route) => (route === 'files' ? openPicker() : begin(route)),
   onClose: () => toCover(),

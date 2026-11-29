@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { WAYS, detect, named, offerFor } from '../src/ways.js';
+import { APP_PAGE, WAYS, appFor, detect, named, offerFor } from '../src/ways.js';
 
 const UA = {
   firefoxLinux: 'Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0',
@@ -80,4 +80,15 @@ test('every way has a label and a short word on what it does', () => {
     expect(way.label.length, name).toBeLessThanOrEqual(40);
     expect(way.blurb.length, name).toBeLessThanOrEqual(120);
   }
+});
+
+test('appFor: the desktop app is offered by the visitor\'s system where it runs there, and never inside itself', () => {
+  expect(appFor(named('chrome-macos'))).toEqual({ system: 'mac' });
+  expect(appFor(named('firefox-linux'))).toEqual({ system: 'linux' });
+  expect(appFor(named('edge-windows'))).toEqual({ system: 'windows' });
+  expect(appFor(named('safari-ios'))).toEqual({ system: '' });
+  expect(appFor(named('chrome-chromeos'))).toEqual({ system: '' });
+  expect(appFor(detect({}))).toEqual({ system: '' });
+  expect(appFor(named('desktop-macos'))).toBeNull();
+  expect(APP_PAGE).toMatch(/^https:\/\/github\.com\/1337raspberry\/pulsrweb\/releases\/latest$/);
 });

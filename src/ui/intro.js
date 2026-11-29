@@ -1,4 +1,4 @@
-import { WAYS } from '../ways.js';
+import { APP_PAGE, WAYS } from '../ways.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -43,6 +43,18 @@ const UNHEARD = {
   other: 'pulsr could not hear this computer. Your own files and sound inputs still work.',
 };
 
+// The desktop app, for a visitor whose system it runs on and for one whose does not.
+const APP = {
+  here: (system) => ({
+    name: `or get the desktop app for ${system}`,
+    what: 'audio from your own computer, or any audio-source input',
+  }),
+  elsewhere: {
+    name: 'there’s a desktop app too',
+    what: 'for mac, windows and linux. audio from your own computer, or any audio-source input',
+  },
+};
+
 // Where a tab could be shared, said where it cannot be here.
 const ELSEWHERE = {
   browser: 'or open this page in a chromium based browser (chrome, edge, brave…) if you have one, and share a tab’s audio there.',
@@ -56,8 +68,9 @@ const ELSEWHERE = {
 // of the browser's picker, and "share" opens the real one; the later steps show only their
 // own words. Files, inputs and the desktop app's listening start at once. `onStart(route)`
 // gets 'tab', 'screen', 'system', 'files' or 'mic'; `onClose()` is called when the visitor
-// backs out.
-export function createIntro({ where, offer, onStart, onClose }) {
+// backs out. `app` (from `appFor`) is what to say of the desktop app, or null to say
+// nothing: it is offered under the ways in, and by a small link on the cover.
+export function createIntro({ where, offer, app = null, onStart, onClose }) {
   // The way of sharing the picture describes and the share button starts.
   let chosen = 'tab';
   let step = 1;
@@ -206,6 +219,16 @@ export function createIntro({ where, offer, onStart, onClose }) {
       $('copylink').textContent = 'copy it from the address bar';
     }
   });
+
+  if (app) {
+    const said = app.system ? APP.here(app.system) : APP.elsewhere;
+    $('getapp-name').textContent = said.name;
+    $('getapp-what').textContent = said.what;
+    for (const id of ['getapp', 'appnote']) {
+      $(id).href = APP_PAGE;
+      $(id).hidden = false;
+    }
+  }
 
   $('m-site').textContent = location.host;
   showGuide('tab');

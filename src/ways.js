@@ -45,6 +45,19 @@ export const WAYS = {
   },
 };
 
+// Where the desktop app's installers are: the newest release.
+export const APP_PAGE = 'https://github.com/1337raspberry/pulsrweb/releases/latest';
+// The systems the desktop app is built for, as the page names them.
+const APP_FOR = { macos: 'mac', windows: 'windows', linux: 'linux' };
+
+// What the page says of the desktop app at `where`: null inside the app itself, otherwise
+// `{ system }`, the visitor's own system where the app runs on it and '' where it does
+// not (a phone, a tablet, anything unknown).
+export function appFor(where) {
+  if (where.desktop) return null;
+  return { system: where.mobile ? '' : (APP_FOR[where.system] ?? '') };
+}
+
 // Browsers built on Chromium, by the names they are shown under.
 const CHROMIUM = ['chrome', 'edge', 'brave', 'opera', 'vivaldi', 'arc', 'chromium'];
 const MOBILE = ['android', 'ios', 'ipados'];
