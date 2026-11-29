@@ -25,6 +25,7 @@ import { LOCKS, ROLLED, ROLLED_WILD, lockedNames, roll, rollView } from './roll.
 import { createBank, readBank, writeBank } from './bank.js';
 import { createPrefs } from './prefs.js';
 import { createAuto, readAuto } from './auto.js';
+import { createTaps } from './tempo.js';
 import { readTarget, targets, valueAt } from './control/targets.js';
 import { createMapping, createMidi, createPresses, keyOf } from './control/midi.js';
 import { routeOsc } from './control/osc-route.js';
@@ -1138,6 +1139,35 @@ function showHeld() {
   panel?.showSwitches({ blackout, freeze: frozen });
 }
 
+// ---- the beat by hand -----------------------------------------------------------------
+
+// Tapping sets the tempo: each tap is a beat, and from the second tap of a run the beats
+// carry on at the run's pace in place of the ones heard in the music, until they are
+// handed back to it. A later tap on its own moves the beats onto itself at the same pace.
+const taps = createTaps();
+// How long the status line says what the tempo is after a tap.
+const TEMPO_SHOWN_MS = 4000;
+let tempoShown = 0;
+
+function sayTempo(text) {
+  status.hint(text);
+  clearTimeout(tempoShown);
+  tempoShown = setTimeout(() => status.hint(''), TEMPO_SHOWN_MS);
+}
+
+function tapTempo() {
+  shared.measured.tap(taps.tap(performance.now() / 1000) ?? 0);
+  const tempo = shared.measured.tempo();
+  sayTempo(tempo ? `${Math.round(tempo)} beats a minute, tapped. Shift+M goes back to the beat in the music.` : 'Tap again to set the tempo.');
+}
+
+function hearBeats() {
+  taps.reset();
+  if (!shared.measured.tempo()) return;
+  shared.measured.listen();
+  sayTempo('The beat is the music’s own again.');
+}
+
 // ---- control from outside: a controller's pads and knobs, and messages ---------------
 
 const SWITCHES = { blackout: switchBlackout, freeze: switchFreeze, auto: switchAuto, performance: switchPerformance };
@@ -1156,6 +1186,8 @@ const DO = {
   freeze: () => switchFreeze(),
   auto: () => switchAuto(),
   performance: () => switchPerformance(),
+  tap: () => tapTempo(),
+  'tap off': () => hearBeats(),
 };
 // Where knobs have been turned to since the last frame, by setting. A knob sends a stream
 // of positions; each setting moves once a frame, to the newest.
@@ -1585,7 +1617,7 @@ function start() {
     // slot's look on, and with shift keeps the current look there. They are read by
     // where they are on the keyboard, since shift changes what a number key types.
     const slot = /^Digit\d$/.test(event.code) ? Number(event.code.slice(5)) || 10 : 0;
-    if (!stepping && !banking && !slot && !'rxz[]'.includes(key)) status.stir();
+    if (!stepping && !banking && !slot && !'rxzm[]'.includes(key)) status.stir();
     if (event.key === 'Escape' && document.body.dataset.view === 'intro') toCover();
     if (event.key === 'Escape') switchPerformance(false);
     if (event.key === 'Escape') list.hide();
@@ -1593,7 +1625,7 @@ function start() {
     if (performing && 'pdio'.includes(key)) return;
     // A hotkey on a focused list replaces the list's own jump to a matching entry: a number
     // key would otherwise put on a slot and then jump the list to an entry such as 4am.
-    if ((slot || (key.length === 1 && 'tgrpfvdsqonibaxz[]'.includes(key))) && event.target instanceof HTMLSelectElement) {
+    if ((slot || (key.length === 1 && 'tgrpfvdsqonibaxzm[]'.includes(key))) && event.target instanceof HTMLSelectElement) {
       event.preventDefault();
       event.target.blur();
     }
@@ -1614,6 +1646,7 @@ function start() {
     else if (key === 'a') switchAuto();
     else if (key === 'x') switchBlackout();
     else if (key === 'z') switchFreeze();
+    else if (key === 'm') (event.shiftKey ? hearBeats : tapTempo)();
     else if (key === '[') stepSlot(-1);
     else if (key === ']') stepSlot(1);
     else if (key === 'v') stage.resetView();

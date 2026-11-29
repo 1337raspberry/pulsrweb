@@ -237,3 +237,79 @@ test('every signal stays a number in its range, whatever arrives', () => {
   }
   expect(signals.values.pings).toHaveLength(4);
 });
+
+// Frames of plain silence at `fps`, with `act(n, signals)` called before frame n.
+function quietly(seconds, fps, act) {
+  const signals = createSignals(BANDS);
+  const ridge = { raw: new Float32Array(2 * BANDS), p: { span: 0.7, axisCurve: 0.75 } };
+  const trace = [];
+  for (let n = 0; n <= seconds * fps; n++) {
+    act(n, signals);
+    const values = signals.update(ridge, n === 0 ? 0 : 1 / fps, false);
+    trace.push({ t: n / fps, beat: values.beat, beats: values.beats, sinceBeat: values.sinceBeat });
+  }
+  return trace;
+}
+
+test('a tapped tempo beats at its pace, whatever is heard, until the beat is handed back', () => {
+  for (const fps of [30, 60, 144]) {
+    // Two taps half a second apart, then nothing: 120 beats a minute from the second tap.
+    const trace = quietly(10, fps, (n, signals) => {
+      if (n === fps) signals.tap();
+      if (n === fps * 1.5) signals.tap(0.5);
+      if (n === fps * 1.5 + 1) expect(signals.tempo()).toBeCloseTo(120);
+      if (n === fps * 6) signals.listen();
+      if (n === fps * 6 + 1) expect(signals.tempo()).toBe(0);
+    });
+    // Nothing before the first tap, one beat for it, and one for the second.
+    expect(between(trace, 0, 0.99).at(-1).beats, `${fps}`).toBe(0);
+    expect(between(trace, 0, 1.49).at(-1).beats, `${fps}`).toBe(1);
+    expect(between(trace, 0, 1.51).at(-1).beats, `${fps}`).toBe(2);
+    // Eight more over the next four seconds, each on its half second.
+    expect(beatsIn(trace, 1.51, 5.6), `${fps}`).toBe(8);
+    const fired = trace.filter((f, i) => i > 0 && f.beats > trace[i - 1].beats).map((f) => f.t).filter((t) => t > 1.6 && t < 5.9);
+    for (const t of fired) expect(Math.abs(t * 2 - Math.round(t * 2)) / 2, `${fps} ${t}`).toBeLessThanOrEqual(1 / fps + 1e-9);
+    // The pulse jumps on a beat and has died away before the next.
+    expect(Math.max(...between(trace, 2, 5).map((f) => f.beat)), `${fps}`).toBeGreaterThan(0.9);
+    expect(Math.min(...between(trace, 2, 5).map((f) => f.beat)), `${fps}`).toBeLessThan(0.1);
+    // Handed back, silence beats no more.
+    expect(beatsIn(trace, 6.1, 10), `${fps}`).toBe(0);
+  }
+});
+
+test('a tap on its own moves a tapped tempo onto itself and keeps its pace', () => {
+  const fps = 60;
+  const trace = quietly(6, fps, (n, signals) => {
+    if (n === 0) signals.tap();
+    if (n === 30) signals.tap(0.5);
+    // A quarter of a second off the beat.
+    if (n === 135) signals.tap();
+  });
+  const fired = trace.filter((f, i) => i > 0 && f.beats > trace[i - 1].beats).map((f) => f.t).filter((t) => t > 2.3);
+  expect(fired[0]).toBeCloseTo(2.75, 1);
+  for (const t of fired) expect(Math.abs(((t - 0.25) * 2) - Math.round((t - 0.25) * 2)) / 2).toBeLessThanOrEqual(1 / fps + 1e-9);
+});
+
+test('a kick is no beat while a tempo is tapped, and is one again after', () => {
+  const frames = analyse(8, (t) => {
+    const k = Math.exp(-(t % 0.5) * 30) * Math.sin(2 * Math.PI * 60 * (t % 0.5)) * 0.9;
+    return [k, k];
+  });
+  const signals = createSignals(BANDS);
+  const ridge = { raw: new Float32Array(2 * BANDS), p: { span: 0.7, axisCurve: 0.75 } };
+  const counts = [];
+  let j = 0;
+  for (let n = 0; n / 60 <= 7.9; n++) {
+    const t = n / 60;
+    while (j + 1 < frames.length && frames[j + 1].at <= t) j++;
+    ridge.raw.set(frames[j].levels);
+    // A slow tapped tempo, one beat in two seconds, over kicks twice a second.
+    if (n === 120) signals.tap(2);
+    if (n === 360) signals.listen();
+    counts.push({ t, beats: signals.update(ridge, n === 0 ? 0 : 1 / 60, true).beats });
+  }
+  const during = counts.filter((f) => f.t >= 2.05 && f.t < 6);
+  expect(during.at(-1).beats - during[0].beats).toBe(1);
+  const after = counts.filter((f) => f.t >= 6.5);
+  expect(after.at(-1).beats - after[0].beats).toBeGreaterThanOrEqual(2);
+});

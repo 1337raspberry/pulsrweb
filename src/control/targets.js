@@ -19,6 +19,8 @@ export const ACTIONS = {
   freeze: 'freeze',
   auto: 'auto on/off',
   performance: 'performance mode',
+  tap: 'tap tempo',
+  'tap off': 'beat from the music',
 };
 
 // The slots a controller's pads reach.

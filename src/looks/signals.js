@@ -10,7 +10,8 @@
 // Every signal is a number from 0 to 1 unless its comment says otherwise:
 //   level, bass, mid, treble  loudness now, of everything and of the three ranges, each
 //                             against its own recent loudest (1 there, 0 at 18 dB under)
-//   beat       jumps to 0.6..1 on a low-end onset (a kick) and halves in about 0.1 s
+//   beat       jumps to 0.6..1 on a low-end onset (a kick) and halves in about 0.1 s;
+//              while a tempo is tapped (see tap()), on each beat of that instead
 //   hit        the same for an onset anywhere in the spectrum, halving in about 70 ms
 //   beats      how many beats so far (a count)
 //   sinceBeat  seconds since the last beat (up to 99)
@@ -135,6 +136,14 @@ function detect(d, value, dt, open) {
   return strength;
 }
 
+// A beat `d` did not find for itself: one tapped by hand. `dt` is the frame's length.
+function strike(d, strength, dt) {
+  d.pulse = Math.max(d.pulse, strength);
+  d.since = 0;
+  if (dt > 0) d.rate += share(dt, 2) / dt;
+  return strength;
+}
+
 // `bands` is the number of frequency bands per channel.
 export function createSignals(bands) {
   // Every signal by name: a number, or a list of four numbers.
@@ -178,6 +187,11 @@ export function createSignals(bands) {
   const loud = new Float64Array(4).fill(FLOOR_DB);
   const loudest = new Float64Array(4).fill(REF_FLOOR_DB);
   const beat = createDetector({ floor: 3, margin: 2, refractory: 0.15, cap: 3, decay: 0.15 });
+  // A tapped tempo, while there is one: the seconds from one beat to the next, and how
+  // long until the next is due. `tapped` is a tap waiting to be a beat on the next frame.
+  let pace = 0;
+  let untilNext = 0;
+  let tapped = false;
   const hit = createDetector({ floor: 0.5, margin: 1.6, refractory: 0.08, cap: 8, decay: 0.1 });
   const bins = new Float64Array(HOT_BINS);
   let activity = 0;
@@ -262,7 +276,15 @@ export function createSignals(bands) {
     }
     riseAll /= bands;
 
-    const struck = detect(beat, riseLow, dt, coherent && values.bass >= 0.4);
+    // While a tempo is tapped the low end's onsets are still followed, but none is a beat.
+    let struck = detect(beat, riseLow, dt, pace === 0 && coherent && values.bass >= 0.4);
+    if (pace > 0) untilNext -= dt;
+    if (tapped || (pace > 0 && untilNext <= 0)) {
+      // A frame long enough to hold several beats still makes one, and keeps the time.
+      if (!tapped) untilNext = pace - (-untilNext % pace);
+      tapped = false;
+      struck = Math.max(struck, strike(beat, 1, dt));
+    }
     const pings = values.pings;
     for (let i = 0; i < 4; i++) pings[i] = Math.min(pings[i] + dt, 99);
     if (struck > 0) {
@@ -420,5 +442,23 @@ export function createSignals(bands) {
     values.peakLevel += share(dt, strength > values.peakLevel ? 0.02 : 0.2) * (strength - values.peakLevel);
   }
 
-  return { values, update, bands };
+  // A beat now, by hand. With `period`, the seconds from one beat to the next, beats then
+  // carry on from this one at that pace, and none is taken from the sound until listen()
+  // is called. With no period a pace already tapped keeps going, timed from this beat.
+  function tap(period = 0) {
+    tapped = true;
+    if (period > 0) pace = period;
+    untilNext = pace;
+  }
+
+  // Beats come from the sound again.
+  function listen() {
+    pace = 0;
+    tapped = false;
+  }
+
+  // The tapped pace in beats a minute, or 0 while the beats come from the sound.
+  const tempo = () => (pace > 0 ? 60 / pace : 0);
+
+  return { values, update, bands, tap, listen, tempo };
 }

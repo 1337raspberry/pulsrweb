@@ -14,6 +14,7 @@
 //   /pulsr/freeze [0|1]
 //   /pulsr/auto [0|1]
 //   /pulsr/performance [0|1]
+//   /pulsr/tap                     a tap of the tempo (also /pulsr/tap/off, back to the music's beat)
 //   /pulsr/set/<setting> <value>   a setting to a value of its own
 //   /pulsr/knob/<setting> <0..1>   a setting to a point along its range
 //   /pulsr/look <text>             a whole look, as "copy look" writes it
@@ -30,6 +31,7 @@ const PRESSES = {
   roll: 'roll', back: 'back', 'view/reset': 'view reset',
   'preset/next': 'preset next', 'preset/previous': 'preset previous',
   'slot/next': 'slot next', 'slot/previous': 'slot previous',
+  tap: 'tap', 'tap/off': 'tap off',
 };
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);

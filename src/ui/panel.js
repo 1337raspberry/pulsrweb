@@ -144,7 +144,7 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
   const autoRows = [
     [rollFolder.addBinding(auto, 'mode', { label: 'auto', options: list(AUTO_MODES) }), 'changes the look by itself: to a random one, or to the bank’s next slot. the A key turns it on and off'],
     [rollFolder.addBinding(auto, 'every', { label: 'every', ...AUTO_EVERY }), 'how long each look stays'],
-    [rollFolder.addBinding(auto, 'unit', { label: 'counted in', options: list(AUTO_UNITS) }), 'seconds, or beats as pulsr hears them (kicks, mostly). nothing is counted in silence'],
+    [rollFolder.addBinding(auto, 'unit', { label: 'counted in', options: list(AUTO_UNITS) }), 'seconds, or beats as pulsr hears them (kicks, mostly) or as they are tapped with M. nothing is counted in silence'],
   ];
   for (const [row, help] of autoRows) {
     row.on('change', () => { if (!refreshing) rolled.onAuto({ ...auto }); });
