@@ -494,6 +494,18 @@ const NOTHING = new Set();
 const UNROLLED = new Set(['gamma', 'floorCut', 'gain', 'attack', 'decay', 'rising', 'drift']);
 const EVERYTHING = new Set(SETTINGS.map((s) => s.name));
 
+// Every setting as the look that is on brought it: as the preset, the bank's slot, the
+// random look or the link left it, before anything was moved by hand since.
+const brought = {};
+function keepBrought() {
+  Object.assign(brought, values);
+}
+
+// Puts a setting back as the look brought it.
+function putBack(name) {
+  if (name in brought && values[name] !== brought[name]) set(name, brought[name]);
+}
+
 // The one way a setting changes: from the panel, a key or the link. A change of preset
 // leaves the settings named in `kept` as they are.
 function set(name, value, kept = NOTHING) {
@@ -511,6 +523,7 @@ function set(name, value, kept = NOTHING) {
         set('palette', own.palette);
         set('colours', own.colours);
       }
+      keepBrought();
     }
   } else if (name === 'palette') {
     const palette = findPalette(value);
@@ -801,6 +814,7 @@ function putRoll(given = null) {
   remember();
   const kept = new Set([...UNROLLED, ...still]);
   for (const name of names) set(name, next[name], kept);
+  keepBrought();
   if (wild) stage.roam(rollView());
   autoTimer.reset();
 }
@@ -815,6 +829,7 @@ function unrollLook() {
   if (!before) return;
   set('preset', before.values.preset, EVERYTHING);
   for (const s of SETTINGS) if (values[s.name] !== before.values[s.name]) set(s.name, before.values[s.name]);
+  keepBrought();
   stage.setView(before.view);
   // The look gone back to has a whole turn before a look that changes by itself replaces it.
   autoTimer.reset();
@@ -864,13 +879,17 @@ async function copyLook() {
 // named in `kept` stay as they are.
 function openLook(look, kept = NOTHING) {
   applyLink(look, kept);
+  keepBrought();
   // Away from the ridge on its own, the look's view waits for the music; a look without
   // one leaves none waiting.
   if (!(stage && onStage())) linkView = look.view;
   if (!look.view) return;
   // A look that says where the camera stands holds it there: a camera that drifts has no
   // place of its own, and none would be kept with the look the next time it is written.
-  if (values.drift) set('drift', false);
+  if (values.drift) {
+    set('drift', false);
+    keepBrought();
+  }
   if (stage && onStage()) stage.setView(look.view);
 }
 
@@ -1445,6 +1464,7 @@ if (link.view && values.drift) set('drift', false);
 // The camera's drift is for a visit that opens on the page as it comes, with nothing asked
 // of it; picking a preset afterwards sets it back to the preset's default, which is off.
 if (Object.keys(link.values).length === 0 && !link.view) set('drift', true);
+keepBrought();
 // A link pasted into this tab changes only the fragment, which does not reload the page.
 window.addEventListener('hashchange', () => {
   openLook(decode(location.hash.slice(1)), STICKY);
@@ -1490,7 +1510,7 @@ function start() {
   stage.controls.enabled = onStage();
   applyPalette();
   panel = createPanel({
-    values, onChange: set, onResetView: () => stage.resetView(), onCopyLook: copyLook, onWild: (on) => { wild = on; dropAhead(); },
+    values, onChange: set, onPutBack: putBack, onResetView: () => stage.resetView(), onCopyLook: copyLook, onWild: (on) => { wild = on; dropAhead(); },
     lookText, onPasteLook: pasteLook,
     bank: { onLoad: loadSlot, onSave: saveSlot, onNew: saveNew, onRemove: removeSlot, onRename: renameSlot, onExport: exportBank, onImport: importBank },
     rolling: { locked, onLock: setLock, auto, onAuto: setAuto },

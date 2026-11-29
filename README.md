@@ -19,6 +19,8 @@ Press P for the options. Everything here is in two of their folders (bank, rando
 
 **Random and auto.** R puts on a random look. The options can tell it to keep the colours, shape, line, tint, backdrop or filters as they are. A turns auto on and off: the look then changes by itself every so many seconds or beats, either to a random one or to the bank's next slot.
 
+**Putting a slider back.** Right click a slider's name to put it back as the look had it: as the preset, the slot, the random look or the link that brought the look up left it.
+
 ## Playing it live
 
 This part is about the desktop app, which is the one to play a show from. Its controls are in the options' control folder.

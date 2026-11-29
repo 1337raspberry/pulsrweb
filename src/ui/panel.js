@@ -14,7 +14,7 @@ const FOLDERS = ['music reactivity', 'motion', 'shape', 'depth', 'camera', 'cove
 const COPIED_MS = 2000;
 const COLOURS = SETTINGS.find((s) => s.name === 'colours');
 
-export function createPanel({ values, onChange, onResetView, onCopyLook, onWild, lookText, onPasteLook, bank, rolling: rolled, control }) {
+export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLook, onWild, lookText, onPasteLook, bank, rolling: rolled, control }) {
   const container = document.createElement('div');
   container.id = 'controls';
   document.body.append(container);
@@ -54,7 +54,14 @@ export function createPanel({ values, onChange, onResetView, onCopyLook, onWild,
     const binding = parent.addBinding(model, s.name, params).on('change', (event) => {
       if (!refreshing) onChange(s.name, event.value);
     });
-    explain(binding.element, s.help);
+    explain(binding.element, s.kind === 'number' ? [s.help, 'right click the name to put it back as the look had it'].filter(Boolean).join('. ') : s.help);
+    // A right click on a slider's name puts it back as the look that is on brought it.
+    if (s.kind === 'number') {
+      binding.element.querySelector('.tp-lblv_l')?.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        onPutBack(s.name);
+      });
+    }
     return binding;
   }
 
