@@ -158,6 +158,15 @@ const send = (port, address) => new Promise((resolve) => {
   });
 });
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// A port the system picks: one that nothing holds and a program may open. A port picked
+// by number can be one the system keeps back, as Windows does with whole ranges of them.
+const freePort = () => new Promise((resolve) => {
+  const socket = dgram.createSocket('udp4');
+  socket.bind(0, '127.0.0.1', () => {
+    const { port } = socket.address();
+    socket.close(() => resolve(port));
+  });
+});
 async function until(done) {
   for (let waited = 0; !done() && waited < 2000; waited += 10) await pause(10);
 }
@@ -168,7 +177,9 @@ test('osc: a stop while the port opens leaves nothing listening, the newest requ
   const window = { isDestroyed: () => false, send: (channel, message) => got.push(message) };
   const page = { senderFrame: { url: PAGE }, sender: window };
   const stranger = { senderFrame: { url: 'https://example.com/' }, sender: window };
-  const port = 49152 + Math.floor(Math.random() * 10000);
+  const port = await freePort();
+  let other = await freePort();
+  while (other === port) other = await freePort();
   expect(await ipc['osc:listen'](stranger, port)).toEqual({ ok: false, why: 'not allowed' });
 
   // Switched on, then off again before the port has opened.
@@ -180,30 +191,31 @@ test('osc: a stop while the port opens leaves nothing listening, the newest requ
   expect(got).toEqual([]);
   // Nothing holds the port.
   const free = await listenOsc(port, () => {}, '127.0.0.1');
-  expect(free.ok).toBe(true);
+  // Compared whole, so that a port that cannot be had says why.
+  expect({ ok: free.ok, why: free.why }).toEqual({ ok: true, why: undefined });
   free.close();
 
   // Of two requests in flight, the later one is the one that stays open.
   const one = ipc['osc:listen'](page, port);
-  const two = ipc['osc:listen'](page, port + 1);
+  const two = ipc['osc:listen'](page, other);
   expect((await one).ok).toBe(false);
-  expect(await two).toEqual({ ok: true, port: port + 1 });
+  expect(await two).toEqual({ ok: true, port: other });
   await send(port, '/pulsr/back');
-  await send(port + 1, '/pulsr/roll');
+  await send(other, '/pulsr/roll');
   await until(() => got.length > 0);
   await pause(50);
   expect(got).toEqual([{ address: '/pulsr/roll', args: [] }]);
 
   // Only the page may stop it.
   expect(await ipc['osc:close'](stranger)).toEqual({ ok: false, why: 'not allowed' });
-  await send(port + 1, '/pulsr/roll');
+  await send(other, '/pulsr/roll');
   await until(() => got.length > 1);
   expect(got.length).toBe(2);
   expect(await ipc['osc:close'](page)).toEqual({ ok: true });
 });
 
 test('osc: a port another program holds is reported, not shared', async () => {
-  const port = 49152 + Math.floor(Math.random() * 10000);
+  const port = await freePort();
   // Another program on the port, one that would let others share it.
   const other = dgram.createSocket({ type: 'udp4', reuseAddr: true });
   await new Promise((resolve) => other.bind(port, '127.0.0.1', resolve));
