@@ -550,7 +550,12 @@ function set(name, value, kept = NOTHING) {
 
 // A sleeve layout is fitted to the poster and seen flat on the cover; the others are open.
 // A shape that is not the flat ridge brings its own.
-const layout = () => findEntry('shape', values.shape).layout ?? LAYOUTS[values.preset] ?? LAYOUTS.division;
+const layout = () => {
+  const own = findEntry('shape', values.shape).layout;
+  const staged = LAYOUTS[values.preset] ?? LAYOUTS.division;
+  // A shape's own layout is tuned for a long lens; a preset with a wide one stands back from it.
+  return own ? { ...own, framing: own.framing * (staged.back ?? 1) } : staged;
+};
 const isSleeve = () => layout().sleeve;
 
 // On the sleeve the line setting is the width at a poster of this many pixels; it is scaled
@@ -605,7 +610,7 @@ function applyLook() {
 }
 
 // What the ridge is made from: the look's entries, and what the backdrop `set` gives it.
-const ridgeLook = (look, set) => ({ ...look, ground: set.ground, veil: set.veil, solid: set.solid, groundAt: set.pictured ? set.groundAt : null });
+const ridgeLook = (look, set) => ({ ...look, ground: set.behindRidge, veil: set.veil, solid: set.solid, groundAt: set.pictured ? set.groundAt : null });
 
 function applyFilters() {
   staleFilters = false;

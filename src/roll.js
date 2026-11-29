@@ -33,13 +33,23 @@ export function lockedNames(locked = []) {
 
 // The presets a roll starts from: the three that are a way of laying the rows out and
 // looking at them, with no look of their own. Each brings its camera and its spacing.
-const STAGINGS = ['division', 'immersive', 'closeup'];
+// A roll takes the first this often and either of the others the rest of the time; a
+// wild one takes any of the three.
+const STAGINGS = ['immersive', 'closeup', 'division'];
+const STAGED = 0.75;
+
+// The shapes that keep the ridge a plain run of rows or one simple figure, and the share
+// of rolls that take one of them; the rest take one of the stranger shapes. With twice as
+// many usual shapes as strange ones, two rolls in three make every shape about as likely
+// as any other; a smaller share brings the strange ones up more often.
+const USUAL = ['barrel', 'canyon', 'flat', 'galaxy', 'hallway', 'joyride', 'puddle', 'radar', 'rollup', 'sandwich', 'smallworld', 'twirl', 'vinyl', 'wormhole'];
+const USUALLY = 0.67;
 
 // Entries made for one scene, which need the rest of that scene to make sense.
 const KEPT_OUT = { backdrop: ['spreadsheet'], filter: ['plotarea', 'teletext'] };
 // The share of rolls that leave a slot at its first, plain entry. A roll then changes a
 // few things about the picture rather than all of them at once.
-const PLAIN = { shape: 0.5, tint: 0.25, backdrop: 0.4, filter: 0.5 };
+const PLAIN = { tint: 0.25, backdrop: 0.4, filter: 0.5 };
 // The filters light enough to go over another one. A second filter is rolled this often,
 // from these alone, and only over a first.
 const FINISHES = ['glowup', 'vignette', 'fringe', 'telly', 'tiltshift', 'ripple', 'solarise', 'spot'];
@@ -70,6 +80,10 @@ function entries(slot) {
 
 function rollSlot(slot, random, wild) {
   const { plain, others } = entries(slot);
+  if (!wild && slot === 'shape') {
+    const usual = random() < USUALLY;
+    return pick([plain, ...others].filter((name) => USUAL.includes(name) === usual), random);
+  }
   if (!wild && slot in PLAIN) return random() < PLAIN[slot] ? plain : pick(others, random);
   return pick([plain, ...others], random);
 }
@@ -99,7 +113,7 @@ function strayed(name, from, random) {
 // A value for each name in ROLLED, or with `wild` for each in ROLLED_WILD. `random`
 // returns a number from 0 up to 1, as Math.random does.
 export function roll(random = Math.random, wild = false) {
-  const preset = pick(STAGINGS, random);
+  const preset = wild ? pick(STAGINGS, random) : random() < STAGED ? STAGINGS[0] : pick(STAGINGS.slice(1), random);
   const base = defaults(preset);
   const [shape, line, tint, backdrop, filter] = ['shape', 'line', 'tint', 'backdrop', 'filter'].map((slot) => rollSlot(slot, random, wild));
   const none = entries('filter').plain;

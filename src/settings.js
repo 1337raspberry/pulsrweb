@@ -160,7 +160,7 @@ const IMMERSIVE = {
 };
 const SHEET = { ...IMMERSIVE, tilt: 2, flow: 'towards live', trench: 0.25, rows: 100, speed: 50 };
 // What each preset changes from the table. `closeup` is pulsr's own through a wide lens
-// from close in and almost level; `sheet` stands further back from rows that come at the camera, all showing
+// from close in and almost level; `sheet` has rows that come at the camera, all showing
 // the live shape, so their near edge is in view. The scenes after those are whole
 // looks: one entry from each of the look's slots, the settings that suit them, and (in
 // PRESET_COLOURS) a palette.
@@ -272,11 +272,13 @@ export const PRESET_COLOURS = {
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
-// A preset whose shape brings a layout of its own needs none here.
+// A preset whose shape brings a layout of its own needs none here. `back` is for a preset
+// that may be put on over any shape: how many times as much of the scene its front view
+// shows of a shape that brings its own layout, so a wide lens stands back from those too.
 export const LAYOUTS = {
   division: { sleeve: true },
   immersive: { sleeve: false, framing: 12.7 },
-  closeup: { sleeve: false, framing: 15.17 },
+  closeup: { sleeve: false, framing: 17.7, target: [0, 2.53, -7.05], back: 1.17 },
   sheet: { sleeve: false, framing: 15.75, target: [0, 3, -7] },
   '4am': { sleeve: false, framing: 10, target: [0, 2.5, -6] },
   llama: { sleeve: false, framing: 12.7 },

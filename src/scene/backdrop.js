@@ -17,7 +17,9 @@ export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer
   // Makes `entry`'s backdrop without putting it up. Gives back the ground, a colour node
   // for what is behind a pixel, the veil, if the backdrop has one: what it would paint the
   // ridge's curtains with, and whether the backdrop is `solid`: hidden outright by the
-  // ridge, whose lines then fade into the veil rather than into the picture. `pictured`
+  // ridge, whose lines then fade into the veil rather than into the picture. `behindRidge`
+  // is what the ridge takes as behind it: the ground, or what the backdrop makes of the
+  // ground for it, such as the picture without something the ridge hides. `pictured`
   // says whether there is a picture at all, for a line style that would show the
   // surroundings in itself. `group` holds everything the backdrop draws, so it can be
   // compiled before it is seen; the whole goes to put(), or is disposed of.
@@ -54,8 +56,9 @@ export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer
     // `groundAt(uv)` is the ground at any screen point, 0 to 1 from the top left, for a
     // filter that wants to tell the ridge from what is behind it.
     const groundAt = (at) => (picture ? picture.sample(vec2(at.x, at.y.oneMinus())).rgb : shared.background);
+    const behindRidge = (made.behindRidge ?? entry.behindRidge)?.(ground) ?? ground;
     return {
-      group, ground, groundAt, veil: made.veil ?? entry.veil ?? null, solid: !!(made.solid ?? entry.solid), pictured: !!picture,
+      group, ground, behindRidge, groundAt, veil: made.veil ?? entry.veil ?? null, solid: !!(made.solid ?? entry.solid), pictured: !!picture,
       frame: (tick) => made.frame?.(tick),
       dispose() {
         made.dispose?.();

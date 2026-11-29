@@ -56,14 +56,15 @@ test('the closer presets are pulsr’s own from another seat', () => {
   expect(closeup).toEqual(rest);
   expect([tiltA, tiltB, fovB]).toEqual([18, 5, 75]);
   expect(PRESET_COLOURS.closeup).toBeUndefined();
-  expect(LAYOUTS.closeup).toEqual({ sleeve: false, framing: 15.17 });
+  expect(LAYOUTS.closeup).toEqual({ sleeve: false, framing: 17.7, target: [0, 2.53, -7.05], back: 1.17 });
+  // No other preset stands back from a shape's own layout.
+  for (const [name, layout] of Object.entries(LAYOUTS)) if (name !== 'closeup') expect(layout.back, name).toBeUndefined();
   // A link written under the preset's old name opens it.
   expect(decode('preset=inyoface').values.preset).toBe('closeup');
   expect(encode(defaults('closeup'), null)).toBe('preset=closeup');
   expect(defaults('sheet')).toEqual({
     ...defaults('immersive'), preset: 'sheet', tilt: 2, flow: 'towards live', trench: 0.25, rows: 100, speed: 50,
   });
-  expect(LAYOUTS.sheet.framing).toBeGreaterThan(LAYOUTS.closeup.framing);
   expect(LAYOUTS.sheet).toEqual({ sleeve: false, framing: 15.75, target: [0, 3, -7] });
   expect(decode('preset=trenchrun').values.preset).toBeUndefined();
   expect(defaults().flow).toBe('away');

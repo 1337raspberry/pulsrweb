@@ -65,11 +65,31 @@ test('a second filter is a light one, and only over a first', () => {
   expect(share).toBeLessThan(0.25);
 });
 
-test('about half the rolls keep the flat shape, and half go unfiltered', () => {
+test('two rolls in three take a usual shape, which makes every shape about as likely', () => {
+  const usual = ['barrel', 'canyon', 'flat', 'galaxy', 'hallway', 'joyride', 'puddle', 'radar', 'rollup', 'sandwich', 'smallworld', 'twirl', 'vinyl', 'wormhole'];
+  // Both kinds are there to roll from, and every usual shape is a real one.
+  for (const name of usual) expect(byName.shape.choices, name).toContain(name);
+  const strange = byName.shape.choices.filter((name) => !usual.includes(name));
+  expect(strange.length).toBeGreaterThan(0);
+  const looks = many(8000);
+  const share = (names) => looks.filter((look) => names.includes(look.shape)).length / looks.length;
+  expect(share(usual)).toBeGreaterThan(0.63);
+  expect(share(usual)).toBeLessThan(0.71);
+  // Within its kind no shape is favoured: the flat one is one usual shape among the rest.
+  for (const [names, all] of [[usual, 0.67], [strange, 0.33]]) {
+    for (const name of names) {
+      expect(share([name]), name).toBeGreaterThan(all / names.length - 0.012);
+      expect(share([name]), name).toBeLessThan(all / names.length + 0.012);
+    }
+  }
+  // No shape comes up much more often than any other.
+  const shares = byName.shape.choices.map((name) => share([name]));
+  expect(Math.max(...shares) / Math.min(...shares)).toBeLessThan(1.6);
+});
+
+test('about half the rolls go unfiltered, and fewer keep a plain backdrop or tint', () => {
   const looks = many(4000);
   const share = (name, value) => looks.filter((look) => look[name] === value).length / looks.length;
-  expect(share('shape', 'flat')).toBeGreaterThan(0.4);
-  expect(share('shape', 'flat')).toBeLessThan(0.6);
   expect(share('filter', 'none')).toBeGreaterThan(0.4);
   expect(share('filter', 'none')).toBeLessThan(0.6);
   expect(share('backdrop', 'plain')).toBeGreaterThan(0.3);
@@ -98,12 +118,13 @@ test('the same run of numbers rolls the same looks, and the top of the range is 
   expect(Object.keys(roll(() => 0))).toEqual(ROLLED);
 });
 
-test('a roll starts from one of the three plain presets, each about as often', () => {
-  const looks = many(3000);
+test('a roll starts from one of the three plain presets, the immersive one three times in four', () => {
+  const looks = many(4000);
   for (const preset of ['division', 'immersive', 'closeup']) {
     const share = looks.filter((look) => look.preset === preset).length / looks.length;
-    expect(share, preset).toBeGreaterThan(0.28);
-    expect(share, preset).toBeLessThan(0.39);
+    const [low, high] = preset === 'immersive' ? [0.71, 0.79] : [0.095, 0.155];
+    expect(share, preset).toBeGreaterThan(low);
+    expect(share, preset).toBeLessThan(high);
     // None of them is a scene, which would bring a look and colours of its own.
     expect(PRESET_COLOURS[preset], preset).toBeUndefined();
     for (const name of ['shape', 'line', 'tint', 'backdrop', 'filter', 'filter2']) {

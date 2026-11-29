@@ -238,7 +238,10 @@ export function createRidgeMesh({ history, resolution, pixelRatio, shared }) {
       const offset = vec2(dir.y.negate(), dir.x).mul(side).mul(half);
       return vec4(clip.xy.add(offset.mul(2).div(resolution).mul(clip.w)), clip.zw);
     };
-    const c = { ...paint, tint: tintOf(), tintOf, stroke, side, geometry, count };
+    // To a style, what is behind the ridge is what its lines fade into: over a backdrop
+    // the ridge hides outright that is the veil, so nothing a style draws lets the
+    // backdrop's picture through.
+    const c = { ...paint, ground: into, tint: tintOf(), tintOf, stroke, side, geometry, count };
     const style = look.line.build(c) ?? {};
 
     // The line traces each row's top: its level, plus whatever the style lifts or shifts
@@ -266,7 +269,7 @@ export function createRidgeMesh({ history, resolution, pixelRatio, shared }) {
     const hung = place(alongAt(index).add(shift(index)), select(positionGeometry.y.greaterThan(0), lifted(index).mul(row.rise), foot));
     curtainMaterial.positionNode = select(row.shown, hung, vec3(0));
     if (drape) {
-      curtainMaterial.colorNode = drape.colour ?? look.veil?.(c) ?? ground;
+      curtainMaterial.colorNode = drape.colour ?? (look.veil ? (look.solid ? into : look.veil(c)) : ground);
       if (drape.opacity) {
         curtainMaterial.opacityNode = drape.opacity;
         curtainMaterial.transparent = true;

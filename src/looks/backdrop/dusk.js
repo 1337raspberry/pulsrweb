@@ -1,6 +1,8 @@
 // An evening sky: the background colour overhead, a warm glow low down behind the ridge, a
 // big soft sun sinking into it (a pale moon on a dark palette) and thin streaks of cloud.
-import { clamp, exp, length, mix, mx_fractal_noise_float, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
+// The sun, its glow and the clouds are far behind the ridge, which hides them wherever it
+// stands in front of them.
+import { clamp, exp, length, mix, mx_fractal_noise_float, screenUV, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
 import { centred, createView, dither, follow, lift } from '../lib/backdrop-kit.js';
 
 export default {
@@ -14,9 +16,14 @@ export default {
 
     const warm = mix(stops[0], stops[2], 0.65);
     const low = mix(background, warm, mix(0.38, 0.3, light).mul(glow.mul(0.4).add(0.8)));
-    let colour = mix(low, mix(background.mul(0.8), background, light), smoothstep(-0.02, 0.3, v));
-    // Below the horizon the glow sinks back into the background.
-    colour = mix(colour, mix(background.mul(0.75), background, light), smoothstep(0, 0.4, v.negate()));
+    // The air with nothing in it, `up` above the horizon: the glow fades into the sky
+    // overhead, and below the horizon sinks back into the background.
+    const air = (up) => mix(
+      mix(low, mix(background.mul(0.8), background, light), smoothstep(-0.02, 0.3, up)),
+      mix(background.mul(0.75), background, light),
+      smoothstep(0, 0.4, up.negate()),
+    );
+    let colour = air(v);
 
     // Thin streaks of cloud, low in the sky, catching the light.
     const drift = time.mul(0.008);
@@ -36,6 +43,9 @@ export default {
 
     return {
       colour: colour.add(dither()),
+      // The ridge's curtains are painted as the empty air, and its lines fade into it.
+      veil: () => air(screenUV.y.oneMinus().sub(horizon)),
+      solid: true,
       frame: ({ dt, camera, shared }) => {
         view.update(camera);
         glow.value = follow(glow.value, shared.signals.energy?.value ?? 0.4, dt, 3);
