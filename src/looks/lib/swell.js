@@ -6,6 +6,7 @@
 // (its mipmaps) average them away, and the surface is level instead of flickering.
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three/webgpu';
 import { texture, vec2 } from 'three/tsl';
+import { randomFrom } from './random.js';
 
 // The map is this many texels each way, made of this many waves, each fitting between
 // these numbers of times across it.
@@ -23,17 +24,6 @@ const COPIES = [
   { tile: 21, turn: 0, drift: [0.006, 0.004], strength: 1 },
   { tile: 57, turn: 0.6, drift: [-0.003, 0.002], strength: 1.2 },
 ];
-
-// A random number from 0 to 1, the same run of them every time (mulberry32).
-function randomFrom(seed) {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 // The map: the surface's slope along x in red and along z in green, level at a half.
 let map = null;

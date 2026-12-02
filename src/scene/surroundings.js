@@ -7,13 +7,19 @@
 //   whatever lies level on it (`mirror`). three's own `reflector()` hides only the one mesh
 //   that reads it and serves no other, so the mirror is drawn here, for every reader at once.
 //
+// And two of the sky alone, where the scene stands under a dome (see scene/backdrop.js),
+// which is infinitely far away and so looks the same from anywhere: the dome drawn all
+// round, for whatever mirrors the sky along a direction (`sky`), and drawn from under the
+// level surface, for the sky a level mirror shows (`skyBelow`). The dome is in neither of
+// the scene's pictures; their readers show the sky wherever those hold nothing.
+//
 // A material cannot read a picture while that picture is being drawn into, so each mesh
 // that reads one is registered with a second, plain material it is drawn with while either
 // is taken (`reader`). Things fixed to the screen, such as the sheet that paints a
 // backdrop's picture, would show the front view in every direction, and are left out
 // (`leaveOut`). Where a picture holds nothing, its alpha is left at the 0 it was cleared to,
 // and the reader shows its own `room` there instead.
-import { Color, CubeCamera, CubeRenderTarget, HalfFloatType, PerspectiveCamera, Plane, RenderTarget, Vector2, Vector3, Vector4, WebGPUCoordinateSystem } from 'three/webgpu';
+import { Color, CubeCamera, CubeRenderTarget, HalfFloatType, LinearMipmapLinearFilter, PerspectiveCamera, Plane, RenderTarget, Vector2, Vector3, Vector4, WebGPUCoordinateSystem } from 'three/webgpu';
 import { cameraPosition, cameraViewMatrix, cubeTexture, dot, max, mix, normalize, positionWorld, reflect as bounceOff, screenUV, smoothstep, sqrt, texture, uniform, vec2, vec4 } from 'three/tsl';
 
 // The all-round capture: its size in pixels a side, its clip planes, and how far off what
@@ -36,6 +42,12 @@ const MIRROR_LIFT = 0.02;
 // surface normal's upward part.
 const LEVEL_FROM = 0.92;
 const LEVEL_TO = 0.985;
+// The sky drawn all round: its size in pixels a side, and how many frames pass between
+// drawings (a sky drifts slowly, and what reads this is bent metal). And the sky drawn
+// from under the level surface, at this share of the picture's resolution.
+const SKY_SIZE = 256;
+const SKY_EVERY = 2;
+const SKY_BELOW_SCALE = 0.5;
 // The material slots a reader's picture may be read from.
 const NODE_SLOTS = ['colorNode', 'emissiveNode', 'opacityNode', 'outputNode', 'fragmentNode', 'normalNode', 'positionNode', 'vertexNode'];
 
@@ -63,7 +75,13 @@ export function createSurroundings({ renderer, scene }) {
   let cube = null;
   let mirrorTarget = null;
   let mirrorCamera = null;
+  // The dome that is placed, a scene of its own holding nothing else, and its two pictures.
+  let dome = null;
+  let skyCube = null;
+  let skyMirror = null;
   let drew = false;
+  // Frames since the sky was last drawn all round.
+  let since = Infinity;
   // Whether either picture holds memory on the graphics device.
   let held = false;
 
@@ -75,11 +93,30 @@ export function createSurroundings({ renderer, scene }) {
     return cube;
   };
   const mirrorOn = () => {
-    if (!mirrorTarget) {
-      mirrorTarget = new RenderTarget(1, 1, { type: HalfFloatType });
-      mirrorCamera = new PerspectiveCamera();
-    }
+    if (!mirrorTarget) mirrorTarget = new RenderTarget(1, 1, { type: HalfFloatType });
+    mirrorCamera ??= new PerspectiveCamera();
     return mirrorTarget;
+  };
+  const skyCubeOn = () => {
+    if (!skyCube) {
+      // Smaller copies of the cube (mipmaps) are read where a bent mirror sweeps across
+      // much of the sky within a pixel, so that the sky's detail blurs instead of glittering.
+      const target = new CubeRenderTarget(SKY_SIZE, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+      skyCube = { target, camera: new CubeCamera(CUBE_NEAR, CUBE_FAR, target) };
+    }
+    return skyCube;
+  };
+  const skyMirrorOn = () => {
+    if (!skyMirror) skyMirror = new RenderTarget(1, 1, { type: HalfFloatType });
+    mirrorCamera ??= new PerspectiveCamera();
+    return skyMirror;
+  };
+  // Where this pixel reads a picture drawn from under the level surface, bent a little by
+  // how the normal `n` leans. Such a picture is drawn turned left for right, as a mirror
+  // shows it.
+  const below = (n) => {
+    const lean = cameraViewMatrix.mul(vec4(n.x, 0, n.z, 0)).xy;
+    return vec2(screenUV.x.oneMinus(), screenUV.y).add(vec2(lean.x.negate(), lean.y).mul(BEND));
   };
 
   // What the world shows along the bounce of the eye's ray off the normal `n` at the world
@@ -102,13 +139,16 @@ export function createSurroundings({ renderer, scene }) {
   // face up. `strength`, 0 to 1, is how much of what the mirror holds the surface shows:
   // less than all of it for a surface with a colour of its own.
   function mirror({ n, room, strength = 1 }) {
-    const target = mirrorOn();
-    const lean = cameraViewMatrix.mul(vec4(n.x, 0, n.z, 0)).xy;
-    // The mirror is drawn turned left for right, as a mirror shows it.
-    const at = vec2(screenUV.x.oneMinus(), screenUV.y).add(vec2(lean.x.negate(), lean.y).mul(BEND));
-    const shot = texture(target.texture, at);
+    const shot = texture(mirrorOn().texture, below(n));
     return mix(room, shot.rgb, shot.a.mul(smoothstep(LEVEL_FROM, LEVEL_TO, n.y)).mul(strength));
   }
+
+  // What the dome shows along the direction `d`, from anywhere.
+  const sky = (d) => cubeTexture(skyCubeOn().target.texture, d).rgb;
+
+  // The sky a level surface at the mirror's height shows at this pixel, bent a little by
+  // how the normal `n` leans.
+  const skyBelow = ({ n }) => texture(skyMirrorOn().texture, below(n)).rgb;
 
   // Registers `mesh`, which reads either picture, with the material it is drawn with while
   // one is taken; without one (`plain` null) it is left out of both pictures. Gives back a
@@ -131,11 +171,24 @@ export function createSurroundings({ renderer, scene }) {
     return () => left.delete(object);
   }
 
-  // Where the all-round capture is taken from, and the height of the level mirror.
-  function place({ centre: at, level: height }) {
+  // Where the all-round capture is taken from, the height of the level mirror, and the
+  // dome the scene stands under: a scene of its own that holds only the dome, or null.
+  function place({ centre: at, level: height, dome: over }) {
     if (at) centre.value.set(...at);
     if (height !== undefined) level = height;
+    if (over !== undefined && over !== dome) {
+      dome = over;
+      since = Infinity;
+    }
   }
+
+  // Lets go of the dome `over`, if it is the one placed: it is about to be disposed of.
+  function unplace(over) {
+    if (over && over === dome) dome = null;
+  }
+
+  // What place() was last told, to hand back to it.
+  const placed = () => ({ centre: centre.value.toArray(), level, dome });
 
   const inScene = (object) => {
     let top = object;
@@ -195,12 +248,16 @@ export function createSurroundings({ renderer, scene }) {
     if (readers.size === 0 && held) {
       cube?.target.dispose();
       mirrorTarget?.dispose();
+      skyCube?.target.dispose();
+      skyMirror?.dispose();
       held = false;
     }
     const live = [...readers].filter((r) => inScene(r.mesh));
     const wantCube = !!cube && live.some((r) => r.reads.has('cube'));
     const wantMirror = !!mirrorTarget && live.some((r) => r.reads.has('mirror'));
-    if (!wantCube && !wantMirror) return;
+    // The sky's pictures are drawn for anything in the scene that may read them.
+    const wantSky = !!dome && live.length > 0 && !!(skyCube || skyMirror);
+    if (!wantCube && !wantMirror && !wantSky) return;
     const worn = live.filter((r) => r.plain).map((r) => [r.mesh, r.mesh.material]);
     for (const r of live) if (r.plain) r.mesh.material = r.plain;
     const shown = [...new Set([...left, ...live.filter((r) => !r.plain).map((r) => r.mesh)])].filter((object) => object.visible);
@@ -213,22 +270,27 @@ export function createSurroundings({ renderer, scene }) {
     renderer.autoClear = true;
     renderer.setMRT(null);
     try {
+      if (wantSky && skyCube && ++since >= SKY_EVERY) {
+        skyCube.camera.update(renderer, dome);
+        since = 0;
+      }
       if (wantCube) {
         cube.camera.position.copy(centre.value);
         cube.camera.updateMatrixWorld();
         cube.camera.update(renderer, scene);
       }
-      if (wantMirror) {
+      // From below the level there is nothing to mirror.
+      const above = camera.position.y > level;
+      const underneath = [wantMirror && [mirrorTarget, scene, MIRROR_SCALE], wantSky && skyMirror && [skyMirror, dome, SKY_BELOW_SCALE]].filter(Boolean);
+      if (underneath.length) {
         renderer.getDrawingBufferSize(size);
-        mirrorTarget.setSize(Math.max(1, Math.round(size.x * MIRROR_SCALE)), Math.max(1, Math.round(size.y * MIRROR_SCALE)));
-        renderer.setRenderTarget(mirrorTarget);
-        // From below the level there is nothing to mirror.
-        if (camera.position.y > level) {
-          aim(camera);
-          renderer.render(scene, mirrorCamera);
-        } else {
-          renderer.clear();
-        }
+        if (above) aim(camera);
+      }
+      for (const [picture, drawn, scale] of underneath) {
+        picture.setSize(Math.max(1, Math.round(size.x * scale)), Math.max(1, Math.round(size.y * scale)));
+        renderer.setRenderTarget(picture);
+        if (above) renderer.render(drawn, mirrorCamera);
+        else renderer.clear();
       }
       drew = true;
       held = true;
@@ -248,9 +310,14 @@ export function createSurroundings({ renderer, scene }) {
   function dispose() {
     cube?.target.dispose();
     mirrorTarget?.dispose();
+    skyCube?.target.dispose();
+    skyMirror?.dispose();
     cube = null;
     mirrorTarget = null;
     mirrorCamera = null;
+    dome = null;
+    skyCube = null;
+    skyMirror = null;
     readers.clear();
     left.clear();
     centre.value.set(...CUBE_AT);
@@ -259,5 +326,5 @@ export function createSurroundings({ renderer, scene }) {
     held = false;
   }
 
-  return { reflect, mirror, reader, leaveOut, place, frame, busy: () => drew, dispose };
+  return { reflect, mirror, sky, skyBelow, reader, leaveOut, place, unplace, placed, frame, busy: () => drew, dispose };
 }

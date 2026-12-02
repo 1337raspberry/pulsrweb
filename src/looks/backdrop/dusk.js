@@ -5,7 +5,7 @@
 import { clamp, exp, length, mix, mx_fractal_noise_float, screenUV, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
 import { centred, createView, dither, follow, lift } from '../lib/backdrop-kit.js';
 
-// How far above a scene's horizon the sun is lost in its haze, in screens.
+// How far above a scene's horizon the sun is lost in its haze, in heights of the picture.
 const SUNK = 0.03;
 
 export default {
@@ -14,11 +14,9 @@ export default {
     const view = createView();
     const glow = uniform(0.4);
     // On its own the sky keeps to the screen: the sun stays in the picture however the
-    // camera turns, its horizon never far from the middle. As a scene's sky it keeps to the
-    // world instead: the horizon is the scene's own, wherever that falls, and the sun
-    // stands still as the camera turns past it.
-    const still = centred(uv, resolution);
-    const p = pinned ? still.add(vec2(view.azimuth.mul(view.zoom), 0)) : still;
+    // camera turns, its horizon never far from the middle. As a scene's sky it is a
+    // picture on a dome, its horizon on the picture's middle row.
+    const p = centred(uv, resolution);
     const horizon = pinned ? view.horizon : clamp(view.horizon, 0.42, 0.66);
     const v = uv.y.sub(horizon);
 

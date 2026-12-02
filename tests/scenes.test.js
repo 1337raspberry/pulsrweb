@@ -22,7 +22,7 @@ test('what a scene takes', () => {
   expect(allowed({ scene: 'sea' }, 'line')).toEqual(['mercury', 'petrol']);
   expect(allowed({ scene: 'sea' }, 'filter')).toBeNull();
   expect(allowed({ scene: 'sea' }, 'tint')).toBeNull();
-  const sea = fitted({ ...defaults('immersive'), scene: 'sea', shape: 'galaxy', line: 'zap', backdrop: 'aurora' });
+  const sea = fitted({ ...defaults('immersive'), scene: 'sea', shape: 'galaxy', line: 'zap', backdrop: 'studio' });
   expect([sea.shape, sea.line, sea.backdrop]).toEqual(['flat', 'mercury', 'plain']);
   const kept = fitted({ ...defaults('immersive'), scene: 'sea', line: 'petrol', backdrop: 'dusk' });
   expect([kept.line, kept.backdrop]).toEqual(['petrol', 'dusk']);

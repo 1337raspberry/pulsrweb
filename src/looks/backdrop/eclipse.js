@@ -9,7 +9,7 @@ const RING_GAP = 1.6;
 
 export default {
   name: 'eclipse',
-  build: ({ uv, background, stops, light, resolution, ridge, time }) => {
+  build: ({ uv, background, stops, light, resolution, ridge, time, random }) => {
     const view = createView();
     const glow = uniform(0.5);
     // The diamond ring: where on the edge it shines (radians) and how brightly.
@@ -65,7 +65,7 @@ export default {
           ringSince = 0;
           ring.value = 1;
           // Somewhere on the upper half of the edge, clear of the ridge.
-          ringAt.value = Math.PI + (Math.random() - 0.5) * 2.4;
+          ringAt.value = Math.PI + (random() - 0.5) * 2.4;
         }
         ring.value *= Math.exp(-dt / 0.35);
       },

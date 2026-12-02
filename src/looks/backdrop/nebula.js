@@ -3,14 +3,14 @@
 // stars. It stays put in the world as the camera turns, and the ridge hides whatever is
 // behind it. On a light background, a wash of ink.
 import { clamp, float, mix, mx_fractal_noise_float, smoothstep, vec2, vec3 } from 'three/tsl';
-import { atScale, centred, createView, dither, lift, release, signal, stars } from '../lib/backdrop-kit.js';
+import { centred, createView, dither, lift, signal, stars } from '../lib/backdrop-kit.js';
 
 // Noise from -1 to 1 turned into 0 to 1.
 const cloud = (at, octaves = 4) => mx_fractal_noise_float(at, octaves, 2, 0.5).mul(0.5).add(0.5);
 
 export default {
   name: 'nebula',
-  build: ({ uv, background, stops, light, resolution, time, signals }) => {
+  build: ({ uv, background, stops, light, resolution, time, signals, atScale }) => {
     const view = createView();
     const p = centred(uv, resolution).add(view.shift.mul(0.6));
     // The gas churns slowly by itself and faster with the music.
@@ -31,7 +31,7 @@ export default {
     const knots = smoothstep(0.58, 0.82, first.mul(0.6).add(second.mul(0.4))).pow(2);
     const glow = gas.add(mix(stops[1], vec3(1), 0.6).mul(knots).mul(level.mul(0.9).add(0.5)))
       .mul(dust.mul(0.75).oneMinus()).mul(swell);
-    const soft = atScale(glow, uv, 0.5);
+    const soft = atScale(glow, 0.5);
 
     const twinkle = signal(signals, 'treble').mul(0.4).add(0.12);
     const starLight = stars(p, { cells: 70, share: 0.3, seed: 4, resolution, size: 0.9, time, twinkle }).mul(0.6)
@@ -44,7 +44,6 @@ export default {
       veil: () => mix(background.mul(0.9), background, light),
       solid: true,
       frame: ({ camera }) => view.update(camera),
-      dispose: () => release(soft),
     };
   },
 };

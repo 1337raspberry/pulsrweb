@@ -331,3 +331,19 @@ test('the liquid metal lines and the plasma backdrop are among the choices', () 
     expect(findEntry(slot, name).build, name).toEqual(expect.any(Function));
   }
 });
+
+test('a link naming a backdrop that became a filter opens with that filter', () => {
+  for (const name of ['flurry', 'storm', 'deepend']) {
+    expect(byName.backdrop.choices).not.toContain(name);
+    expect(byName.filter.choices).toContain(name);
+  }
+  expect(byName.backdrop.choices).not.toContain('pane');
+  expect(decode('backdrop=flurry').values).toEqual({ backdrop: 'plain', filter: 'flurry' });
+  expect(decode('backdrop=pane').values).toEqual({ backdrop: 'cityglow', filter: 'windowpane' });
+  // The first filter slot left empty takes it, whether the link or the preset fills the other.
+  expect(decode('backdrop=storm&filter=vignette').values).toEqual({ backdrop: 'plain', filter: 'vignette', filter2: 'storm' });
+  expect(decode('preset=magma&backdrop=deepend').values).toEqual({ preset: 'magma', backdrop: 'plain', filter2: 'deepend' });
+  // With both slots taken, or the filter already on, nothing is added.
+  expect(decode('backdrop=deepend&filter=vignette&filter2=fringe').values).toEqual({ backdrop: 'plain', filter: 'vignette', filter2: 'fringe' });
+  expect(decode('preset=snowday&backdrop=flurry').values).toEqual({ preset: 'snowday', backdrop: 'plain' });
+});

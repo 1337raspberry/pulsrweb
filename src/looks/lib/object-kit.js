@@ -4,8 +4,9 @@
 //
 // An object entry is handed `o`: the shared context (with `shared` itself, whose `light` is
 // 1 on a light background), the world its bodies live in, the surface they stand on, the
-// rings, the scene's `rules`, its key `light` (`{ direction, colour }`), and the all-round
-// capture's `reflect` and `reader` (see scene/surroundings.js).
+// rings, the scene's `rules`, its key `light` (`{ direction, colour }`), its `sky(d)`, what
+// its sky shows along a direction, and the all-round capture's `reflect` and `reader` (see
+// scene/surroundings.js).
 import { InstancedMesh, Matrix4, MeshBasicNodeMaterial, Quaternion, Vector3 } from 'three/webgpu';
 import { cameraPosition, clamp, dot, float, mix, normalWorld, normalize, positionWorld, reflect, select, vec3 } from 'three/tsl';
 import { calmSky } from './line-metal.js';
@@ -32,8 +33,8 @@ export function shiny(o, { colour, gloss = 0 }) {
   const ndv = clamp(dot(n, eye), 0, 1);
   const bounce = reflect(eye.negate(), n);
   const glance = float(1).sub(ndv);
-  // Where the capture holds nothing, the sky.
-  const room = calmSky(o.shared, bounce);
+  // Where the capture holds nothing, the scene's sky.
+  const room = o.sky ? o.sky(bounce) : calmSky(o.shared, bounce);
   const spark = vec3(dot(bounce, key).max(0).pow(SPARK_POWER).mul(SPARK)).mul(lit);
   const facing = dot(n, key).mul(0.5).add(0.5);
   const plastic = (around) => colour.mul(lit).mul(mix(SHADOWED, 1.05, facing.mul(facing))).add(around.mul(glance.pow(4).mul(SHEEN_EDGE).add(SHEEN))).add(spark);

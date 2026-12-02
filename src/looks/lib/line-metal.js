@@ -152,13 +152,13 @@ const ebbOf = (depth, shown, away, ebb) => {
 //   sea's calm metal (`calmMetal`), and its rows sink into the sea rather than fade.
 // - `shade(position)`: how dark, 0 to 1, things over it make a world point of the sheet.
 // - `haze(colour)`: the sheet's colour as the air between shows it, far from the camera.
-// - `sky(d)`: what the scene's sky shows along the direction `d`, for the sheet's calm as
-//   the plain material shows it, which is seen from somewhere other than the camera.
+// - `sky(d)`: what the scene's sky shows along the direction `d`, from anywhere: what the
+//   sheet mirrors, wherever it is not level enough to mirror what stands over it.
 export function metalSkin(c, { film = false } = {}) {
   // The sheet may be put on in another view, for inspecting it (see metal-views.js).
   const view = c.inspect?.sheet ?? 'metal';
   if (view === 'lines') return {};
-  const { apron = 0, ebb = 0, mirror = null, shade: shadow = null, reader = null, haze = null } = c.scene ?? {};
+  const { apron = 0, ebb = 0, mirror = null, shade: shadow = null, reader = null, haze = null, sky = null } = c.scene ?? {};
   const last = c.points - 1;
   const A = apron;
   const away = c.u.flow.lessThan(0.5);
@@ -245,19 +245,19 @@ export function metalSkin(c, { film = false } = {}) {
     const ndv = clamp(dot(n, eye), 0, 1);
     const bounce = reflect(eye.negate(), n);
 
-    // What it mirrors. A backdrop's picture is read as a ball of the same metal would show
-    // it: the way the reflected ray leaves, as the camera sees it, picks the point of the
-    // picture; a little of the studio's light stays on top, so the metal keeps its glints.
+    // What it mirrors: under a scene's sky, the sky along the way the reflected ray leaves.
+    // A backdrop's picture is otherwise read as a ball of the same metal would show it: the
+    // way the ray leaves, as the camera sees it, picks the point of the picture. A little of
+    // the studio's light stays on top, so the metal keeps its glints.
     const room = studio(c, bounce);
     const pictured = () => {
       const leaving = cameraViewMatrix.mul(vec4(bounce, 0)).xyz;
-      const at = vec2(leaving.x.mul(0.5).add(0.5), leaving.y.mul(-0.5).add(0.5)).clamp(0.002, 0.998);
-      const seen = c.groundAt(at);
-      // Metal deepens what it mirrors; a light picture is left as it is and shares the sheet
-      // with the room's dark cards, or the whole would go white.
-      return mix(seen.mul(seen.mul(1.6).add(0.9)).add(room.mul(0.3)), mix(seen, room, 0.5), c.light);
+      return c.groundAt(vec2(leaving.x.mul(0.5).add(0.5), leaving.y.mul(-0.5).add(0.5)).clamp(0.002, 0.998));
     };
-    const seen = c.groundAt ? pictured() : room;
+    // Metal deepens what it mirrors; a light picture is left as it is and shares the sheet
+    // with the room's dark cards, or the whole would go white.
+    const deepened = (shown) => mix(shown.mul(shown.mul(1.6).add(0.9)).add(room.mul(0.3)), mix(shown, room, 0.5), c.light);
+    const seen = sky ? deepened(sky(bounce)) : c.groundAt ? deepened(pictured()) : room;
     const glint = glintOf(c, bounce);
 
     // How the metal answers: its own colour head on, white at a glance. Under the film of
@@ -294,7 +294,6 @@ export function metalSkin(c, { film = false } = {}) {
     // The plain sheet is drawn for pictures of the surroundings, taken from wherever their
     // camera is; where it lies calm it shows the scene's sky, as the sea round it does.
     const there = seenFrom(cameraPosition);
-    const sky = c.scene.sky ?? null;
     plain = new MeshBasicNodeMaterial({ side: DoubleSide });
     plain.positionNode = material.positionNode;
     plain.colorNode = colourOf(there, there.seen, sky ? ({ bounce }) => sky(bounce) : () => there.seen, cameraPosition);

@@ -737,7 +737,7 @@ function makeThing(name, set) {
     const o = {
       ...shared, shared, surface, ripples,
       world: { ...world, add: (body) => { const b = world.add(body); if (b) added.push(b); return b; } },
-      rules: set.rules, light: set.ridge.light, apron: set.ridge.apron ?? 0,
+      rules: set.rules, light: set.ridge.light, sky: set.ridge.sky ?? null, apron: set.ridge.apron ?? 0,
       reflect: surroundings.reflect, reader: surroundings.reader,
     };
     return findEntry('object', name).build(o);
@@ -937,8 +937,12 @@ function makeAhead(plan, given) {
   // with them in place, which compiles the plain finishes those pictures draw them in.
   const groups = [parts.behind.group, parts.ridge.group, ...[...parts.things.values()].map((thing) => thing.object)];
   preparing = stage.prepare(groups, parts.chain, (tick) => {
+    // A scene made ahead places the surroundings for itself as it is drawn: they are put
+    // back where the scene that is on has them, for the frame's own picture.
+    const was = surroundings.placed();
     parts.behind.frame(tick);
     surroundings.frame(tick.camera);
+    surroundings.place(was);
   }).then(
     () => { made.ready = true; },
     (error) => { log(`a look could not be compiled ahead: ${error && error.message}`); },

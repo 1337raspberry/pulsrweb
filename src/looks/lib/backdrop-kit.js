@@ -1,8 +1,8 @@
 // Small pieces the backdrops share: hashes that hold up for any input, soft lines, light
 // that turns to ink on a light background, where the scene's camera is looking, the floor
-// and the ridge as a pixel sees them, and parts of a picture drawn at a lower resolution.
+// and the ridge as a pixel sees them.
 import { Vector2, Vector3 } from 'three/webgpu';
-import { abs, clamp, dot, exp, float, floor, fract, fwidth, int, length, mix, pow, rtt, screenCoordinate, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, clamp, cos, dot, exp, float, floor, fract, fwidth, int, length, mix, pow, screenCoordinate, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
 import { rayThrough } from './camera.js';
 
 // A number from 0 to 1 that looks random, for a vec2. No sine, so it is the same on every
@@ -53,8 +53,11 @@ export const dither = () => hash21(screenCoordinate.xy).sub(0.5).div(255);
 // with the origin in the middle: y runs from -0.5 to 0.5, x as far as the screen is wide.
 export const centred = (uv, resolution) => vec2(uv.x.sub(0.5).mul(resolution.x.div(resolution.y)), uv.y.sub(0.5));
 
-// Back from a centred point to the screen's 0 to 1.
-export const uncentred = (p, resolution) => vec2(p.x.div(resolution.x.div(resolution.y)).add(0.5), p.y.add(0.5));
+// Stars are drawn at their brightest where a cell of theirs is at least this many pixels
+// across, and not at all under the first, between which they fade.
+const CROWDED = [1.5, 4];
+// The widest a star is drawn, as its radius over the width of its cell.
+const STAR_FILLS = 0.28;
 
 // Stars at the centred point `p`: in each cell of a grid `cells` to the screen's height,
 // `share` of the cells hold one star, somewhere in the middle of the cell, round and about
@@ -65,10 +68,16 @@ export const stars = (p, { cells, share = 0.3, seed = 0, resolution, size = 1, t
   const id = floor(g);
   const pick = hash21(id);
   const at = hash22(id.add(19.19)).mul(0.6).add(0.2);
-  const pixels = length(fract(g).sub(at)).mul(resolution.y.div(cells));
+  // A cell's width in pixels.
+  const cell = resolution.y.div(cells);
+  const pixels = length(fract(g).sub(at)).mul(cell);
   const bright = pow(hash21(id.add(7.7)), 4).mul(0.85).add(0.15);
-  const radius = bright.mul(1.1).add(0.55).mul(size);
-  let light = exp(pixels.div(radius).pow(2).negate()).mul(bright).mul(step(pick, share));
+  // No star is so wide for its cell that the cell's edges would cut it square.
+  const radius = bright.mul(1.1).add(0.55).mul(size).min(cell.mul(STAR_FILLS));
+  // Drawn so small that the cells are only a few pixels across, the stars would run
+  // together into a grain: they fade out instead.
+  const apart = smoothstep(CROWDED[0], CROWDED[1], cell);
+  let light = exp(pixels.div(radius).pow(2).negate()).mul(bright).mul(step(pick, share)).mul(apart);
   if (time) light = light.mul(sin(time.mul(mix(1.5, 5, pick)).add(pick.mul(91))).mul(twinkle).add(1));
   return light;
 };
@@ -78,6 +87,22 @@ export const signal = (signals, name, fallback = 0) => signals?.[name] ?? float(
 
 // Follows `target` from `current`, with a time constant of `tau` seconds, over `dt`.
 export const follow = (current, target, dt, tau) => current + (target - current) * (1 - Math.exp(-dt / Math.max(tau, 1e-3)));
+
+// A scene's sky is a dome (see scene/backdrop.js): its picture is as a level camera with
+// this lens, in degrees, would see it, so that one radian of turn or of height is
+// `DOME_ZOOM` picture heights.
+export const DOME_LENS = 30;
+export const DOME_ZOOM = 1 / (2 * Math.tan((DOME_LENS * Math.PI) / 360));
+
+// The direction a point of a sky's picture is seen along: `x` picture heights to the right
+// of straight ahead, `v` above the horizon. A vec3 of length 1: x to the right, y up, z
+// straight ahead. On a dome it is the direction the point truly lies in; in a picture
+// painted on the screen it is where the point would lie on one.
+export const skyward = (x, v) => {
+  const turn = x.div(DOME_ZOOM);
+  const height = v.div(DOME_ZOOM).clamp(-1.5, 1.5);
+  return vec3(sin(turn).mul(cos(height)), sin(height), cos(turn).mul(cos(height)));
+};
 
 // Where the scene's camera is looking, as uniforms a picture can follow, updated from a
 // backdrop's `frame`. `horizon` is the height on screen (0 bottom, 1 top) of the level
@@ -112,18 +137,19 @@ export function createView() {
   return view;
 }
 
-// Where the view ray through `uv` meets the level floor at height `y0`: the world `point`,
-// its `distance` along the ray, the `ray` itself, and `down`, whether the ray falls at all.
-export const floorHit = (uv, camera, y0 = 0) => {
-  const ray = rayThrough(uv, camera);
+// Where the eye's `ray` meets the level floor at height `y0`: the world `point`, its
+// `distance` along the ray, the `ray` itself, and `down`, whether the ray falls at all.
+export const floorAlong = (ray, camera, y0 = 0) => {
   const distance = camera.position.y.sub(y0).div(ray.y.negate().max(1e-4));
   return { ray, distance, point: camera.position.add(ray.mul(distance)), down: ray.y.lessThan(0) };
 };
 
-// Which point along the ridge (0 bass to 1 treble) stands in line with the screen point
-// `uv`, measured where its view ray crosses the upright plane through row `k` (an int node).
-export const alongUnder = (uv, camera, ridge, k) => {
-  const ray = rayThrough(uv, camera);
+// The same for the view ray through the screen point `uv`.
+export const floorHit = (uv, camera, y0 = 0) => floorAlong(rayThrough(uv, camera), camera, y0);
+
+// Which point along the ridge (0 bass to 1 treble) stands in line with the eye's `ray`,
+// measured where the ray crosses the upright plane through row `k` (an int node).
+export const alongIn = (ray, camera, ridge, k) => {
   const z = ridge.rowAt(k).z;
   const reach = z.sub(camera.position.z).div(ray.z.min(-1e-4));
   return camera.position.x.add(ray.x.mul(reach)).div(ridge.wide.mul(ridge.WIDTH)).add(0.5);
@@ -136,15 +162,4 @@ export const recentLevel = (ridge, along, rows = 3) => {
   for (let back = 0; back < rows; back++) sum = sum.add(ridge.levelAt(along, int(back)));
   const inside = along.greaterThanEqual(0).and(along.lessThanEqual(1));
   return inside.select(sum.div(rows), float(0));
-};
-
-// `node` drawn into a texture of its own at `scale` of the screen's resolution and read
-// back, smoothly filtered, at `uv`: for soft parts of a picture that need not be worked
-// out at every pixel. Inside, `uv` means the same as outside.
-export const atScale = (node, uv, scale) => rtt(node, null, null, { resolutionScale: scale }).sample(uv);
-
-// Frees the textures behind `reads` (nodes from `atScale`, or reads of an `rtt` of one's
-// own), for a backdrop's `dispose`: each is a render target the size of the screen.
-export const release = (...reads) => {
-  for (const read of reads) read?.getBase?.().dispose?.();
 };

@@ -223,7 +223,7 @@ const PRESET_VALUES = {
   magma: { ...IMMERSIVE, line: 'sparks', tint: 'embers', backdrop: 'cinders', filter: 'glowup', peak: 0.55, tilt: 8 },
   // Satin ribbons over the bottom of a sunlit swimming pool.
   lido: {
-    ...IMMERSIVE, line: 'ribbon', tint: 'oilslick', backdrop: 'deepend',
+    ...IMMERSIVE, line: 'ribbon', tint: 'oilslick', filter: 'deepend',
     lineWidth: 3, rows: 30, spacing: 0.5, speed: 12,
   },
   // The ridge printed on cheap newsprint, the plates jumping on every hit.
@@ -237,7 +237,7 @@ const PRESET_VALUES = {
   // Lightning crawling over a glass ball.
   plasmaball: { ...IMMERSIVE, shape: 'marble', line: 'zap', filter: 'glowup' },
   // Sheets of ice on a little planet in the snow.
-  snowday: { ...IMMERSIVE, shape: 'smallworld', line: 'glass', backdrop: 'flurry', filter: 'vignette' },
+  snowday: { ...IMMERSIVE, shape: 'smallworld', line: 'glass', filter: 'flurry', filter2: 'vignette' },
   // A record turning, its grooves cut by the music.
   bside: { ...IMMERSIVE, shape: 'vinyl', filter: 'vignette' },
   // The ridge rolling itself up into a coil of polished metal under studio lights.
@@ -451,11 +451,21 @@ function safeDecode(text) {
 
 // Choices that go by another name now, so that links written with the old one still open.
 const RENAMED = { preset: { inyoface: 'closeup' } };
+// Backdrops that are filters now, or were split into a backdrop and a filter: a link that
+// names one gets its filter in the first filter slot left empty (if neither is, it goes
+// without), and the backdrop named here, or the plain one.
+const TO_FILTER = {
+  flurry: { filter: 'flurry' },
+  storm: { filter: 'storm' },
+  deepend: { filter: 'deepend' },
+  pane: { backdrop: 'cityglow', filter: 'windowpane' },
+};
 
 // Never throws; returns only known settings with in-range values, and a view or null.
 export function decode(fragment) {
   const values = {};
   let view = null;
+  let moved = null;
   const text = typeof fragment === 'string' && fragment.length <= MAX_FRAGMENT ? fragment : '';
   for (const part of text.split('&')) {
     const eq = part.indexOf('=');
@@ -463,6 +473,11 @@ export function decode(fragment) {
     const name = safeDecode(part.slice(0, eq));
     const written = safeDecode(part.slice(eq + 1));
     if (name === null || written === null) continue;
+    if (name === 'backdrop' && Object.hasOwn(TO_FILTER, written)) {
+      moved = TO_FILTER[written];
+      values.backdrop = moved.backdrop ?? BY_NAME.get('backdrop').default;
+      continue;
+    }
     const raw = RENAMED[name]?.[written] ?? written;
     if (name === 'view') {
       view = parseView(raw);
@@ -480,6 +495,13 @@ export function decode(fragment) {
     } else if (s.choicesFor) {
       values[name] = raw; // checked against the palette below
     }
+  }
+  if (moved) {
+    // A slot is empty where the link, or else the preset, leaves it at none.
+    const preset = defaults(values.preset);
+    const slots = ['filter', 'filter2'];
+    const empty = slots.find((slot) => (values[slot] ?? preset[slot]) === 'none');
+    if (empty && !slots.some((slot) => (values[slot] ?? preset[slot]) === moved.filter)) values[empty] = moved.filter;
   }
   if ('colours' in values) {
     const palette = values.palette ?? defaults(values.preset).palette;

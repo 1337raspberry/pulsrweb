@@ -1,11 +1,11 @@
 // Northern lights: curtains of light hang in the night sky above the ridge, folding and
 // rippling, and glow brightest over the frequencies that are playing below them.
 import { clamp, exp, int, mix, mx_noise_float, pow, sin, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
-import { alongUnder, atScale, centred, createView, dither, follow, lift, recentLevel, release, stars } from '../lib/backdrop-kit.js';
+import { alongIn, centred, createView, dither, follow, lift, recentLevel, stars } from '../lib/backdrop-kit.js';
 
 export default {
   name: 'aurora',
-  build: ({ uv, background, stops, light, resolution, ridge, camera, time, signals }) => {
+  build: ({ uv, ray, background, stops, light, resolution, ridge, camera, time, signals, atScale }) => {
     const view = createView();
     // How far the curtains have folded, and a wave that runs along them faster after a beat.
     const fold = uniform(0);
@@ -17,7 +17,7 @@ export default {
     const base = horizon.sub(0.5);
 
     // How brightly each column of sky is lit: the level of the ridge below it.
-    const along = alongUnder(uv, camera, ridge, int(ridge.u.rows.sub(1)));
+    const along = alongIn(ray, camera, ridge, int(ridge.u.rows.sub(1)));
     const lit = recentLevel(ridge, clamp(along, 0, 1), 3).mul(1.15).add(0.16);
 
     let glow = vec3(0);
@@ -36,7 +36,7 @@ export default {
       glow = glow.add(colour.mul(body.add(fringe)).mul(rays.mul(1.5).add(0.3)).mul(1.15 - 0.25 * i));
     }
     // The curtains are soft, so they are worked out at half the screen's resolution.
-    const curtains = atScale(glow.mul(lit).mul(surge.mul(0.5).add(0.75)), uv, 0.5);
+    const curtains = atScale(glow.mul(lit).mul(surge.mul(0.5).add(0.75)), 0.5);
 
     // A dark night, darkest overhead, the land below darker still.
     const height = p.y.sub(base);
@@ -56,7 +56,6 @@ export default {
         surge.value = follow(surge.value, 0, dt, 0.6);
         ripple.value += dt * (0.8 + 4 * surge.value);
       },
-      dispose: () => release(curtains),
     };
   },
 };

@@ -39,6 +39,9 @@ import fpv from './fpv.js';
 import super8 from './super8.js';
 import tiltshift from './tiltshift.js';
 import haze from './haze.js';
+import flurry from './flurry.js';
+import storm from './storm.js';
+import deepend from './deepend.js';
 import cracked from './cracked.js';
 import ripple from './ripple.js';
 import foil from './foil.js';
@@ -52,4 +55,4 @@ import blueprint from './blueprint.js';
 // import slitscan from './slitscan.js';
 import bleed from './bleed.js';
 
-export default [none, glowup, windowpane, typewriter, tty, braille, telly, kaleido, vortex, echo, fluted, onebit, pocket, ledwall, pressrun, fringe, tracking, tubes, vignette, mirror, plotarea, teletext, vhs, stacker, bonfire, mosh, thermal, arcade, vector, scope, vfd, holo, nightsight, bodycam, cctv, fpv, super8, tiltshift, haze, cracked, ripple, foil, mirage, solarise, xerox, spot, blueprint, /* slitscan, */ bleed];
+export default [none, glowup, windowpane, typewriter, tty, braille, telly, kaleido, vortex, echo, fluted, onebit, pocket, ledwall, pressrun, fringe, tracking, tubes, vignette, mirror, plotarea, teletext, vhs, stacker, bonfire, mosh, thermal, arcade, vector, scope, vfd, holo, nightsight, bodycam, cctv, fpv, super8, tiltshift, haze, flurry, storm, deepend, cracked, ripple, foil, mirage, solarise, xerox, spot, blueprint, /* slitscan, */ bleed];

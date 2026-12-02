@@ -3,7 +3,7 @@
 // staying put in the world as the camera moves. On a light background, a star chart.
 import { Vector2 } from 'three/webgpu';
 import { clamp, dot, exp, length, max, mix, mx_fractal_noise_float, rotate, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
-import { atScale, centred, createView, dither, gridLine, lift, release, stars } from '../lib/backdrop-kit.js';
+import { centred, createView, dither, gridLine, lift, stars } from '../lib/backdrop-kit.js';
 
 // Seconds at least between shooting stars, and at most without a beat to start one.
 const METEOR_GAP = 2.5;
@@ -11,7 +11,7 @@ const METEOR_IDLE = 14;
 
 export default {
   name: 'stargazer',
-  build: ({ uv, background, stops, light, resolution, time, signals }) => {
+  build: ({ uv, background, stops, light, resolution, time, signals, atScale, random }) => {
     const view = createView();
     // The shooting star: where it starts, which way it goes, how long it is, its age.
     const from = uniform(new Vector2(0, 0.3));
@@ -38,7 +38,7 @@ export default {
     const haze = mx_fractal_noise_float(vec3(m.mul(2.2), 1.7), 4, 2, 0.5).mul(0.5).add(0.5);
     const dust = smoothstep(0.52, 0.78, mx_fractal_noise_float(vec3(m.mul(4.5), 3.1), 3, 2, 0.5).mul(0.5).add(0.5));
     const tint = mix(vec3(0.7, 0.78, 1), mix(vec3(1, 0.85, 0.65), stops[2], 0.25), core);
-    const milky = atScale(tint.mul(band.mul(haze).mul(0.2).add(core.mul(0.1))).mul(dust.mul(core).mul(0.8).oneMinus()), uv, 0.5);
+    const milky = atScale(tint.mul(band.mul(haze).mul(0.2).add(core.mul(0.1))).mul(dust.mul(core).mul(0.8).oneMinus()), 0.5);
 
     // Stars: faint and many, brighter and fewer, and the band's own crowd.
     const twinkle = signals.treble.mul(0.45).add(0.12);
@@ -71,18 +71,17 @@ export default {
         age.value += dt;
         const beat = beatsSeen >= 0 && s.beats.value !== beatsSeen && s.beat.value > 0.8;
         beatsSeen = s.beats.value;
-        if (since > METEOR_GAP && ((beat && Math.random() < 0.6) || since > idle)) {
+        if (since > METEOR_GAP && ((beat && random() < 0.6) || since > idle)) {
           since = 0;
-          idle = METEOR_IDLE * (0.5 + Math.random() * 0.5);
+          idle = METEOR_IDLE * (0.5 + random() * 0.5);
           const wide = camera.aspect / 2;
-          from.value.set((Math.random() - 0.5) * 1.6 * wide, 0.12 + Math.random() * 0.3);
-          const right = Math.random() < 0.5 ? -1 : 1;
-          heading.value.set(right * (0.7 + Math.random() * 0.25), -(0.35 + Math.random() * 0.35)).normalize();
-          length0.value = 0.18 + Math.random() * 0.2;
+          from.value.set((random() - 0.5) * 1.6 * wide, 0.12 + random() * 0.3);
+          const right = random() < 0.5 ? -1 : 1;
+          heading.value.set(right * (0.7 + random() * 0.25), -(0.35 + random() * 0.35)).normalize();
+          length0.value = 0.18 + random() * 0.2;
           age.value = 0;
         }
       },
-      dispose: () => release(milky),
     };
   },
 };

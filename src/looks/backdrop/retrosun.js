@@ -3,11 +3,11 @@
 // Each beat sends a ring of light out across the floor from the front of the ridge. The
 // sun is far behind the ridge, which hides it and its halo wherever it stands in front.
 import { abs, clamp, exp, fract, fwidth, int, length, max, mix, screenUV, select, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
-import { centred, createView, dither, floorHit, follow, gridLine, stars } from '../lib/backdrop-kit.js';
+import { centred, createView, dither, floorAlong, follow, gridLine, stars } from '../lib/backdrop-kit.js';
 
 export default {
   name: 'retrosun',
-  build: ({ uv, background, stops, light, resolution, camera, ridge, signals, time }) => {
+  build: ({ uv, ray, background, stops, light, resolution, camera, ridge, signals, time }) => {
     const view = createView();
     const bassSlow = uniform(0);
     const p = centred(uv, resolution);
@@ -49,7 +49,7 @@ export default {
 
     // The floor, as the scene's camera sees it: a line under every row (row 1, the newest
     // history row, sits on line 0) and lines running away every world unit.
-    const floor = floorHit(uv, camera, 0);
+    const floor = floorAlong(ray, camera, 0);
     const z1 = ridge.rowAt(int(1)).z;
     const z2 = ridge.rowAt(int(2)).z;
     const rowLines = gridLine(floor.point.z.sub(z1).div(z2.sub(z1)), 1.4);

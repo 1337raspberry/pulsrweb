@@ -3,9 +3,10 @@
 // world, so they slide past each other as the camera moves, and a dark polished floor
 // mirrors them. Faster as the music fills out and brightest behind the frequencies that are
 // playing; the ridge hides whatever falls behind it. On a light background, ink on paper.
-import { exp, float, floor, fract, int, mix, pow, screenUV, step, uniform, vec2, vec3 } from 'three/tsl';
+// As a scene's sky the curtains are walls of code all the way round, each as far off as its
+// curtain hangs, rising from the horizon and thinning out overhead.
+import { atan, exp, float, floor, fract, int, length, mix, pow, screenUV, smoothstep, step, tan, uniform, vec2, vec3 } from 'three/tsl';
 import { CHARACTERS, canDraw, createGlyphs } from '../lib/glyphs.js';
-import { rayThrough } from '../lib/camera.js';
 import { dither, hash11, hash21, lift, recentLevel } from '../lib/backdrop-kit.js';
 
 // A glyph's cell is this wide for its height, and this tall in the world.
@@ -19,10 +20,17 @@ const FILLED = 0.72;
 // How brightly the floor mirrors the code, and the depth (world units) its image fades over.
 const MIRROR = 0.45;
 const MIRROR_REACH = 9;
+// As a sky: how far in front of the ridge's near end the walls are centred, which with a
+// curtain's depth is how far off its wall stands; the heights over the horizon, as the
+// upward part of a direction, between which the walls thin out to nothing; and how far to
+// either side of straight ahead, in radians, a wall still answers to the ridge in line with it.
+const WALLS_FROM = 30;
+const WALLS_THIN = [0.55, 0.9];
+const WALLS_HEAR = 1.3;
 
 export default {
   name: 'glyphfall',
-  build: ({ uv, background, stops, light, ridge, camera, time }) => {
+  build: ({ uv, ray, pinned, background, stops, light, ridge, camera, time }) => {
     // Half-width katakana where the system's fonts have them, as in the films; letters
     // and figures otherwise.
     const set = (canDraw('ｱ') ? CHARACTERS.katakana : 'ABCDEFGHJKLMNPQRSTUVWXYZ') + CHARACTERS.digits + ':.=*+<>|';
@@ -34,20 +42,48 @@ export default {
     let beatsSeen = -1;
 
     const eye = camera.position;
-    const ray = rayThrough(uv, camera);
     // The depth the ridge's middle row stands at, to line the code up with the spectrum.
     const ridgeZ = ridge.rowAt(int(ridge.u.rows.mul(0.5))).z;
 
-    // One curtain: an upright sheet of glyphs across the world at depth `z`, falling
-    // `speed` glyphs a second, drawn `strength` bright.
-    const curtain = (z, speed, seed, strength) => {
-      // Where this pixel's line of sight meets the sheet. Below the floor it meets the
-      // sheet's mirror image instead.
+    // Where this pixel's line of sight meets the upright sheet across the world at depth
+    // `z`: how far across it and how far up, in world units; how much of the sheet shows
+    // there; and `inLine(middle)`, where along the ridge the eye sees the point `middle`
+    // across the sheet. Below the floor the line meets the sheet's mirror image instead,
+    // dimmer and sinking away.
+    const onSheet = (z) => {
       const reach = float(z).sub(eye.z).div(ray.z.min(-1e-4));
       const hit = eye.add(ray.mul(reach));
       const up = hit.y.abs();
-      const mirrored = hit.y.lessThan(0);
-      const g = vec2(hit.x.div(GLYPH * CELL), up.div(GLYPH));
+      return {
+        across: hit.x,
+        up,
+        shown: step(ray.z, -1e-3).mul(hit.y.lessThan(0).select(exp(up.div(-MIRROR_REACH)).mul(MIRROR), float(1))),
+        inLine: (middle) => eye.x.add(middle.sub(eye.x).mul(ridgeZ.sub(eye.z)).div(float(z).sub(eye.z))).div(ridge.wide.mul(ridge.WIDTH)).add(0.5),
+      };
+    };
+    // The same for the wall that stands in the sheet's place round a scene: across is
+    // measured round the wall from straight ahead, up from the horizon. Nothing of it
+    // shows below the horizon, where a scene has its own ground.
+    const onWall = (z) => {
+      const far = WALLS_FROM - z;
+      const flat = length(vec2(ray.x, ray.z)).max(1e-4);
+      return {
+        across: atan(ray.x, ray.z.negate()).mul(far),
+        up: ray.y.div(flat).mul(far).abs(),
+        shown: step(0, ray.y).mul(smoothstep(WALLS_THIN[1], WALLS_THIN[0], ray.y)),
+        // The line of sight that far round the wall, followed to the ridge's middle row.
+        inLine: (middle) => {
+          const turn = middle.div(far).clamp(-WALLS_HEAR, WALLS_HEAR);
+          return eye.x.add(tan(turn).mul(eye.z.sub(ridgeZ))).div(ridge.wide.mul(ridge.WIDTH)).add(0.5);
+        },
+      };
+    };
+
+    // One curtain: glyphs on the sheet or the wall at depth `z`, falling `speed` glyphs a
+    // second, drawn `strength` bright.
+    const curtain = (z, speed, seed, strength) => {
+      const at = pinned ? onWall(z) : onSheet(z);
+      const g = vec2(at.across.div(GLYPH * CELL), at.up.div(GLYPH));
       const column = floor(g.x);
       const col = column.add(seed * 1000);
       // Rows are counted downwards, the way the code falls.
@@ -75,13 +111,9 @@ export default {
 
       // Brightest in line with the part of the spectrum that is playing, as the eye sees
       // the column against the ridge.
-      const middle = column.add(0.5).mul(GLYPH * CELL);
-      const inLine = eye.x.add(middle.sub(eye.x).mul(ridgeZ.sub(eye.z)).div(float(z).sub(eye.z)));
-      const lit = recentLevel(ridge, inLine.div(ridge.wide.mul(ridge.WIDTH)).add(0.5), 3).mul(1.1).add(0.22);
-      // Nothing where the sheet is behind the eye, and in only some of the columns; the
-      // floor's image is dimmer and sinks away.
-      const there = step(ray.z, -1e-3).mul(step(hash11(col.add(0.91)), FILLED));
-      const seen = mirrored.select(exp(up.div(-MIRROR_REACH)).mul(MIRROR), float(1)).mul(there).mul(lit).mul(strength);
+      const lit = recentLevel(ridge, at.inLine(column.add(0.5).mul(GLYPH * CELL)), 3).mul(1.1).add(0.22);
+      // Only some of the columns carry code.
+      const seen = at.shown.mul(step(hash11(col.add(0.91)), FILLED)).mul(lit).mul(strength);
       const trailColour = stops[0].mul(trail.mul(0.95)).mul(ink);
       // The head burns white and glows a little beyond its own strokes.
       const headColour = mix(stops[0], vec3(1), 0.8).mul(head.mul(flare.mul(0.8).add(1.6))).mul(ink.add(haze.mul(0.6)));
@@ -92,7 +124,7 @@ export default {
     const amount = curtains.map((c) => c.amount).reduce((a, b) => a.add(b));
     // The empty dark the code falls through, a little lighter towards the top. By day the
     // code is ink on the page.
-    const empty = (height) => mix(mix(background.mul(0.8), background, height), background, light);
+    const empty = (height) => mix(mix(background.mul(0.8), background, height.clamp(0, 1)), background, light);
     const dark = empty(uv.y).add(glow);
     const paper = lift(background, stops[0], amount.mul(0.8), light);
     return {
