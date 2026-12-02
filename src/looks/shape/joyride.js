@@ -20,7 +20,8 @@ const bendOf = (terms, s) => terms.map(([n, size]) => sin(s.mul(n * W)).mul(-siz
 export default {
   name: 'joyride',
   layout: { sleeve: false, tilt: 2, framing: 15.75, target: [0, 3, -7], orbit: { azimuth: [-15, 15], polar: [78, 92] } },
-  place: ({ along, height, row, u, phase, cuts, camera, signals, WIDTH }) => {
+  widens: true,
+  place: ({ along, height, row, u, phase, cuts, camera, signals, WIDTH, wide }) => {
     // How far along the road the eye has come. Rows keep their place on the road: flowing
     // towards, the eye drives on to meet them; flowing away, it backs off as they recede.
     const travelled = cuts.add(phase).mul(u.spacing).mul(select(u.flow.lessThan(0.5), -1, 1));
@@ -29,7 +30,7 @@ export default {
     // The road measured from the nearest row, so that row is always straight ahead.
     const dx = wave(ACROSS, at).sub(wave(ACROSS, travelled)).sub(slope(ACROSS, travelled).mul(ahead));
     const dy = wave(UPDOWN, at).sub(wave(UPDOWN, travelled)).sub(slope(UPDOWN, travelled).mul(ahead));
-    const p = vec3(along.sub(0.5).mul(WIDTH).add(dx), height.add(dy), row.z);
+    const p = vec3(along.sub(0.5).mul(WIDTH).mul(wide).add(dx), height.add(dy), row.z);
     // Leaning into the bend, harder when the music is going: the world turns about the
     // line of sight through the eye.
     const keen = signal(signals, 'energy').mul(0.6).add(0.7);

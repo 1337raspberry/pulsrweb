@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ROLLED, ROLLED_WILD, roll, rollView } from '../src/roll.js';
+import { ROLLED, ROLLED_WILD, ROLL_MOST, roll, rollView } from '../src/roll.js';
 import { OBJECTS, PRESET_COLOURS, SETTINGS, defaults, fitted } from '../src/settings.js';
 import { findPalette } from '../src/palettes.js';
 
@@ -216,9 +216,12 @@ test('a wild roll reaches the whole of every slider, yet leaves most near the pr
     const s = byName[name];
     if (s.kind !== 'number') continue;
     const seen = looks.map((look) => look[name]);
-    const reach = s.max - s.min;
+    // A roll stops short of the top of a slider it is kept from the whole of.
+    const most = ROLL_MOST[name] ?? s.max;
+    const reach = most - s.min;
     expect(Math.min(...seen), name).toBeLessThanOrEqual(s.min + reach * 0.05);
-    expect(Math.max(...seen), name).toBeGreaterThanOrEqual(s.max - reach * 0.05);
+    expect(Math.max(...seen), name).toBeGreaterThanOrEqual(most - reach * 0.05);
+    expect(Math.max(...seen), name).toBeLessThanOrEqual(most);
     // More than half land within a quarter of the slider of where the rolled preset has it.
     const near = looks.filter((look) => Math.abs(look[name] - defaults(look.preset)[name]) <= reach * 0.25).length;
     expect(near / looks.length, name).toBeGreaterThan(0.5);

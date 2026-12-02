@@ -136,7 +136,7 @@ Numbers can be whole or decimal. Names are sent as text.
 | `cubes` | cubes | 0 to 6 |
 | `peak` | height | 0.05 to 1.5 |
 | `speed` | speed | 2 to 80 |
-| `rows` | depth | 10 to 120 |
+| `rows` | depth | 10 to 240 |
 | `gamma` | gamma | 1 to 8 |
 | `floorCut` | floorCut | 0 to 0.9 |
 | `gain` | gain | 0.5 to 3 |
@@ -151,7 +151,7 @@ Numbers can be whole or decimal. Names are sent as text.
 | `smooth` | smooth | 0 to 0.6 |
 | `grain` | grain | 0 to 0.3 |
 | `noise` | noise | 0 to 0.1 |
-| `span` | span | 0.2 to 1 |
+| `span` | span | 0.2 to 2 |
 | `edgeTaper` | edgeTaper | 0 to 0.5 |
 | `axisCurve` | axisCurve | 0.4 to 1.2 |
 | `trench` | trench | 0 to 0.6 |

@@ -8,7 +8,7 @@
 // (as `row.z`). A shape that can be solid lists the flat patches (faces) it lays that
 // layout over in the world; see `faces` in src/looks/shape/flat.js.
 
-import { APRON_LEAST, APRON_REACH } from '../looks/lib/line-metal.js';
+import { APRON_CALM, APRON_LEAST, APRON_REACH } from '../looks/lib/line-metal.js';
 
 const clamp01 = (x) => Math.min(Math.max(x, 0), 1);
 
@@ -171,7 +171,7 @@ export function createSurface(ridge) {
         for (let v = 0; v < A; v++) {
           const into = levels[v];
           for (let i = 0; i < points; i++) {
-            const t = Math.min(rows[v].ahead / Math.min(live[i] * APRON_REACH + APRON_LEAST, A - 1), 1);
+            const t = Math.min(rows[v].ahead / Math.min(live[i] * APRON_REACH + APRON_LEAST, Math.max(A - APRON_CALM, 1)), 1);
             into[i] = live[i] * (1 - t * t) ** 2;
           }
         }
@@ -258,8 +258,12 @@ export function createSurface(ridge) {
     return best && best.depth > 0 ? best : null;
   }
 
-  // The flat layout's `z` of the nearest and furthest row drawn, apron included.
-  const reach = () => ({ near: zNear, far: zFar });
+  // The flat layout's `z` of the nearest and furthest row drawn, apron included, and the
+  // world `x` of the faces' two ends (both 0 with no faces).
+  const reach = () => {
+    const ends = faces.flatMap((f) => [f.origin[0], f.origin[0] + f.along[0]]);
+    return { near: zNear, far: zFar, left: ends.length ? Math.min(...ends) : 0, right: ends.length ? Math.max(...ends) : 0 };
+  };
 
   // A world point for every point of every row drawn, on every face.
   function dots() {

@@ -67,7 +67,7 @@ export const SETTINGS = [
   })),
   num('peak', 0.25, 0.05, 1.5, 0.01, 'height'),
   num('speed', 12, 2, 80, 1), // rows per second; rowMs = 1000 / speed
-  num('rows', 80, 10, 120, 1, 'depth'),
+  num('rows', 80, 10, 240, 1, 'depth'),
   ...[
     ['gamma', 4, 1, 8, 0.1, 'music reactivity'],
     ['floorCut', 0.6, 0, 0.9, 0.01, 'music reactivity'],
@@ -86,7 +86,7 @@ export const SETTINGS = [
     ['smooth', 0.1, 0, 0.6, 0.01, 'shape'],
     ['grain', 0.03, 0, 0.3, 0.01, 'shape'],
     ['noise', 0.03, 0, 0.1, 0.005, 'shape'],
-    ['span', 0.7, 0.2, 1, 0.01, 'shape'],
+    ['span', 0.7, 0.2, 2, 0.01, 'shape'],
     ['edgeTaper', 0.22, 0, 0.5, 0.01, 'shape'],
     ['axisCurve', 0.75, 0.4, 1.2, 0.01, 'shape'],
     ['trench', 0, 0, 0.6, 0.01, 'shape'],
@@ -141,7 +141,7 @@ const HELP = {
   smooth: 'rounds off sharp corners along a line',
   grain: 'adds roughness to the peaks',
   noise: 'adds a slight wiggle to the flat parts of a line',
-  span: 'how much of each line’s width the music fills; the rest stays flat',
+  span: 'how much of each line’s width the music fills; past 1, straight lines grow wider',
   edgeTaper: 'how gently peaks shrink towards the two ends of the music’s span',
   axisCurve: 'bends the bass-to-treble axis: lower gives the bass more room',
   trench: 'flattens a channel down the middle, leaving walls on either side',
@@ -244,7 +244,10 @@ const PRESET_VALUES = {
   slinky: { ...IMMERSIVE, shape: 'rollup', line: 'chrome', backdrop: 'studio', lineWidth: 6, rows: 32, spacing: 0.6 },
   // A calm sea of metal with rubber ducks afloat on it, and chrome balls and checked cubes
   // dropped on the beat.
-  bathtime: { ...IMMERSIVE, scene: 'sea', line: 'mercury', ducks: 5, balls: 3, cubes: 2 },
+  bathtime: {
+    ...IMMERSIVE, scene: 'sea', line: 'mercury', backdrop: 'dusk', rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
+    ducks: 5, balls: 3,
+  },
   // A tower of lit windows, the history climbing its sides.
   highrise: { ...IMMERSIVE, shape: 'totem', line: 'skyline', filter: 'glowup' },
   // A spreadsheet of the spectrum's figures, with the ridge as an area chart floating over it.
@@ -284,7 +287,7 @@ export const PRESET_COLOURS = {
   highrise: { palette: 'tokyo-night', colours: 'teal-blue' },
   vlookup: { palette: 'catppuccin', colours: 'latte blue-pink' },
   p100: { palette: 'greyscale', colours: 'white' },
-  bathtime: { palette: 'tokyo-night', colours: 'blue-red' },
+  bathtime: { palette: 'catppuccin', colours: 'latte mauve-peach' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).

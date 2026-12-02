@@ -35,10 +35,14 @@ export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer
   // `finish`, a step for the finished picture (or null): a place for a scene to change the
   // whole frame once it is drawn. Nothing draws with `finish` yet, so a scene that gives
   // one has it ignored. `behind` is the sheet that paints the ground.
-  function make(entry, sky = null) {
+  //
+  // `pinned` says the backdrop is a scene's sky: its build is told so, to keep its picture
+  // where it is in the world as the camera turns, its horizon on the world's own, rather
+  // than where it suits the screen.
+  function make(entry, sky = null, { pinned = false } = {}) {
     // The renderer is handed on for a backdrop that renders a three.js scene into its picture.
     const context = {
-      ...shared, resolution, pixelRatio, renderer, uv: uv(), more,
+      ...shared, resolution, pixelRatio, renderer, uv: uv(), more, pinned,
       sky: sky && { ground: sky.ground, groundAt: sky.groundAt, pictured: sky.pictured },
     };
     const made = entry.build ? entry.build(context) : {};

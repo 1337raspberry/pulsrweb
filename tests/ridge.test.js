@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { Ridge } from '../src/ridge/ridge.js';
 import { PARAMS, MAX_ROWS } from '../src/ridge/params.js';
+import { SETTINGS } from '../src/settings.js';
 
 const steady = (level) => ({
   read(t, out) {
@@ -34,6 +35,10 @@ test('the newest history row is row 0', () => {
   run(r, 1, steady(1));
   expect(Math.max(...r.historyRow(0))).toBeGreaterThan(0.5);
   expect(Math.max(...r.historyRow(r.capacity - 1))).toBe(0);
+});
+
+test('the depth setting goes as far as the rows kept', () => {
+  expect(SETTINGS.find((s) => s.name === 'rows').max).toBe(MAX_ROWS);
 });
 
 test('capacity is MAX_ROWS', () => {

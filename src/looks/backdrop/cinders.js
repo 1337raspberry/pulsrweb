@@ -31,7 +31,7 @@ export default {
         const along = mix(float(0.5).sub(u.span.mul(0.5)), float(0.5).add(u.span.mul(0.5)), a);
         // How loud the ridge was here when this cinder was born.
         const born = ridge.levelAt(along, int(age.mul(u.speed)).min(ridge.capacity - 1));
-        const base = vec3(along.sub(0.5).mul(ridge.WIDTH), born.mul(nearRow.rise), nearRow.z);
+        const base = vec3(along.sub(0.5).mul(ridge.WIDTH).mul(ridge.wide), born.mul(nearRow.rise), nearRow.z);
         const climb = age.mul(mix(0.7, 1.5, d)).sub(age.mul(age).mul(0.08));
         const curl = vec3(sin(age.mul(2.3).add(a.mul(40))), 0, cos(age.mul(1.9).add(b.mul(40)))).mul(age.mul(0.22));
         const position = base.add(vec3(0, climb, age.mul(-0.7))).add(curl);

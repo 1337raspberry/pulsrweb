@@ -152,7 +152,7 @@ export default {
         for (let i = 0; i < FILAMENTS; i++) {
           const own = (i + 0.5) / FILAMENTS;
           const along = own + (s.peakAt.value - own) * pull * (0.55 + 0.45 * ((i * 5) % 7) / 6);
-          at.set((along - 0.5) * ridge.WIDTH, 0, depth, 1).applyMatrix4(toClip);
+          at.set((along - 0.5) * ridge.WIDTH * ridge.wide.value, 0, depth, 1).applyMatrix4(toClip);
           // A point behind the eye has no place on screen: a plain fan along the horizon.
           let x = (along - 0.5) * 1.5;
           let y = horizon - 0.5 - 0.04;

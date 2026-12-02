@@ -77,7 +77,7 @@ export default {
       // the column against the ridge.
       const middle = column.add(0.5).mul(GLYPH * CELL);
       const inLine = eye.x.add(middle.sub(eye.x).mul(ridgeZ.sub(eye.z)).div(float(z).sub(eye.z)));
-      const lit = recentLevel(ridge, inLine.div(ridge.WIDTH).add(0.5), 3).mul(1.1).add(0.22);
+      const lit = recentLevel(ridge, inLine.div(ridge.wide.mul(ridge.WIDTH)).add(0.5), 3).mul(1.1).add(0.22);
       // Nothing where the sheet is behind the eye, and in only some of the columns; the
       // floor's image is dimmer and sinks away.
       const there = step(ray.z, -1e-3).mul(step(hash11(col.add(0.91)), FILLED));

@@ -95,6 +95,10 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
 
   const u = Object.fromEntries(VALUE_UNIFORMS.map((name) => [name, uniform(1)]));
   const rising = uniform(0);
+  // How many times its own width a row is laid out to: 1, or more where the span setting
+  // is past 1 and the shape that is on is one whose rows can grow wider (`widens`).
+  const wide = uniform(1);
+  let span = 1;
   const phase = uniform(0);
   const newest = uniform(history.newest, 'int');
   // Rows cut so far, wrapped so it stays exact as a float.
@@ -155,7 +159,7 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
     const row = select(back.equal(0), int(0), newest.sub(back.sub(1)).add(capacity).mod(capacity).add(1));
     return textureLoad(texture, ivec2(point, row)).x;
   };
-  shared.ridge = { texture, marks, points, capacity: history.capacity, newest, phase, cuts, u, rowAt, alongAt, levelAt, WIDTH, HEIGHT, LEAD, EMERGE, LIVE_FULL };
+  shared.ridge = { texture, marks, points, capacity: history.capacity, newest, phase, cuts, u, rowAt, alongAt, levelAt, WIDTH, wide, HEIGHT, LEAD, EMERGE, LIVE_FULL };
 
   const geometry = new PlaneGeometry(1, 1, points - 1, 1);
   const count = MAX_ROWS + 1;
@@ -184,7 +188,7 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
     const dent = scene?.dent ?? null;
     // World position of a point `along` a row (0 to 1) at `height` world units above its base.
     const place = (along, height, r = row) => look.shape.place({
-      ...shared, along, height: dent ? float(height).add(dent(along, r)) : height, row: r, u, copy, phase, cuts, WIDTH, fit,
+      ...shared, along, height: dent ? float(height).add(dent(along, r)) : height, row: r, u, copy, phase, cuts, WIDTH, wide, fit,
     });
     const level = row.heightAt(index);
 
@@ -220,7 +224,7 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
       faded: (colour) => mix(into, colour, v.fade),
       // The vertex's side: the row, the point, and the means to place others.
       // `rowAt` reads the spectrum as the shape folds it.
-      row, index, level, points, texture, alongAt, levelAt, place, WIDTH,
+      row, index, level, points, texture, alongAt, levelAt, place, WIDTH, wide,
       rowAt: (k) => rowAt(k, look.shape.fold ?? null),
     };
     // The tint's colour, for this pixel of the line or, given other values for any of
@@ -310,6 +314,7 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
 
     return {
       group, meshes, extras,
+      widens: !!look.shape.widens,
       dispose() {
         curtainMaterial.dispose();
         lineMaterial.dispose();
@@ -333,6 +338,11 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
     on = made;
     object.add(made.group);
     showRows(made);
+    widen();
+  }
+
+  function widen() {
+    wide.value = on?.widens ? Math.max(span, 1) : 1;
   }
 
   function setLook(look) {
@@ -342,6 +352,10 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
   // Takes a full settings object; writes uniforms and the row count only.
   function setValues(values) {
     for (const name of VALUE_UNIFORMS) u[name].value = values[name];
+    // The music fills at most the whole of a row; a span past that widens the row instead.
+    span = values.span;
+    u.span.value = Math.min(span, 1);
+    widen();
     rising.value = values.rising ? 1 : 0;
     rows = Math.min(Math.max(Math.round(values.rows), 1), count);
     if (on) showRows(on);

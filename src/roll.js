@@ -14,6 +14,10 @@ export const ROLLED = ['preset', 'scene', 'shape', 'line', 'tint', 'backdrop', '
 
 // The sliders a wild roll moves as well: the rest of the shape, the depth and the lens.
 const STRAYED = SETTINGS.filter((s) => s.kind === 'number' && ['shape', 'depth', 'camera'].includes(s.folder)).map((s) => s.name);
+// The most a roll takes a slider to, where that is short of the slider's own: a span past 1
+// makes the rows wider, which no roll does, and no roll makes the ridge deeper than this
+// many rows, which every look is quick enough to draw.
+export const ROLL_MOST = { span: 1, rows: 120 };
 // What a wild roll sets, in the order to set it.
 export const ROLLED_WILD = [...ROLLED, 'flow', 'rising', ...STRAYED];
 
@@ -115,7 +119,7 @@ function onStep({ min, max, step }, value) {
 // A value for the slider `name` near `from`, within the slider's swing.
 function swung(name, from, random) {
   const [low, high] = SWINGS[name];
-  return onStep(BY_NAME.get(name), from * (low + random() * (high - low)));
+  return onStep(BY_NAME.get(name), Math.min(from * (low + random() * (high - low)), ROLL_MOST[name] ?? Infinity));
 }
 
 // A value for the slider `name` anywhere in its range: some of the way from `from` to a
@@ -124,8 +128,9 @@ function swung(name, from, random) {
 // preset had them.
 function strayed(name, from, random) {
   const s = BY_NAME.get(name);
-  const towards = s.min + random() * (s.max - s.min);
-  return onStep(s, from + (towards - from) * random() ** 2);
+  const most = Math.min(s.max, ROLL_MOST[name] ?? s.max);
+  const towards = s.min + random() * (most - s.min);
+  return onStep(s, Math.min(from, most) + (towards - Math.min(from, most)) * random() ** 2);
 }
 
 // The settings a scene must fit, where they are held, for a roll to land in it.

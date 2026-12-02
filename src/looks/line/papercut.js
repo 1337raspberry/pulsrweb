@@ -14,7 +14,7 @@ export default {
     const hasFront = select(away, k.greaterThan(int(0)), k.lessThan(int(round(c.u.rows)).sub(1)));
     // The light comes from the left and a little above, so the shadow falls to the right
     // and a little down: by this many points along, and this far down.
-    const shift = int(round(c.u.spacing.mul(1.3).mul((c.points - 1) / c.WIDTH)));
+    const shift = int(round(c.u.spacing.mul(1.3).mul((c.points - 1) / c.WIDTH).div(c.wide)));
     const from = clamp(c.index.sub(shift), 0, c.points - 1);
     const edge = varying(select(hasFront, front.heightAt(from).mul(front.rise), -1));
     const drop = c.u.spacing.mul(0.3);

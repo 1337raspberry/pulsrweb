@@ -68,7 +68,7 @@ describe('flat', () => {
     const ridge = ridgeOf();
     const surface = createSurface(ridge);
     surface.update({ rising: false, faces: FLAT });
-    expect(surface.reach()).toEqual({ near: 0, far: -2.5 });
+    expect(surface.reach()).toEqual({ near: 0, far: -2.5, left: -8, right: 8 });
     surface.update({ rising: true, faces: FLAT });
     expect(surface.reach().near).toBeCloseTo(0.5, 6);
   });

@@ -302,13 +302,14 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   // a `[least, most]` pair of degrees the camera may turn through (azimuth either side of
   // straight in front, polar down from straight above), or `'free'` for no limit;
   // `spin` turns the camera about its target at that many degrees a second while it is
-  // left alone; `ownTilt` says the tilt is the layout's and may be level or straight down.
+  // left alone; `ownTilt` says the tilt is the layout's and may be level or straight down;
+  // `azimuth` is how many degrees to one side of straight in front its front view stands.
   function setLayout(layout) {
-    const { depth, tilt, ownTilt = false, sleeve: toSleeve = true, framing = openFraming, target: lookAt = OPEN_TARGET, orbit = null, spin = 0, fits: toFits = false } = layout;
+    const { depth, tilt, ownTilt = false, sleeve: toSleeve = true, framing = openFraming, target: lookAt = OPEN_TARGET, orbit = null, spin = 0, fits: toFits = false, azimuth: aside = 0 } = layout;
     laid = layout;
     // A shape that fills the picture stands on the floor, so its target rises as it grows taller.
     const next = toSleeve ? [0, SLEEVE_TARGET_Y, -depth / 2] : [lookAt[0], lookAt[1] * (toFits ? fit.value.y : 1), lookAt[2]];
-    const rig = JSON.stringify([orbit, spin, ownTilt ? tilt : null, toFits]);
+    const rig = JSON.stringify([orbit, spin, ownTilt ? tilt : null, toFits, aside]);
     const changed = toSleeve !== sleeve || rig !== rigNow || (!toSleeve && (framing !== openFraming || next.some((n, i) => n !== centre[i])));
     rigNow = rig;
     const azimuth = orbit?.azimuth ?? [-70, 70];
@@ -327,7 +328,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     sleeve = toSleeve;
     fits = toFits;
     openFraming = framing;
-    front = { azimuth: 0, polar: rad(90 - Math.min(mostTilt, Math.max(leastTilt, tilt))) };
+    front = { azimuth: FRONT.azimuth + rad(aside), polar: rad(90 - Math.min(mostTilt, Math.max(leastTilt, tilt))) };
     centre = next;
     controls.cursor.set(...centre);
     controls.target.set(...centre.map((n, i) => n + panned[i]));
@@ -703,7 +704,8 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     // The clip planes follow the camera, so depth stays precise from far away.
     const distance = camera.position.distanceTo(controls.target);
     camera.near = Math.max(0.5, distance - CLIP_REACH);
-    camera.far = distance + CLIP_REACH;
+    // A layout may ask to see further than that: `reach`, in world units past the target.
+    camera.far = distance + (laid?.reach ?? CLIP_REACH);
     camera.updateProjectionMatrix();
     // Drawn from where the lead carries it, and put back for the controls.
     camera.position.add(lead);

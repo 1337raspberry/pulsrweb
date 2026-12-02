@@ -32,6 +32,7 @@ import { createMapping, createMidi, createPresses, keyOf } from './control/midi.
 import { routeOsc } from './control/osc-route.js';
 import { createWaiting } from './control/waiting.js';
 import { findEntry } from './looks/index.js';
+import { SHEET_VIEWS } from './looks/lib/metal-views.js';
 import { createShared } from './looks/shared.js';
 import { createBackdrop } from './scene/backdrop.js';
 import { createSurroundings } from './scene/surroundings.js';
@@ -76,6 +77,8 @@ const params = { ...PARAMS };
 const ridge = new Ridge(params, BANDS);
 // The uniforms every part of a look reads: time, the sound's signals, the palette's colours.
 const shared = createShared(BANDS);
+// How the metal sheet is shown, for inspecting it: one of SHEET_VIEWS.
+shared.inspect = { sheet: SHEET_VIEWS[0] };
 let stage = null;
 let mesh = null;
 let backdrop = null;
@@ -554,6 +557,7 @@ function set(name, value, kept = NOTHING) {
   } else {
     values[name] = value;
   }
+  if (name === 'span') layFaces();
   if (name === 'speed') ridge.setParams({ rowMs: 1000 / values.speed });
   else if (name in PARAMS) ridge.setParams({ [name]: values[name] });
   if (name === 'palette' || name === 'colours') applyPalette();
@@ -605,7 +609,7 @@ function applyLayout() {
   const own = layout();
   if (stage) {
     stage.setLayout({
-      depth, sleeve, framing: own.framing, target: own.target, orbit: own.orbit, spin: own.spin, fits: own.fits,
+      depth, sleeve, framing: own.framing, target: own.target, orbit: own.orbit, spin: own.spin, fits: own.fits, reach: own.reach, azimuth: own.azimuth,
       tilt: own.tilt ?? values.tilt, ownTilt: own.tilt !== undefined,
     });
   }
@@ -615,7 +619,8 @@ function applyLayout() {
 // backdrop as its sky where it takes one, or with no scene the backdrop alone.
 function makeBehind(of) {
   const scene = findEntry('scene', of.scene);
-  const sky = scene.name === 'none' || scene.backdrops ? backdrop.make(findEntry('backdrop', of.backdrop)) : null;
+  // A backdrop that is a scene's sky is pinned to the world, as the scene under it is.
+  const sky = scene.name === 'none' || scene.backdrops ? backdrop.make(findEntry('backdrop', of.backdrop), null, { pinned: scene.name !== 'none' }) : null;
   if (scene.name === 'none') return sky;
   try {
     return backdrop.make(scene, sky);
@@ -698,7 +703,15 @@ function settle(set) {
   }
   scenery = set;
   world.setRules(set.rules ?? {});
-  faces = findEntry('shape', values.shape).faces?.({ WIDTH: ROW_WIDTH }) ?? null;
+  layFaces();
+}
+
+// The shape's faces, for the ridge's surface as things stand on it: as wide as its rows
+// are laid, which with a span past 1 is wider where the shape's rows can grow.
+function layFaces() {
+  const shape = findEntry('shape', values.shape);
+  const wide = shape.widens ? Math.max(values.span, 1) : 1;
+  faces = shape.faces?.({ WIDTH: ROW_WIDTH * wide }) ?? null;
 }
 
 function leaveWorld() {
@@ -841,9 +854,9 @@ let preparing = null;
 let chainAhead = null;
 
 const SLOT_OF = { scene: 'scene', shape: 'shape', line: 'line', tint: 'tint', backdrop: 'backdrop', filter: 'filter', filter2: 'filter' };
-// What a look is made from: its seven entries, the objects it has on, and whether it is
-// built for a light background.
-const lookKey = (of, light) => [...Object.keys(SLOT_OF).map((name) => findEntry(SLOT_OF[name], of[name]).name), thingsOn(of).join('+') || '-', light].join(' ');
+// What a look is made from: its seven entries, the objects it has on, whether it is
+// built for a light background, and the view its metal sheet is put on in.
+const lookKey = (of, light) => [...Object.keys(SLOT_OF).map((name) => findEntry(SLOT_OF[name], of[name]).name), thingsOn(of).join('+') || '-', light, shared.inspect.sheet].join(' ');
 const lightOf = (colour) => (0.2126 * colour.r + 0.7152 * colour.g + 0.0722 * colour.b > 0.18 ? 1 : 0);
 
 // Lets go of what was made ahead for a look that is not put on: its scene or backdrop,
@@ -1348,6 +1361,16 @@ document.addEventListener('visibilitychange', () => {
 
 // Built in only with PULSR_TAKES=1; otherwise the keys and buttons for them are left out.
 const TAKES = __PULSR_TAKES__;
+// The views for inspecting a look are for development, and for the builds that have takes.
+const INSPECT = import.meta.env.DEV || TAKES;
+
+// Steps the metal sheet to its next view, or puts it in the view `name`.
+function sheetView(name = SHEET_VIEWS[(SHEET_VIEWS.indexOf(shared.inspect.sheet) + 1) % SHEET_VIEWS.length]) {
+  if (!SHEET_VIEWS.includes(name)) return;
+  shared.inspect.sheet = name;
+  staleLook = true;
+  status.hint(name === SHEET_VIEWS[0] ? '' : `sheet view: ${name}`);
+}
 
 // Portrait: the picture is drawn at a phone video's size, fitted into the window, with
 // the parts a video app covers with its own buttons and caption shaded over it.
@@ -1929,7 +1952,7 @@ function start() {
     // slot's look on, and with shift keeps the current look there. They are read by
     // where they are on the keyboard, since shift changes what a number key types.
     const slot = /^Digit\d$/.test(event.code) ? Number(event.code.slice(5)) || 10 : 0;
-    if (!stepping && !banking && !slot && !(TAKES ? 'rxzmc[]' : 'rxzm[]').includes(key)) status.stir();
+    if (!stepping && !banking && !slot && !(TAKES ? 'rxzmcw[]' : INSPECT ? 'rxzmw[]' : 'rxzm[]').includes(key)) status.stir();
     if (event.key === 'Escape' && document.body.dataset.view === 'intro') toCover();
     if (event.key === 'Escape') switchPerformance(false);
     if (event.key === 'Escape') list.hide();
@@ -1960,6 +1983,7 @@ function start() {
     else if (key === 'z') switchFreeze();
     else if (key === 'm') (event.shiftKey ? hearBeats : tapTempo)();
     else if (key === 'c' && TAKES) (event.shiftKey ? switchPortrait : switchTake)();
+    else if (key === 'w' && INSPECT) sheetView();
     else if (key === '[') stepSlot(-1);
     else if (key === ']') stepSlot(1);
     else if (key === 'v') stage.resetView();
@@ -1980,5 +2004,5 @@ function start() {
   stage.renderer.setAnimationLoop(frame);
 
   // A hook for checking the page from a console.
-  window.pulsr = { ring, ridge, stats, stage, surroundings, world, surface, ripples, things, mesh, shared, values, set, panel, lookAhead: () => ahead, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
+  window.pulsr = { ring, ridge, stats, stage, surroundings, world, surface, ripples, things, mesh, shared, values, set, panel, sheetView, lookAhead: () => ahead, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
 }

@@ -29,7 +29,8 @@ export function rowLengths(c) {
   texture.magFilter = NearestFilter;
   texture.generateMipmaps = false;
   const walls = new Float32Array(points);
-  const step = c.WIDTH / (points - 1);
+  // How far apart a row's points are laid, where its rows are no wider than they were made.
+  const apart = c.WIDTH / (points - 1);
 
   function update() {
     const levels = ridge.texture.image.data;
@@ -37,6 +38,7 @@ export function rowLengths(c) {
     const away = u.flow.value < 0.5;
     const shown = Math.round(u.rows.value);
     const trench = u.trench.value;
+    const step = apart * c.wide.value;
     // A trench flattens the middle of every row, as the ridge's shader does.
     for (let i = 0; i < points; i++) {
       const across = Math.abs(i / (points - 1) - 0.5) * 2;

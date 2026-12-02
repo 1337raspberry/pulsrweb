@@ -101,14 +101,14 @@ export function copies(o, geometry, shine, most) {
 export function loudest(o, { follow = 0.8, reach = 0.7 } = {}) {
   let x = 0;
   return (dt) => {
-    const target = (o.signals.peakAt.value - 0.5) * o.ridge.WIDTH * reach;
+    const target = (o.signals.peakAt.value - 0.5) * o.ridge.WIDTH * o.ridge.wide.value * reach;
     x += (target - x) * Math.min(dt * follow, 1);
     return x;
   };
 }
 
 // The height of the ridge's surface at the world x, z, or the scene's ground off it.
-export const heightAt = (o, x, z) => o.surface.heightOn(0, x / o.ridge.WIDTH + 0.5, z) ?? o.rules?.ground ?? 0;
+export const heightAt = (o, x, z) => o.surface.heightOn(0, x / (o.ridge.WIDTH * o.ridge.wide.value) + 0.5, z) ?? o.rules?.ground ?? 0;
 
 // A body below the ground by more than this is lost, and is sent back up.
 export const LOST_BELOW = 9;

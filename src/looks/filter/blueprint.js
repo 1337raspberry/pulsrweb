@@ -307,7 +307,7 @@ export default {
       peakHeight += (best - peakHeight) * follow;
       leftAlong += (along(crossing(-1)) - leftAlong) * follow;
       rightAlong += (along(crossing(1)) - rightAlong) * follow;
-      const xOf = (a) => (a - 0.5) * ridge.WIDTH;
+      const xOf = (a) => (a - 0.5) * ridge.WIDTH * ridge.wide.value;
 
       // Which row is measured, and how tall a level of 1 stands on it. Flowing away, it is
       // the live row at the front, which slides in from a row further forward when rising
@@ -358,7 +358,7 @@ export default {
       const curve = values?.axisCurve ?? u.axisCurve.value;
       const within = Math.min(Math.max((peakAlong - (1 - span) / 2) / span, 0), 1);
       const hz = LOW_HZ * (HIGH_HZ / LOW_HZ) ** (within ** (curve > 0 ? 1 / curve : 1));
-      const texts = [`W ${((rightAlong - leftAlong) * ridge.WIDTH).toFixed(2)}`, `H ${height.toFixed(2)} @ ${hertz(hz)}`];
+      const texts = [`W ${((rightAlong - leftAlong) * ridge.WIDTH * ridge.wide.value).toFixed(2)}`, `H ${height.toFixed(2)} @ ${hertz(hz)}`];
       const key = texts.join('|');
       if (key === written) return;
       written = key;

@@ -96,7 +96,7 @@ test('a preset brings colours that exist, and its link is its name alone', () =>
 
 test('bathtime is the sea with things in it, and its link is its name alone', () => {
   expect(PRESETS).toContain('bathtime');
-  expect(defaults('bathtime')).toMatchObject({ scene: 'sea', line: 'mercury', ducks: 5, balls: 3, cubes: 2, palette: 'tokyo-night', colours: 'blue-red' });
+  expect(defaults('bathtime')).toMatchObject({ scene: 'sea', line: 'mercury', ducks: 5, balls: 3, cubes: 0, rows: 200, palette: 'catppuccin', colours: 'latte mauve-peach' });
   expect(encode(defaults('bathtime'), null)).toBe('preset=bathtime');
   expect(LAYOUTS.bathtime).toEqual({ sleeve: false, framing: 12.7 });
 });

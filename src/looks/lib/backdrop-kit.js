@@ -126,7 +126,7 @@ export const alongUnder = (uv, camera, ridge, k) => {
   const ray = rayThrough(uv, camera);
   const z = ridge.rowAt(k).z;
   const reach = z.sub(camera.position.z).div(ray.z.min(-1e-4));
-  return camera.position.x.add(ray.x.mul(reach)).div(ridge.WIDTH).add(0.5);
+  return camera.position.x.add(ray.x.mul(reach)).div(ridge.wide.mul(ridge.WIDTH)).add(0.5);
 };
 
 // The live row's level at `along`, averaged over the newest `rows` rows so it breathes

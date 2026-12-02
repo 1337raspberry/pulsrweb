@@ -2,7 +2,7 @@
 import { defaults } from '../settings.js';
 
 // Rows of history kept; the `rows` setting says how many are shown.
-export const MAX_ROWS = 120;
+export const MAX_ROWS = 240;
 
 const d = defaults();
 

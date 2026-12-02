@@ -9,13 +9,18 @@ import {
   select, sin, smoothstep, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { BLUR, signal, smoothLevel } from './line-kit.js';
+import { flatSheet, meshOver, rowsOver } from './metal-views.js';
+import { swellAt } from './swell.js';
 
 // As the ridge colours its rows: the share of a row's rise that reaches the last stop.
 const GRADIENT_TOP = 0.6;
 // In an apron: how many rows forward a point of level 1 reaches before it has sunk into
 // the calm, and how many the lowest does.
-export const APRON_REACH = 3.5;
+export const APRON_REACH = 6;
 export const APRON_LEAST = 0.75;
+// The apron's rows nearest its front edge that always lie calm, so the sheet is level where
+// it ends and meets whatever it lies on without a crease.
+export const APRON_CALM = 4;
 // The smoothing the sheet gives its levels, for the ridge's surface worked out in ordinary
 // code (scene/surface.js): the blur along a row that `smoothLevel` applies, each row then
 // averaged 1-2-1 with the rows either side, and the scene's apron and ebb honoured.
@@ -72,15 +77,18 @@ export const studio = (c, d) => {
   return mix(dark.add(lights), inked, c.light);
 };
 
+// How far liquid metal leans as it swells: the peaks of the sheet, and a calm level of it,
+// which is almost a mirror.
+const RIPPLE = 0.02;
+const CALM_RIPPLE = 0.005;
+
 // How far the surface of liquid metal at the world point `world` leans as it ripples, more
-// with the bass: added to its normal.
-export const ripple = (c, world) => {
+// with the bass: added to its normal. `strength` is how far at the most. For the fragment
+// stage.
+export const ripple = (c, world, strength = RIPPLE) => {
   const swell = signal(c, 'bass').mul(0.7).add(0.3).mul(mix(1, 0.3, c.still));
-  return vec3(
-    sin(world.x.mul(2.3).add(world.z.mul(1.9)).add(c.time.mul(0.8))).add(sin(world.x.mul(0.9).sub(c.time.mul(0.55)))),
-    0,
-    sin(world.z.mul(2.7).sub(world.x.mul(1.7)).sub(c.time.mul(0.7))).add(sin(world.z.mul(1.1).add(c.time.mul(0.5)))),
-  ).mul(swell.mul(0.022));
+  const lean = swellAt(vec2(world.x, world.z), c.time);
+  return vec3(lean.x, 0, lean.y).mul(swell.mul(strength));
 };
 
 // The key light's glint along `bounce`, brighter on the beat; none on a light background.
@@ -97,7 +105,7 @@ const bodyOf = (tint, ndv) => mix(mix(tint, vec3(1), 0.45), vec3(1), float(1).su
 // `lean`, if given, tilts the surface further, as a ring passing through it does.
 export function calmMetal(c, world, show, { from = c.camera.position, lean = null } = {}) {
   const eye = normalize(from.sub(world));
-  const tilt = lean ? ripple(c, world).add(lean) : ripple(c, world);
+  const tilt = lean ? ripple(c, world, CALM_RIPPLE).add(lean) : ripple(c, world, CALM_RIPPLE);
   const n = normalize(vec3(0, 1, 0).add(tilt));
   const bounce = reflect(eye.negate(), n);
   const ndv = clamp(dot(n, eye), 0, 1);
@@ -143,10 +151,14 @@ const ebbOf = (depth, shown, away, ebb) => {
 //   scene with a mirror is a sea of the same metal: where the sheet lies level it is the
 //   sea's calm metal (`calmMetal`), and its rows sink into the sea rather than fade.
 // - `shade(position)`: how dark, 0 to 1, things over it make a world point of the sheet.
+// - `haze(colour)`: the sheet's colour as the air between shows it, far from the camera.
 // - `sky(d)`: what the scene's sky shows along the direction `d`, for the sheet's calm as
 //   the plain material shows it, which is seen from somewhere other than the camera.
 export function metalSkin(c, { film = false } = {}) {
-  const { apron = 0, ebb = 0, mirror = null, shade: shadow = null, reader = null } = c.scene ?? {};
+  // The sheet may be put on in another view, for inspecting it (see metal-views.js).
+  const view = c.inspect?.sheet ?? 'metal';
+  if (view === 'lines') return {};
+  const { apron = 0, ebb = 0, mirror = null, shade: shadow = null, reader = null, haze = null } = c.scene ?? {};
   const last = c.points - 1;
   const A = apron;
   const away = c.u.flow.lessThan(0.5);
@@ -176,7 +188,7 @@ export function metalSkin(c, { film = false } = {}) {
     const level = smoothLevel(c, j, 1, c.rowAt(max(v.sub(A), 0)));
     if (!A) return level;
     const ahead = float(max(int(A).sub(v), 0));
-    const t = clamp(ahead.div(min(level.mul(APRON_REACH).add(APRON_LEAST), A - 1)), 0, 1);
+    const t = clamp(ahead.div(min(level.mul(APRON_REACH).add(APRON_LEAST), Math.max(A - APRON_CALM, 1))), 0, 1);
     const front = t.mul(t).oneMinus();
     return level.mul(front).mul(front);
   };
@@ -265,6 +277,11 @@ export function metalSkin(c, { film = false } = {}) {
   // Under things standing over it, the metal darkens.
   const darkened = (colour) => (shadow ? colour.mul(mix(1, 0.3, shadow(vWorld))) : colour);
   const { n, seen, metal } = seenFrom(c.camera.position);
+  const viewed = (colour) => {
+    if (view === 'grid') return meshOver(c, colour, { strip, apron: A });
+    if (view === 'mesh') return meshOver(c, flatSheet(c, height), { strip, apron: A });
+    return colour;
+  };
   let plain = null;
   if (mirror) {
     // On a sea of metal the sheet is the sea wherever it lies level, and its rows do not fade
@@ -272,7 +289,8 @@ export function metalSkin(c, { film = false } = {}) {
     // Where it is calm, it leans as the sheet does, so a ring passing over it shows.
     const lean = vec3(vNormal.x, 0, vNormal.z);
     const colourOf = (look, shown, show, from) => darkened(mix(calmMetal(c, vWorld, show, { from, lean }), look.metal(shown), smoothstep(0, CALM, height)));
-    material.colorNode = colourOf({ metal }, mirror({ n, room: seen }), ({ n: level }) => mirror({ n: level, room: seen }), c.camera.position);
+    const sheet = colourOf({ metal }, mirror({ n, room: seen }), ({ n: level }) => mirror({ n: level, room: seen }), c.camera.position);
+    material.colorNode = viewed(haze ? haze(sheet) : sheet);
     // The plain sheet is drawn for pictures of the surroundings, taken from wherever their
     // camera is; where it lies calm it shows the scene's sky, as the sea round it does.
     const there = seenFrom(cameraPosition);
@@ -289,7 +307,7 @@ export function metalSkin(c, { film = false } = {}) {
     plain.opacityNode = select(dot(outward, cameraPosition.sub(vWorld)).lessThan(0), float(0), float(1));
     plain.alphaTest = 0.5;
   } else {
-    material.colorNode = mix(c.ground, darkened(metal(seen)), fade);
+    material.colorNode = viewed(mix(c.ground, darkened(metal(seen)), fade));
   }
 
   // One sheet for each copy of the ridge the shape draws; the shape reads which it is placing.
@@ -319,7 +337,7 @@ export function metalSkin(c, { film = false } = {}) {
     line: false,
     lift: (j) => levelAt(c.row.k, j).sub(c.row.heightAt(j)),
     curtain,
-    extras: [{
+    extras: [...(view === 'rows' ? [rowsOver(c)] : []), {
       object: sheets,
       material,
       plain,

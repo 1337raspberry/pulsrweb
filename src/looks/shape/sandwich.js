@@ -13,10 +13,11 @@ export default {
   // nearest row on.
   layout: { sleeve: false, fits: true, tilt: 0, framing: 13.5, target: [0, GAP / 2, -9], orbit: { azimuth: [-40, 40], polar: [65, 115] } },
   copies: 2,
-  place: ({ along, height, row, u, copy, WIDTH, fit }) => {
+  widens: true,
+  place: ({ along, height, row, u, copy, WIDTH, wide, fit }) => {
     // The corridor takes the picture's proportions: narrower and taller in a tall one.
     const gap = fit.y.mul(GAP);
-    const x = along.sub(0.5).mul(WIDTH).mul(fit.x);
+    const x = along.sub(0.5).mul(WIDTH).mul(wide).mul(fit.x);
     const y = squash(height, gap.mul(CAP / GAP));
     // The ceiling's copy is the floor's turned half a turn about the corridor's middle, so
     // its bass hangs over the floor's treble.

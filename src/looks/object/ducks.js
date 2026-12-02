@@ -19,11 +19,12 @@ const BALL = 0.85;
 const DENSITY = 0.4;
 const BOUNCE = 0.3;
 // The current: how hard it draws a duck across to the loudest band and back to its berth,
-// how far either side of the band a duck's own place may be, and how far back from the live
-// row its berth may be, as a share of the ridge's depth.
-const ACROSS = 1.1;
+// how far either side of the band a duck's own place may be on a ridge of the usual width
+// (further on a wider one, by as much), and how far back from the live row its berth may
+// be, as a share of the ridge's depth.
+const ACROSS = 0.4;
 const ALONG = 1.3;
-const HOME = 2.5;
+const HOME = 3.5;
 const BERTH_FROM = 0.08;
 const BERTH_SPREAD = 0.3;
 // A duck drifting faster than this turns to face the way it goes, this quickly; slower, it
@@ -114,7 +115,7 @@ export default {
       body.live = false;
       return {
         body, size, wait: FIRST + i * APART, out: true, afloat: false,
-        home: (Math.random() - 0.5) * 2 * HOME, berth: BERTH_FROM + Math.random() * BERTH_SPREAD,
+        home: (Math.random() - 0.5) * 2, berth: BERTH_FROM + Math.random() * BERTH_SPREAD,
         yaw: Math.random() * Math.PI * 2, turn: (Math.random() - 0.5) * 2 * IDLE_TURN,
         q: new Quaternion(), spin: new Vector3(),
       };
@@ -130,9 +131,12 @@ export default {
       return live + (end - live) * duck.berth;
     };
 
+    // A duck's own place across the ridge, beside the loudest band at `x`.
+    const placeX = (duck, x) => x + duck.home * HOME * o.ridge.wide.value;
+
     function drop(duck, x) {
       const { body } = duck;
-      body.x = x + duck.home;
+      body.x = placeX(duck, x);
       body.z = berthZ(duck);
       body.y = heightAt(o, body.x, body.z) + DROP_HEIGHT + Math.random() * DROP_SPREAD;
       body.vx = 0;
@@ -172,7 +176,7 @@ export default {
         duck.afloat = body.afloat;
         if (body.afloat) {
           // The current draws it to its own place beside the loudest band, and to its berth.
-          body.vx += (x + duck.home - body.x) * ACROSS * dt;
+          body.vx += (placeX(duck, x) - body.x) * ACROSS * dt;
           body.vz += (berthZ(duck) - body.z) * ALONG * dt;
           // It rights itself, leans with the surface and turns to face the way it drifts.
           if (Math.hypot(body.vx, body.vz) > HEADING) {

@@ -15,7 +15,7 @@ export default {
     const wobble = (i, axis) => mx_noise_float(vec2(c.alongAt(i).mul(7), seed.add(axis)));
     const shake = c.u.spacing.mul(0.12);
     const lift = (i) => wobble(i, 0).mul(shake).div(c.row.rise.max(1e-3));
-    const shift = (i) => wobble(i, 31).mul(shake).div(c.WIDTH).mul(0.5);
+    const shift = (i) => wobble(i, 31).mul(shake).div(c.wide.mul(c.WIDTH)).mul(0.5);
     // The paper's tooth, fixed to the screen: the lead or chalk only catches its high spots,
     // more of them the harder it is pressed (louder parts of the row press harder).
     const tooth = mx_noise_float(screenCoordinate.xy.div(c.pixelRatio).mul(0.55)).mul(0.5).add(0.5);

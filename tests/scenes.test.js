@@ -50,7 +50,7 @@ test('links', () => {
 // signals, which the test moves by hand.
 const handed = () => ({
   signals: { peakAt: { value: 0.5 }, beat: { value: 0 } },
-  ridge: { WIDTH: 16 },
+  ridge: { WIDTH: 16, wide: { value: 1 } },
   surface: { reach: () => ({ near: 1.5, far: -19 }), heightOn: () => 0 },
   rules: { ground: 0 },
 });

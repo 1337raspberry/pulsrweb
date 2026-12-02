@@ -5,13 +5,21 @@
 import { clamp, exp, length, mix, mx_fractal_noise_float, screenUV, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
 import { centred, createView, dither, follow, lift } from '../lib/backdrop-kit.js';
 
+// How far above a scene's horizon the sun is lost in its haze, in screens.
+const SUNK = 0.03;
+
 export default {
   name: 'dusk',
-  build: ({ uv, background, stops, light, resolution, time }) => {
+  build: ({ uv, background, stops, light, resolution, time, pinned }) => {
     const view = createView();
     const glow = uniform(0.4);
-    const p = centred(uv, resolution);
-    const horizon = clamp(view.horizon, 0.42, 0.66);
+    // On its own the sky keeps to the screen: the sun stays in the picture however the
+    // camera turns, its horizon never far from the middle. As a scene's sky it keeps to the
+    // world instead: the horizon is the scene's own, wherever that falls, and the sun
+    // stands still as the camera turns past it.
+    const still = centred(uv, resolution);
+    const p = pinned ? still.add(vec2(view.azimuth.mul(view.zoom), 0)) : still;
+    const horizon = pinned ? view.horizon : clamp(view.horizon, 0.42, 0.66);
     const v = uv.y.sub(horizon);
 
     const warm = mix(stops[0], stops[2], 0.65);
@@ -35,7 +43,8 @@ export default {
     const sunAt = vec2(-0.26, horizon.sub(0.5).add(0.035));
     const s = p.sub(sunAt);
     const d = length(s);
-    const disc = smoothstep(0.075, 0.08, d).oneMinus().mul(smoothstep(-0.004, 0.004, v));
+    // As a scene's sky it sinks into the haze along the scene's horizon instead.
+    const disc = smoothstep(0.075, 0.08, d).oneMinus().mul(smoothstep(-0.004, pinned ? SUNK : 0.004, v));
     const halo = exp(d.mul(-7)).mul(0.22).add(exp(length(s.mul(vec2(0.25, 2.2))).mul(-6)).mul(0.18)).mul(glow.mul(0.4).add(0.8));
     const face = mix(stops[2], vec3(1, 0.88, 0.62), 0.45);
     const sun = mix(face.mul(mix(1.15, 0.95, smoothstep(-0.08, 0.08, s.y))), mix(stops[2], vec3(0.85, 0.3, 0.12), 0.4), light);

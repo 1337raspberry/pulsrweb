@@ -34,8 +34,8 @@ const BEND = 0.12;
 const MIRROR_LIFT = 0.02;
 // Where the mirror shows: on surfaces facing up, fading out between these values of the
 // surface normal's upward part.
-const LEVEL_FROM = 0.45;
-const LEVEL_TO = 0.9;
+const LEVEL_FROM = 0.92;
+const LEVEL_TO = 0.985;
 // The material slots a reader's picture may be read from.
 const NODE_SLOTS = ['colorNode', 'emissiveNode', 'opacityNode', 'outputNode', 'fragmentNode', 'normalNode', 'positionNode', 'vertexNode'];
 
@@ -99,14 +99,15 @@ export function createSurroundings({ renderer, scene }) {
 
   // What a level surface at the mirror's height shows at this pixel, bent a little by how
   // the normal `n` leans; `room` where the mirror holds nothing, or the surface does not
-  // face up.
-  function mirror({ n, room }) {
+  // face up. `strength`, 0 to 1, is how much of what the mirror holds the surface shows:
+  // less than all of it for a surface with a colour of its own.
+  function mirror({ n, room, strength = 1 }) {
     const target = mirrorOn();
     const lean = cameraViewMatrix.mul(vec4(n.x, 0, n.z, 0)).xy;
     // The mirror is drawn turned left for right, as a mirror shows it.
     const at = vec2(screenUV.x.oneMinus(), screenUV.y).add(vec2(lean.x.negate(), lean.y).mul(BEND));
     const shot = texture(target.texture, at);
-    return mix(room, shot.rgb, shot.a.mul(smoothstep(LEVEL_FROM, LEVEL_TO, n.y)));
+    return mix(room, shot.rgb, shot.a.mul(smoothstep(LEVEL_FROM, LEVEL_TO, n.y)).mul(strength));
   }
 
   // Registers `mesh`, which reads either picture, with the material it is drawn with while

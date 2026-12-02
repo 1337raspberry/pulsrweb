@@ -29,7 +29,7 @@ export default {
     const fresh = select(c.row.k.lessThan(int(4)), signal(c, 'beat').mul(1.5), float(0));
     const wild = float(0.28).add(signal(c, 'treble').mul(0.3)).add(fresh).mul(c.row.near.mul(0.6).add(0.4));
     const lift = (i) => bolt(i, 0).mul(wild).mul(c.u.spacing).div(c.row.rise.max(1e-3));
-    const shift = (i) => bolt(i, 1).mul(wild).mul(c.u.spacing).div(c.WIDTH).mul(0.6);
+    const shift = (i) => bolt(i, 1).mul(wild).mul(c.u.spacing).div(c.wide.mul(c.WIDTH)).mul(0.6);
 
     const reach = px(c, 2.6).mul(c.row.near.mul(0.5).add(0.5)).mul(signal(c, 'bass').mul(0.5).add(0.9));
     const arc = halo(c, { core: baseHalf(c).mul(0.7), reach });

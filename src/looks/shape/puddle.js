@@ -10,8 +10,9 @@ export default {
   name: 'puddle',
   copies: 2,
   layout: { sleeve: false, tilt: 6, framing: 11, target: [0, 0.6, -5], orbit: { azimuth: [-50, 50], polar: [65, 89] } },
-  place: ({ along, height, row, copy, time, WIDTH }) => {
-    const x = along.sub(0.5).mul(WIDTH);
+  widens: true,
+  place: ({ along, height, row, copy, time, WIDTH, wide }) => {
+    const x = along.sub(0.5).mul(WIDTH).mul(wide);
     const ripple = sin(row.z.mul(2.7).add(time.mul(1.6))).mul(0.06).mul(row.far.add(0.4));
     const mirrored = vec3(x.add(ripple), height.mul(-0.9).sub(0.04), row.z);
     return select(copy.greaterThan(0.5), mirrored, vec3(x, height, row.z));
