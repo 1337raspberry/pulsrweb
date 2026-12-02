@@ -316,3 +316,11 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
   expect(SETTINGS.find((s) => s.name === 'preset').default).toBe(OPENING_PRESET);
   expect(SETTINGS.find((s) => s.name === 'shape').default).toBe('flat');
 });
+
+test('the liquid metal lines and the plasma backdrop are among the choices', () => {
+  expect(byName.line.choices).toEqual(expect.arrayContaining(['mercury', 'petrol']));
+  expect(byName.backdrop.choices).toContain('plasma');
+  for (const [slot, name] of [['line', 'mercury'], ['line', 'petrol'], ['backdrop', 'plasma']]) {
+    expect(findEntry(slot, name).build, name).toEqual(expect.any(Function));
+  }
+});

@@ -121,9 +121,9 @@ Numbers can be whole or decimal. Names are sent as text.
 | `palette` | palette | ayu, catppuccin, dracula, everforest, gotham, greyscale, gruvbox, kanagawa, nord, one-dark, rose-pine, solarized, tokyo-night |
 | `colours` | colours | a name from the colours list of the palette that is on |
 | `shape` | shape | barrel, bounce, canyon, drum, flat, galaxy, hallway, joyride, marble, meander, mobius, plumbing, puddle, radar, rollup, sandwich, smallworld, totem, twirl, vinyl, wormhole |
-| `line` | line | area, bricks, chrome, clay, dashed, dots, drip, fairy, flames, glass, grid, neon, nib, papercut, ribbon, scope, sketch, skyline, solid, sparks, veils, yarn, zap |
+| `line` | line | area, bricks, chrome, clay, dashed, dots, drip, fairy, flames, glass, grid, mercury, neon, nib, papercut, petrol, ribbon, scope, sketch, skyline, solid, sparks, veils, yarn, zap |
 | `tint` | tint | none, borealis, chameleon, crest, embers, flashbulb, glitter, haze, oilslick, onetwo, p7, prism, recede, redline, relief, series, sonar, swell, teletext, thermal, tidelines, wake |
-| `backdrop` | backdrop | aurora, cinders, cityglow, deepend, dusk, eclipse, flurry, glyphfall, maze, nebula, pane, pipes, plain, retrosun, ricochet, smokies, spreadsheet, stargazer, storm, studio |
+| `backdrop` | backdrop | aurora, cinders, cityglow, deepend, dusk, eclipse, flurry, glyphfall, maze, nebula, pane, pipes, plain, plasma, retrosun, ricochet, smokies, spreadsheet, stargazer, storm, studio |
 | `filter` | filter | none, arcade, bleed, blueprint, bodycam, bonfire, braille, cctv, cracked, echo, fluted, foil, fpv, fringe, glowup, haze, holo, kaleido, ledwall, mirage, mirror, mosh, nightsight, onebit, plotarea, pocket, pressrun, ripple, scope, solarise, spot, stacker, super8, teletext, telly, thermal, tiltshift, tracking, tty, tubes, typewriter, vector, vfd, vhs, vignette, vortex, windowpane, xerox |
 | `filter2` | second filter | none, arcade, bleed, blueprint, bodycam, bonfire, braille, cctv, cracked, echo, fluted, foil, fpv, fringe, glowup, haze, holo, kaleido, ledwall, mirage, mirror, mosh, nightsight, onebit, plotarea, pocket, pressrun, ripple, scope, solarise, spot, stacker, super8, teletext, telly, thermal, tiltshift, tracking, tty, tubes, typewriter, vector, vfd, vhs, vignette, vortex, windowpane, xerox |
 | `peak` | height | 0.05 to 1.5 |
@@ -189,6 +189,10 @@ npm test
 ## See also
 
 [pulsr](https://github.com/1337raspberry/pulsr), the original terminal program.
+
+## Thanks
+
+The liquid metal of the `mercury` and `petrol` lines and the filaments of the `plasma` backdrop follow two days of Adam Chernick's [Codevember 2026](https://github.com/acher249/codevember-2026) (MIT): Melt and Bolt.
 
 ## Licence
 

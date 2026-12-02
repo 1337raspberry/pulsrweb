@@ -243,7 +243,8 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
     // To a style, what is behind the ridge is what its lines fade into: over a backdrop
     // the ridge hides outright that is the veil, so nothing a style draws lets the
     // backdrop's picture through.
-    const c = { ...paint, ground: into, tint: tintOf(), tintOf, stroke, side, geometry, count };
+    // `copies` is how many times the shape draws the ridge, for a style with meshes of its own.
+    const c = { ...paint, ground: into, tint: tintOf(), tintOf, stroke, side, geometry, count, copies: look.shape.copies ?? 1 };
     const style = look.line.build(c) ?? {};
 
     // The line traces each row's top: its level, plus whatever the style lifts or shifts

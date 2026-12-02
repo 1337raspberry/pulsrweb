@@ -19,5 +19,6 @@ import spreadsheet from './spreadsheet.js';
 import pipes from './pipes.js';
 import maze from './maze.js';
 import ricochet from './ricochet.js';
+import plasma from './plasma.js';
 
-export default [plain, dusk, smokies, retrosun, pane, cityglow, glyphfall, aurora, eclipse, stargazer, nebula, cinders, flurry, storm, deepend, studio, spreadsheet, pipes, maze, ricochet];
+export default [plain, dusk, smokies, retrosun, pane, cityglow, glyphfall, aurora, eclipse, stargazer, nebula, cinders, flurry, storm, deepend, studio, spreadsheet, pipes, maze, ricochet, plasma];
