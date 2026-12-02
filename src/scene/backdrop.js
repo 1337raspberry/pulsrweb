@@ -3,10 +3,14 @@
 // once a frame into a texture; the ground behind the scene, the ridge's curtains and the
 // fade of its lines all read that texture at their own pixel, so the ridge hides itself
 // over any picture just as it does over a flat colour.
+//
+// A scene (see src/looks/scene) is made through the same door: it is a backdrop with a
+// place of its own in it, and it may take a backdrop as its sky.
 import { DoubleSide, Group, Mesh, NodeMaterial, PlaneGeometry } from 'three/webgpu';
 import { positionGeometry, rtt, screenUV, uv, vec2, vec4 } from 'three/tsl';
 
-export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer }) {
+// `more` is handed on to every build as it is: the services a scene works with.
+export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer, more = {} }) {
   // The backdrop that is up: what make() gave, once put() has taken it.
   let on = null;
   // The ground is painted by a sheet of its own that fills the screen behind everything
@@ -23,12 +27,25 @@ export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer
   // says whether there is a picture at all, for a line style that would show the
   // surroundings in itself. `group` holds everything the backdrop draws, so it can be
   // compiled before it is seen; the whole goes to put(), or is disposed of.
-  function make(entry) {
-    // The renderer is handed on for a backdrop that draws a scene of its own into its picture.
-    const context = { ...shared, resolution, pixelRatio, renderer, uv: uv() };
+  //
+  // For a scene, `sky` is the backdrop make() made for it to stand under, or null. The
+  // scene's build is handed the sky's `{ ground, groundAt, pictured }`, and where it paints
+  // no picture of its own the sky's is what is behind everything. A scene also gives back
+  // `ridge`, what it hands the ridge's line style (or null), its entry's `rules`, and
+  // `finish`, a step for the finished picture (or null): a place for a scene to change the
+  // whole frame once it is drawn. Nothing draws with `finish` yet, so a scene that gives
+  // one has it ignored. `behind` is the sheet that paints the ground.
+  function make(entry, sky = null) {
+    // The renderer is handed on for a backdrop that renders a three.js scene into its picture.
+    const context = {
+      ...shared, resolution, pixelRatio, renderer, uv: uv(), more,
+      sky: sky && { ground: sky.ground, groundAt: sky.groundAt, pictured: sky.pictured },
+    };
     const made = entry.build ? entry.build(context) : {};
     const colour = made.colour ?? entry.colour?.(context);
-    let ground = shared.background;
+    // A scene that paints no picture of its own stands on its sky's ground.
+    const under = !colour && sky;
+    let ground = under ? sky.ground : shared.background;
     // The texture the picture is drawn into, if there is a picture.
     let picture = null;
     if (colour) {
@@ -38,33 +55,62 @@ export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer
       ground = picture.sample(vec2(screenUV.x, screenUV.y.oneMinus())).rgb;
     }
     if (entry.props) Object.assign(made, entry.props({ ...context, ground }));
-    const material = new NodeMaterial();
-    material.side = DoubleSide;
-    material.depthTest = false;
-    material.depthWrite = false;
-    material.fog = false;
-    material.lights = false;
-    material.vertexNode = vec4(positionGeometry.xy, 0.5, 1);
-    material.colorNode = ground;
-    const behind = new Mesh(sheet, material);
-    behind.frustumCulled = false;
-    // Drawn before anything else in the scene.
-    behind.renderOrder = -1;
     const group = new Group();
-    group.add(behind);
+    // The sheet that paints the ground, and its material if it is this backdrop's own.
+    let behind = sky?.behind ?? null;
+    let material = null;
+    let unlisted = null;
+    if (under) {
+      group.add(sky.group);
+    } else {
+      material = new NodeMaterial();
+      material.side = DoubleSide;
+      material.depthTest = false;
+      material.depthWrite = false;
+      material.fog = false;
+      material.lights = false;
+      material.vertexNode = vec4(positionGeometry.xy, 0.5, 1);
+      material.colorNode = ground;
+      behind = new Mesh(sheet, material);
+      behind.frustumCulled = false;
+      // Drawn before anything else in the scene.
+      behind.renderOrder = -1;
+      group.add(behind);
+      // Fixed to the screen, it has no place in a picture of the scene taken another way.
+      unlisted = more.surroundings?.leaveOut(behind) ?? null;
+      // A sky under a picture of the scene's own keeps its things, not its ground.
+      if (sky) {
+        sky.behind.visible = false;
+        group.add(sky.group);
+      }
+    }
     if (made.object) group.add(made.object);
     // `groundAt(uv)` is the ground at any screen point, 0 to 1 from the top left, for a
     // filter that wants to tell the ridge from what is behind it.
-    const groundAt = (at) => (picture ? picture.sample(vec2(at.x, at.y.oneMinus())).rgb : shared.background);
-    const behindRidge = (made.behindRidge ?? entry.behindRidge)?.(ground) ?? ground;
+    const groundAt = under ? sky.groundAt : (at) => (picture ? picture.sample(vec2(at.x, at.y.oneMinus())).rgb : shared.background);
+    const own = made.behindRidge ?? entry.behindRidge;
+    const behindRidge = own ? own(ground) : under ? sky.behindRidge : ground;
     return {
-      group, ground, behindRidge, groundAt, veil: made.veil ?? entry.veil ?? null, solid: !!(made.solid ?? entry.solid), pictured: !!picture,
-      frame: (tick) => made.frame?.(tick),
+      group, ground, behindRidge, groundAt,
+      // Over a picture of its own, the sky's is hidden, and so is what it would paint.
+      veil: made.veil ?? entry.veil ?? (under ? sky.veil : null) ?? null,
+      solid: !!(made.solid ?? entry.solid ?? (under ? sky.solid : false)),
+      pictured: under ? sky.pictured : !!picture,
+      ridge: made.ridge ?? null,
+      rules: entry.rules ?? null,
+      finish: made.finish ?? null,
+      behind,
+      frame: (tick) => {
+        sky?.frame(tick);
+        made.frame?.(tick);
+      },
       dispose() {
         made.dispose?.();
         // The texture, and the material that drew into it.
         picture?.dispose();
-        material.dispose();
+        material?.dispose();
+        unlisted?.();
+        sky?.dispose();
       },
     };
   }
@@ -81,16 +127,10 @@ export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer
     return made;
   }
 
-  // The new backdrop is made before the old one is let go, so one that fails to build
-  // leaves the old in place.
-  function set(entry) {
-    return put(make(entry));
-  }
-
   // `tick` is the frame's `{ seconds, dt, camera, ... }`.
   function frame(tick) {
     on?.frame(tick);
   }
 
-  return { set, make, put, frame };
+  return { make, put, frame };
 }

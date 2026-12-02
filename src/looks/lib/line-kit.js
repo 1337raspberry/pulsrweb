@@ -41,7 +41,7 @@ export const random = (seed, key) => hash(float(seed).mod(4096).mul(4096).add(fl
 
 // A row's level at point `i` (an int node) smoothed with its neighbours': a binomial blur
 // three points either side, each `step` points apart.
-const BLUR = [1, 6, 15, 20, 15, 6, 1];
+export const BLUR = [1, 6, 15, 20, 15, 6, 1];
 export const smoothLevel = (c, i, step = 1, row = c.row) => {
   let sum = float(0);
   BLUR.forEach((weight, j) => {

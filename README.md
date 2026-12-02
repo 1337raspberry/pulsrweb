@@ -17,7 +17,11 @@ Press P for the options. Everything here is in two of their folders (bank, rando
 
 **The bank.** Looks you want to keep go in numbered slots, remembered by the browser (or the app) on that device. Shift with a number key keeps the current look in that slot, and the number key alone puts it back on; `0` is slot ten, and the left and right arrows (or `[` and `]`) go back and forward through the slots. Up and down do the same through the presets. With your own files playing, shift with left or right moves through the file. The options name, replace and empty slots, and export the whole bank as a file that another pulsr can import.
 
-**Random and auto.** R puts on a random look. The options can tell it to keep the colours, shape, line, tint, backdrop or filters as they are. A turns auto on and off: the look then changes by itself every so many seconds or beats, either to a random one or to the bank's next slot.
+**Random and auto.** R puts on a random look. The options can tell it to keep the colours, shape, line, tint, backdrop, filters, scene or objects as they are. A turns auto on and off: the look then changes by itself every so many seconds or beats, either to a random one or to the bank's next slot.
+
+**Scenes.** A scene is a place for the ridge to stand in, in place of a backdrop behind it. The first is `sea`: calm liquid metal out to the horizon, with the ridge rising out of it and the sea mirroring what is above. `none`, the default, is the ridge on its own, with its backdrop behind it, as pulsr has always drawn it. The `bathtime` preset puts the sea on. R puts a scene on now and then, and can be told to keep the scene that is on, or to keep to none.
+
+**Objects.** Ducks, chrome balls and checked cubes drop into a scene and float, bounce and roll on the ridge and the sea; the options set how many of each. They only come with a scene, and with `none` there are none. A scene takes only some of the shapes, lines and backdrops: the sea takes the flat shape, the `mercury` and `petrol` lines and the `plain`, `dusk` and `stargazer` skies. Putting a scene on moves anything it does not take to the first it does, and leaving it moves nothing back.
 
 **Tap tempo.** Whatever moves on the beat follows the kick drums pulsr hears, which suits music that has them. For music that does not, or a beat it keeps missing, tap M in time. Each tap is a beat, and from the second tap the beats carry on by themselves at the pace of your taps, measured over up to the last eight, in place of the ones heard. A single tap later on moves the beats onto that tap at the same pace, and a new run of taps sets a new one. Taps more than two seconds apart count as separate runs, so the slowest tempo is 30 beats a minute and the fastest 240. Shift+M hands the beat back to the music. Auto counts tapped beats too when it is counting in beats. A controller's pad or an OSC message can tap as well.
 
@@ -117,15 +121,19 @@ Numbers can be whole or decimal. Names are sent as text.
 
 | setting | in the options | takes |
 | --- | --- | --- |
-| `preset` | visual preset | 4am, blip, borealis, bside, closeup, diorama, division, funnies, immersive, lido, lightspeed, llama, magma, nightcall, openlate, p100, plasmaball, redpill, slinky, snowday, sumi, ttyl, vlookup |
+| `preset` | visual preset | 4am, bathtime, blip, borealis, bside, closeup, diorama, division, funnies, immersive, lido, lightspeed, llama, magma, nightcall, openlate, p100, plasmaball, redpill, slinky, snowday, sumi, ttyl, vlookup |
 | `palette` | palette | ayu, catppuccin, dracula, everforest, gotham, greyscale, gruvbox, kanagawa, nord, one-dark, rose-pine, solarized, tokyo-night |
 | `colours` | colours | a name from the colours list of the palette that is on |
+| `scene` | scene | none, sea |
 | `shape` | shape | barrel, bounce, canyon, drum, flat, galaxy, hallway, joyride, marble, meander, mobius, plumbing, puddle, radar, rollup, sandwich, smallworld, totem, twirl, vinyl, wormhole |
 | `line` | line | area, bricks, chrome, clay, dashed, dots, drip, fairy, flames, glass, grid, mercury, neon, nib, papercut, petrol, ribbon, scope, sketch, skyline, solid, sparks, veils, yarn, zap |
 | `tint` | tint | none, borealis, chameleon, crest, embers, flashbulb, glitter, haze, oilslick, onetwo, p7, prism, recede, redline, relief, series, sonar, swell, teletext, thermal, tidelines, wake |
 | `backdrop` | backdrop | aurora, cinders, cityglow, deepend, dusk, eclipse, flurry, glyphfall, maze, nebula, pane, pipes, plain, plasma, retrosun, ricochet, smokies, spreadsheet, stargazer, storm, studio |
 | `filter` | filter | none, arcade, bleed, blueprint, bodycam, bonfire, braille, cctv, cracked, echo, fluted, foil, fpv, fringe, glowup, haze, holo, kaleido, ledwall, mirage, mirror, mosh, nightsight, onebit, plotarea, pocket, pressrun, ripple, scope, solarise, spot, stacker, super8, teletext, telly, thermal, tiltshift, tracking, tty, tubes, typewriter, vector, vfd, vhs, vignette, vortex, windowpane, xerox |
 | `filter2` | second filter | none, arcade, bleed, blueprint, bodycam, bonfire, braille, cctv, cracked, echo, fluted, foil, fpv, fringe, glowup, haze, holo, kaleido, ledwall, mirage, mirror, mosh, nightsight, onebit, plotarea, pocket, pressrun, ripple, scope, solarise, spot, stacker, super8, teletext, telly, thermal, tiltshift, tracking, tty, tubes, typewriter, vector, vfd, vhs, vignette, vortex, windowpane, xerox |
+| `ducks` | ducks | 0 to 8 |
+| `balls` | balls | 0 to 6 |
+| `cubes` | cubes | 0 to 6 |
 | `peak` | height | 0.05 to 1.5 |
 | `speed` | speed | 2 to 80 |
 | `rows` | depth | 10 to 120 |

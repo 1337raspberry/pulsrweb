@@ -1,15 +1,16 @@
 // A look at random, for stumbling on combinations no preset has: one of the plain presets
-// to stand the ridge up in, an entry for each of the look's slots, a set of colours, and
-// the three main sliders moved a little. A wild roll goes further: any entry in any slot,
-// every slider of the shape, the depth and the camera anywhere in its range, and the
-// camera sent off somewhere of its own. How the ridge answers the music is never rolled.
+// to stand the ridge up in, now and then a scene and what is in it, an entry for each of
+// the look's slots, a set of colours, and the three main sliders moved a little. A wild
+// roll goes further: any entry in any slot, every slider of the shape, the depth and the
+// camera anywhere in its range, and the camera sent off somewhere of its own. How the
+// ridge answers the music is never rolled.
 import { SLOTS } from './looks/index.js';
 import { PALETTES } from './palettes.js';
-import { FLOWS, SETTINGS, defaults } from './settings.js';
+import { FLOWS, OBJECTS, SETTINGS, allowed, defaults } from './settings.js';
 
 // What a roll sets, in the order to set it: the preset comes before what is changed from
-// it, and a palette before its colours.
-export const ROLLED = ['preset', 'shape', 'line', 'tint', 'backdrop', 'filter', 'filter2', 'palette', 'colours', 'peak', 'speed', 'rows'];
+// it, the scene before what it limits, a palette before its colours, and the objects last.
+export const ROLLED = ['preset', 'scene', 'shape', 'line', 'tint', 'backdrop', 'filter', 'filter2', 'palette', 'colours', 'peak', 'speed', 'rows', ...OBJECTS];
 
 // The sliders a wild roll moves as well: the rest of the shape, the depth and the lens.
 const STRAYED = SETTINGS.filter((s) => s.kind === 'number' && ['shape', 'depth', 'camera'].includes(s.folder)).map((s) => s.name);
@@ -19,11 +20,13 @@ export const ROLLED_WILD = [...ROLLED, 'flow', 'rising', ...STRAYED];
 // What a roll can be told to leave as it is, and the settings each of those covers.
 export const LOCKS = {
   colours: ['palette', 'colours'],
+  scene: ['scene'],
   shape: ['shape'],
   line: ['line'],
   tint: ['tint'],
   backdrop: ['backdrop'],
   filters: ['filter', 'filter2'],
+  objects: OBJECTS,
 };
 
 // The settings held still by `locked`, a list of names from LOCKS.
@@ -45,7 +48,13 @@ const STAGED = 0.75;
 const USUAL = ['barrel', 'canyon', 'flat', 'galaxy', 'hallway', 'joyride', 'puddle', 'radar', 'rollup', 'sandwich', 'smallworld', 'twirl', 'vinyl', 'wormhole'];
 const USUALLY = 0.67;
 
-// Entries made for one scene, which need the rest of that scene to make sense.
+// The share of rolls that land in a scene rather than none, and of wild rolls; and how
+// often each object a scene takes is in it.
+const SCENIC = 0.2;
+const SCENIC_WILD = 0.5;
+const PRESENT = 0.5;
+
+// Entries made for one preset, which need the rest of that preset's look to make sense.
 const KEPT_OUT = { backdrop: ['spreadsheet'], filter: ['plotarea', 'teletext'] };
 // The share of rolls that leave a slot at its first, plain entry. A roll then changes a
 // few things about the picture rather than all of them at once.
@@ -78,8 +87,17 @@ function entries(slot) {
   return { plain, others };
 }
 
-function rollSlot(slot, random, wild) {
+// An entry for `slot`. `list` is what the scene takes for it, or null where it takes
+// anything; within a list the plain entry keeps its share, where the list has it.
+function rollSlot(slot, random, wild, list = null) {
   const { plain, others } = entries(slot);
+  if (list) {
+    const names = [plain, ...others].filter((name) => list.includes(name));
+    if (!names.length) return list[0];
+    const rest = names.filter((name) => name !== plain);
+    if (!wild && slot in PLAIN && names.includes(plain) && rest.length) return random() < PLAIN[slot] ? plain : pick(rest, random);
+    return pick(names, random);
+  }
   if (!wild && slot === 'shape') {
     const usual = random() < USUALLY;
     return pick([plain, ...others].filter((name) => USUAL.includes(name) === usual), random);
@@ -110,26 +128,65 @@ function strayed(name, from, random) {
   return onStep(s, from + (towards - from) * random() ** 2);
 }
 
+// The settings a scene must fit, where they are held, for a roll to land in it.
+const FITS = ['shape', 'line', 'filter', 'filter2', 'backdrop'];
+
+// The scene to roll: the held one, or now and then one of those that every held setting
+// fits, and otherwise none.
+function rollScene(random, wild, held) {
+  if (Object.hasOwn(held, 'scene')) return held.scene;
+  const [none, ...scenes] = SLOTS.scene.map((entry) => entry.name);
+  if (random() >= (wild ? SCENIC_WILD : SCENIC)) return none;
+  const fits = scenes.filter((scene) => FITS.every((name) => {
+    if (!Object.hasOwn(held, name)) return true;
+    const list = allowed({ scene }, name);
+    return !list || list.includes(held[name]);
+  }));
+  return fits.length ? pick(fits, random) : none;
+}
+
+// How many of each object there are: for each the scene takes, none or, as often as not,
+// from one up to its most; none of any other.
+function rollObjects(scene, random) {
+  const takes = SLOTS.scene.find((entry) => entry.name === scene)?.objects ?? [];
+  return Object.fromEntries(SLOTS.object.map(({ name, most }) => {
+    if (!takes.includes(name) || random() >= PRESENT) return [name, 0];
+    return [name, pick(Array.from({ length: most }, (_, i) => i + 1), random)];
+  }));
+}
+
 // A value for each name in ROLLED, or with `wild` for each in ROLLED_WILD. `random`
-// returns a number from 0 up to 1, as Math.random does.
-export function roll(random = Math.random, wild = false) {
+// returns a number from 0 up to 1, as Math.random does. `held` maps each setting a roll is
+// to leave alone to its value now: the scene is one that every held setting fits, and a
+// held scene, slot or object comes back as it is, for the rest to be rolled around.
+export function roll(random = Math.random, wild = false, held = {}) {
   const preset = wild ? pick(STAGINGS, random) : random() < STAGED ? STAGINGS[0] : pick(STAGINGS.slice(1), random);
   const base = defaults(preset);
-  const [shape, line, tint, backdrop, filter] = ['shape', 'line', 'tint', 'backdrop', 'filter'].map((slot) => rollSlot(slot, random, wild));
+  const scene = rollScene(random, wild, held);
+  const hold = (name, make) => (Object.hasOwn(held, name) ? held[name] : make());
+  const [shape, line, tint, backdrop, filter] = ['shape', 'line', 'tint', 'backdrop', 'filter'].map((slot) => (
+    hold(slot, () => rollSlot(slot, random, wild, allowed({ scene }, slot)))
+  ));
   const none = entries('filter').plain;
-  let filter2 = none;
-  if (wild) {
-    // Any filter at all over the first, but not the first again.
-    const { plain, others } = entries('filter');
-    filter2 = pick([plain, ...others].filter((name) => name === plain || name !== filter), random);
-  } else if (filter !== none && random() < FINISHED) {
-    filter2 = pick(FINISHES.filter((name) => name !== filter), random);
-  }
+  const seconds = allowed({ scene }, 'filter2');
+  const within = (names) => (seconds ? names.filter((name) => seconds.includes(name)) : names);
+  const filter2 = hold('filter2', () => {
+    if (wild) {
+      // Any filter at all over the first, but not the first again.
+      const { plain, others } = entries('filter');
+      return pick(within([plain, ...others]).filter((name) => name === plain || name !== filter), random);
+    }
+    if (filter === none || random() >= FINISHED) return none;
+    const finishes = within(FINISHES).filter((name) => name !== filter);
+    return finishes.length ? pick(finishes, random) : none;
+  });
   const palette = pick(PALETTES, random);
   const colours = pick(palette.gradients, random).name;
   const slider = wild ? strayed : swung;
   const [peak, speed, rows] = Object.keys(SWINGS).map((name) => slider(name, base[name], random));
-  const look = { preset, shape, line, tint, backdrop, filter, filter2, palette: palette.name, colours, peak, speed, rows };
+  const objects = rollObjects(scene, random);
+  for (const name of OBJECTS) objects[name] = hold(name, () => objects[name]);
+  const look = { preset, scene, shape, line, tint, backdrop, filter, filter2, palette: palette.name, colours, peak, speed, rows, ...objects };
   if (!wild) return look;
   look.flow = random() < TOWARDS ? FLOWS[1] : FLOWS[0];
   look.rising = random() < 0.5;

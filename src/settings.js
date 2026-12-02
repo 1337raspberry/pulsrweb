@@ -1,18 +1,20 @@
 // The settings table, and its encoding into a link fragment (the text after `#`).
 //
 // A visual preset is a set of defaults: the ridge's shape and motion, the camera, and the
-// look (the shape the rows are laid on, what a line is made of, how it is coloured, what is
-// behind it and the filters over it). The table's own defaults are the opening preset's,
-// which draws the ridge as a record sleeve; PRESET_VALUES holds what each of the others
-// changes. Colour is apart: the palette and the colours picked from it stay the same from
-// preset to preset, except that a preset listed in PRESET_COLOURS brings its own.
+// look (the scene the ridge stands in and the objects in it, the shape the rows are laid
+// on, what a line is made of, how it is coloured, what is behind it and the filters over
+// it). The table's own defaults are the opening preset's, which draws the ridge as a record
+// sleeve; PRESET_VALUES holds what each of the others changes. Colour is apart: the
+// palette and the colours picked from it stay the same from preset to preset, except that
+// a preset listed in PRESET_COLOURS brings its own.
 import { PALETTES, findPalette } from './palettes.js';
-import { SLOTS } from './looks/index.js';
+import { SLOTS, findEntry } from './looks/index.js';
 
 export const PRESETS = [
   'division', 'immersive', 'closeup',
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
   'lido', 'nightcall', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'plasmaball', 'slinky',
+  'bathtime',
 ];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -52,12 +54,17 @@ export const SETTINGS = [
     name: 'colours', kind: 'choice', default: PALETTES[0].gradients[0].name, label: 'colours', group: 'basic',
     choicesFor: (paletteName) => listed(findPalette(paletteName).gradients.map((g) => g.name)),
   },
+  slot('scene'),
   slot('shape'),
   slot('line'),
   slot('tint'),
   slot('backdrop'),
   slot('filter'),
   slot('filter2', 'second filter', 'filter'),
+  // How many of each object a scene has in it: none to begin with.
+  ...SLOTS.object.map(({ name, most }) => ({
+    name, kind: 'number', default: 0, min: 0, max: most, step: 1, label: name, group: 'objects',
+  })),
   num('peak', 0.25, 0.05, 1.5, 0.01, 'height'),
   num('speed', 12, 2, 80, 1), // rows per second; rowMs = 1000 / speed
   num('rows', 80, 10, 120, 1, 'depth'),
@@ -107,9 +114,10 @@ export const SETTINGS = [
 
 // One line on what each setting does, in plain words, for the panel to show on hover.
 const HELP = {
-  preset: 'a whole look at once: shape, motion, camera, and for the scenes their own colours',
+  preset: 'a whole look at once: shape, motion, camera, and for some their own colours',
   palette: 'the family of colour schemes to pick colours from',
   colours: 'the background and the blend of colours along the lines',
+  scene: 'a 3D place for the ridge, with its own ground, sky and things; none leaves the ridge alone',
   shape: 'what the rows are laid out on: a flat plane, or something else entirely',
   line: 'what each line is made of, and what fills the space under it',
   tint: 'how colours from the palette are spread over the lines, and how they change',
@@ -150,8 +158,12 @@ const HELP = {
   demoWidth: 'cover only: how wide the made-up peaks are',
   demoRate: 'cover only: how fast the made-up peaks flicker',
   demoSparse: 'cover only: how seldom each made-up peak is up',
+  ...Object.fromEntries(SLOTS.object.map(({ name }) => [name, `how many ${name} are in the scene`])),
 };
 for (const s of SETTINGS) s.help = HELP[s.name];
+
+// The objects, each a setting of its own name.
+export const OBJECTS = SLOTS.object.map((entry) => entry.name);
 
 // pulsr's own shape and view.
 const IMMERSIVE = {
@@ -161,7 +173,7 @@ const IMMERSIVE = {
 const SHEET = { ...IMMERSIVE, tilt: 2, flow: 'towards live', trench: 0.25, rows: 100, speed: 50 };
 // What each preset changes from the table. `closeup` is pulsr's own through a wide lens
 // from close in and almost level; `sheet` has rows that come at the camera, all showing
-// the live shape, so their near edge is in view. The scenes after those are whole
+// the live shape, so their near edge is in view. The presets after those are whole
 // looks: one entry from each of the look's slots, the settings that suit them, and (in
 // PRESET_COLOURS) a palette.
 const PRESET_VALUES = {
@@ -230,6 +242,9 @@ const PRESET_VALUES = {
   bside: { ...IMMERSIVE, shape: 'vinyl', filter: 'vignette' },
   // The ridge rolling itself up into a coil of polished metal under studio lights.
   slinky: { ...IMMERSIVE, shape: 'rollup', line: 'chrome', backdrop: 'studio', lineWidth: 6, rows: 32, spacing: 0.6 },
+  // A calm sea of metal with rubber ducks afloat on it, and chrome balls and checked cubes
+  // dropped on the beat.
+  bathtime: { ...IMMERSIVE, scene: 'sea', line: 'mercury', ducks: 5, balls: 3, cubes: 2 },
   // A tower of lit windows, the history climbing its sides.
   highrise: { ...IMMERSIVE, shape: 'totem', line: 'skyline', filter: 'glowup' },
   // A spreadsheet of the spectrum's figures, with the ridge as an area chart floating over it.
@@ -244,7 +259,7 @@ const PRESET_VALUES = {
     lineWidth: 3, rows: 34, peak: 0.5, speed: 12, tilt: 6, fov: 18,
   },
 };
-// A preset that is a whole scene comes with colours of its own: a palette, and the entry
+// A preset that is a whole look comes with colours of its own: a palette, and the entry
 // of it to use. Picking the preset picks them; they can be changed afterwards like any other.
 export const PRESET_COLOURS = {
   '4am': { palette: 'tokyo-night', colours: 'blue-red' },
@@ -269,6 +284,7 @@ export const PRESET_COLOURS = {
   highrise: { palette: 'tokyo-night', colours: 'teal-blue' },
   vlookup: { palette: 'catppuccin', colours: 'latte blue-pink' },
   p100: { palette: 'greyscale', colours: 'white' },
+  bathtime: { palette: 'tokyo-night', colours: 'blue-red' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
@@ -292,6 +308,7 @@ export const LAYOUTS = {
   funnies: { sleeve: false, framing: 11, target: [0, 2, -5] },
   vlookup: { sleeve: false, framing: 14.8, target: [0, 3.47, -2.5] },
   p100: { sleeve: false, framing: 9, target: [0, 2.5, -6] },
+  bathtime: { sleeve: false, framing: 12.7 },
 };
 
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
@@ -305,6 +322,55 @@ export function defaults(preset = OPENING_PRESET, palette = PRESET_COLOURS[prese
   const own = PRESET_COLOURS[preset];
   const colours = own?.palette === palette && own.colours ? own.colours : findPalette(palette).gradients[0].name;
   return { ...shaped, palette, colours };
+}
+
+// The settings a scene can limit, each with the slot it picks from and the scene's list
+// for it.
+const LIMITED = {
+  shape: ['shape', 'shapes'],
+  line: ['line', 'lines'],
+  backdrop: ['backdrop', 'backdrops'],
+  filter: ['filter', 'filters'],
+  filter2: ['filter', 'filters'],
+};
+
+// What the scene in `values` takes for the setting `name`, in the scene's order and only
+// what there is: null where it takes anything (no scene, or no list of its own for it, or
+// a setting no scene limits). A filter can always be left off, so its list starts with none.
+export function allowed(values, name) {
+  if (!Object.hasOwn(LIMITED, name)) return null;
+  const scene = findEntry('scene', values.scene);
+  const [slot, list] = LIMITED[name];
+  if (scene.name === 'none' || !scene[list]) return null;
+  const known = new Set(SLOTS[slot].map((entry) => entry.name));
+  const names = scene[list].filter((n) => known.has(n));
+  return slot === 'filter' ? ['none', ...names.filter((n) => n !== 'none')] : names;
+}
+
+// Whether the setting `name` makes any difference to the look in `values`. An object is
+// out of use unless the scene takes it and the shape on has what it needs (faces, for an
+// object that needs a surface); the backdrop is, in a scene with no sky of its own. What is
+// out of use keeps its value, for when it is in use again.
+export function inUse(values, name) {
+  const scene = findEntry('scene', values.scene);
+  if (OBJECTS.includes(name)) {
+    if (!scene.objects?.includes(name)) return false;
+    const object = findEntry('object', name);
+    return object.needs !== 'surface' || Boolean(findEntry('shape', values.shape).faces);
+  }
+  if (name === 'backdrop') return scene.name === 'none' || Boolean(scene.backdrops);
+  return true;
+}
+
+// A copy of `values` with everything the scene limits moved to the first it takes, where
+// what is on is not among them.
+export function fitted(values) {
+  const out = { ...values };
+  for (const name of Object.keys(LIMITED)) {
+    const list = allowed(values, name);
+    if (list?.length && !list.includes(out[name])) out[name] = list[0];
+  }
+  return out;
 }
 
 const decimals = (step) => (String(step).split('.')[1] ?? '').length;
@@ -415,6 +481,12 @@ export function decode(fragment) {
   if ('colours' in values) {
     const palette = values.palette ?? defaults(values.preset).palette;
     if (!BY_NAME.get('colours').choicesFor(palette).includes(values.colours)) delete values.colours;
+  }
+  // Likewise what the scene, the link's own or else the preset's, does not take.
+  const limits = { scene: values.scene ?? defaults(values.preset).scene };
+  for (const name of Object.keys(LIMITED)) {
+    const list = allowed(limits, name);
+    if (name in values && list && !list.includes(values[name])) delete values[name];
   }
   return { values, view };
 }

@@ -5,10 +5,10 @@
 // of oil as a second finish.
 import { DoubleSide, Group, InstancedMesh, MeshBasicNodeMaterial } from 'three/webgpu';
 import {
-  abs, cameraViewMatrix, clamp, cos, cross, dot, exp, float, instanceIndex, int, max, min, mix, modelWorldMatrix, normalize, positionGeometry, reflect, round,
+  abs, cameraPosition, cameraViewMatrix, clamp, cos, cross, dFdx, dFdy, dot, exp, float, instanceIndex, int, max, min, mix, modelWorldMatrix, normalize, positionGeometry, reflect, round,
   select, sin, smoothstep, varying, vec2, vec3, vec4,
 } from 'three/tsl';
-import { signal, smoothLevel } from './line-kit.js';
+import { BLUR, signal, smoothLevel } from './line-kit.js';
 
 // As the ridge colours its rows: the share of a row's rise that reaches the last stop.
 const GRADIENT_TOP = 0.6;
@@ -16,9 +16,27 @@ const GRADIENT_TOP = 0.6;
 // the calm, and how many the lowest does.
 export const APRON_REACH = 3.5;
 export const APRON_LEAST = 0.75;
+// The smoothing the sheet gives its levels, for the ridge's surface worked out in ordinary
+// code (scene/surface.js): the blur along a row that `smoothLevel` applies, each row then
+// averaged 1-2-1 with the rows either side, and the scene's apron and ebb honoured.
+export const METAL_SURFACE = { blur: BLUR, across: true, apron: true };
 // Where the key light stands, in the world, and the softbox, high over the far end.
-const KEY = [-0.3, 0.85, -0.45];
+export const KEY = [-0.3, 0.85, -0.45];
 const BOX = [0, 0.95, -0.3];
+// How bright the metal is in the deepest valleys, where the peaks round it shade it.
+const VALLEY = 0.55;
+// Below this level the sheet is calm metal, as the sea it lies on is, which mirrors more
+// of what is round it than the coloured metal of the peaks.
+const CALM = 0.04;
+const CALM_SHEEN = 0.3;
+const CALM_LIGHT = 0.6;
+// The calm's sheen of the key light: how tight it is, and how bright.
+const CALM_GLINT_POWER = 12;
+const CALM_GLINT = 0.12;
+// The calm sky's pale band: how far up from the horizon it reaches, as the upward part of a
+// direction, and how strongly it lifts the background.
+const SKY_BAND = 0.12;
+const SKY_LIFT = 0.08;
 
 // The studio the metal stands in, seen along the direction `d`: dark, with a glow along the
 // horizon, a softbox overhead, a thin bar of light all the way round and two upright strips
@@ -54,13 +72,81 @@ export const studio = (c, d) => {
   return mix(dark.add(lights), inked, c.light);
 };
 
+// How far the surface of liquid metal at the world point `world` leans as it ripples, more
+// with the bass: added to its normal.
+export const ripple = (c, world) => {
+  const swell = signal(c, 'bass').mul(0.7).add(0.3).mul(mix(1, 0.3, c.still));
+  return vec3(
+    sin(world.x.mul(2.3).add(world.z.mul(1.9)).add(c.time.mul(0.8))).add(sin(world.x.mul(0.9).sub(c.time.mul(0.55)))),
+    0,
+    sin(world.z.mul(2.7).sub(world.x.mul(1.7)).sub(c.time.mul(0.7))).add(sin(world.z.mul(1.1).add(c.time.mul(0.5)))),
+  ).mul(swell.mul(0.022));
+};
+
+// The key light's glint along `bounce`, brighter on the beat; none on a light background.
+const glintOf = (c, bounce) => dot(bounce, normalize(vec3(...KEY))).max(0).pow(90).mul(signal(c, 'beat').mul(1.2).add(1)).mul(c.light.oneMinus());
+
+// How the metal answers: its own colour `tint` head on, white at a glance.
+const bodyOf = (tint, ndv) => mix(mix(tint, vec3(1), 0.45), vec3(1), float(1).sub(ndv).pow(5));
+
+// Calm liquid metal lying level at the world point `world`, as a sea of it is and as the
+// sheet is wherever it lies flat on one: rippled, and a paler shade of the palette's
+// lowest colour. `show({ n, bounce })` is what it mirrors, from its normal `n` and
+// the way the eye's ray leaves it. `from` is where the eye is: the camera the picture is
+// drawn for, unless a picture of the surroundings is being taken from somewhere else.
+// `lean`, if given, tilts the surface further, as a ring passing through it does.
+export function calmMetal(c, world, show, { from = c.camera.position, lean = null } = {}) {
+  const eye = normalize(from.sub(world));
+  const tilt = lean ? ripple(c, world).add(lean) : ripple(c, world);
+  const n = normalize(vec3(0, 1, 0).add(tilt));
+  const bounce = reflect(eye.negate(), n);
+  const ndv = clamp(dot(n, eye), 0, 1);
+  // On a light background it is darker and keeps its own colour, or it would mirror the
+  // pale sky to white.
+  const body = bodyOf(mix(c.stops[0], vec3(1), c.light.oneMinus().mul(CALM_SHEEN)), ndv).mul(mix(1, CALM_LIGHT, c.light));
+  // The key light is a soft sheen on the calm rather than the sharp glint of the peaks: a
+  // sharp one picks out each crest of the ripples, which repeat, as a lattice of sparks.
+  const sheen = dot(bounce, normalize(vec3(...KEY))).max(0).pow(CALM_GLINT_POWER).mul(CALM_GLINT)
+    .mul(signal(c, 'beat').mul(1.2).add(1)).mul(c.light.oneMinus());
+  return show({ n, bounce }).mul(body).add(vec3(sheen));
+}
+
+// The sky over a calm sea of the metal, seen along the direction `d`: the palette's
+// background, lifting to a pale band along the horizon. For whatever mirrors the sky from
+// somewhere other than the camera, where a sky painted on the screen means nothing.
+export const calmSky = (c, d) => {
+  const pale = mix(mix(c.background, mix(c.stops[1], vec3(1), 0.5), SKY_LIFT), mix(c.background, vec3(1), 0.55), c.light);
+  return mix(c.background, pale, exp(d.y.div(SKY_BAND).pow(2).negate()));
+};
+
+// How much of its height a row keeps under an ebb of `ebb` rows at the far end: 1 clear of
+// the ebb, easing to 0 at the far end, so the furthest row drawn is level. As `ebbAt` in
+// scene/surface.js, which the two must agree with: `depth` is the row's as `rowAt` has it,
+// `shown` how many rows are drawn, `away` whether rows flow away from the camera.
+const ebbOf = (depth, shown, away, ebb) => {
+  const beyond = select(away, shown.sub(2).sub(depth), depth);
+  const t = clamp(beyond.div(ebb), 0, 1);
+  return t.mul(t).mul(float(3).sub(t.mul(2)));
+};
+
 // What a line style gives back to be the metal. `film` lays the film of oil over it.
-// `apron` is how many rows' depth of calm metal lies in front of the live row, the live
-// row's peaks rounded off into it, so the ridge rises out of the sheet rather than ending
-// in a cut face. Only where the rows flow away from the camera. `mirror`, if given, makes
-// what the sheet shows of its surroundings from its normal `n` and what it would show
-// otherwise, `room`; the sheet's `plain` material is then the same sheet without it.
-export function metalSkin(c, { film = false, apron = 0, mirror = null } = {}) {
+//
+// In a scene, `c.scene` may change the sheet (each is optional):
+// - `apron`: how many rows' depth of calm metal lies in front of the live row, the live
+//   row's peaks rounded off into it, so the ridge rises out of the sheet rather than ending
+//   in a cut face. Only where the rows flow away from the camera.
+// - `ebb`: how many rows at the far end ease down to level, so the sheet sinks into the
+//   ground there instead of fading away.
+// - `mirror({ n, room })`: what the sheet shows of its surroundings from its normal `n` and
+//   what it would show otherwise, `room`; the sheet's `plain` material is then the same
+//   sheet without it, and `reader(mesh, plain)` is told of each sheet that reads it. A
+//   scene with a mirror is a sea of the same metal: where the sheet lies level it is the
+//   sea's calm metal (`calmMetal`), and its rows sink into the sea rather than fade.
+// - `shade(position)`: how dark, 0 to 1, things over it make a world point of the sheet.
+// - `sky(d)`: what the scene's sky shows along the direction `d`, for the sheet's calm as
+//   the plain material shows it, which is seen from somewhere other than the camera.
+export function metalSkin(c, { film = false } = {}) {
+  const { apron = 0, ebb = 0, mirror = null, shade: shadow = null, reader = null } = c.scene ?? {};
   const last = c.points - 1;
   const A = apron;
   const away = c.u.flow.lessThan(0.5);
@@ -75,8 +161,10 @@ export function metalSkin(c, { film = false, apron = 0, mirror = null } = {}) {
   // the next leaves a crease.
   // The sheet's own rows, counted from its front edge: the apron's first, `A` of them, each
   // the live row moved a row's depth further forward and sunk further, then the ridge's.
+  // Flowing towards the camera the apron's strips fold away and the live row is the edge.
   const nextV = (v) => select(v.lessThan(A), v.add(1), nextOf(v.sub(A)).add(A));
-  const prevV = (v) => select(v.lessThanEqual(A), max(v.sub(1), 0), prevOf(max(v.sub(A), 0)).add(A));
+  const before = (v) => (A ? select(away, max(v.sub(1), 0), int(A)) : max(v.sub(1), 0));
+  const prevV = (v) => select(v.lessThanEqual(A), before(v), prevOf(max(v.sub(A), 0)).add(A));
   const rowOf = (v) => {
     const r = c.rowAt(max(v.sub(A), 0));
     return A ? { ...r, z: r.z.add(float(max(int(A).sub(v), 0)).mul(c.u.spacing)) } : r;
@@ -92,7 +180,11 @@ export function metalSkin(c, { film = false, apron = 0, mirror = null } = {}) {
     const front = t.mul(t).oneMinus();
     return level.mul(front).mul(front);
   };
-  const sheetLevel = (v, j) => along(prevV(v), j).add(along(v, j).mul(2)).add(along(nextV(v), j)).div(4);
+  // How much of its height the sheet keeps at its row `v`, under the ebb.
+  const drawn = max(round(c.u.rows), 1);
+  const kept = (v) => ebbOf(rowOf(v).depth, drawn, away, ebb);
+  const mixed = (v, j) => along(prevV(v), j).add(along(v, j).mul(2)).add(along(nextV(v), j)).div(4);
+  const sheetLevel = (v, j) => (ebb > 0 ? mixed(v, j).mul(kept(v)) : mixed(v, j));
   const levelAt = (k, j) => sheetLevel(k.add(A), j);
   const point = (v, j) => {
     const r = rowOf(v);
@@ -123,60 +215,81 @@ export function metalSkin(c, { film = false, apron = 0, mirror = null } = {}) {
 
   const vNormal = varying(normal);
   const vWorld = varying(world);
-  // The point's level, how strongly its row is drawn, and how near and how far it is.
-  const told = varying(vec4(level, r.fade, r.near, r.far));
+  // The point's level, how strongly its row is drawn, and how near and how far it is. A row
+  // in the ebb sinks rather than fades: it is drawn more strongly the further it has sunk.
+  const told = varying(vec4(level, ebb > 0 ? mix(1, r.fade, kept(k)) : r.fade, r.near, r.far));
   const age = varying(r.age);
   const height = told.x;
   const fade = told.y;
   const tint = c.tintOf({ t: clamp(height.div(GRADIENT_TOP), 0, 1), height, fade, age, near: told.z, far: told.w });
 
-  // The surface at this pixel: the sheet's normal, rippled a little as liquid is, more with
-  // the bass, and turned to face the eye.
-  const eye = normalize(c.camera.position.sub(vWorld));
-  const swell = signal(c, 'bass').mul(0.7).add(0.3).mul(mix(1, 0.3, c.still));
-  const ripple = vec3(
-    sin(vWorld.x.mul(2.3).add(vWorld.z.mul(1.9)).add(c.time.mul(0.8))).add(sin(vWorld.x.mul(0.9).sub(c.time.mul(0.55)))),
-    0,
-    sin(vWorld.z.mul(2.7).sub(vWorld.x.mul(1.7)).sub(c.time.mul(0.7))).add(sin(vWorld.z.mul(1.1).add(c.time.mul(0.5)))),
-  ).mul(swell.mul(0.022));
-  const leaning = normalize(normalize(vNormal).add(ripple));
-  const n = select(dot(leaning, eye).lessThan(0), leaning.negate(), leaning);
-  const ndv = clamp(dot(n, eye), 0, 1);
-  const bounce = reflect(eye.negate(), n);
+  // The surface at this pixel as an eye at `from` sees it: the sheet's normal, rippled a
+  // little as liquid is, more with the bass, and turned to face the eye; what it mirrors,
+  // and the metal it is.
+  const seenFrom = (from) => {
+    const eye = normalize(from.sub(vWorld));
+    const leaning = normalize(normalize(vNormal).add(ripple(c, vWorld)));
+    const n = select(dot(leaning, eye).lessThan(0), leaning.negate(), leaning);
+    const ndv = clamp(dot(n, eye), 0, 1);
+    const bounce = reflect(eye.negate(), n);
 
-  // What it mirrors. A backdrop's picture is read as a ball of the same metal would show
-  // it: the way the reflected ray leaves, as the camera sees it, picks the point of the
-  // picture; a little of the studio's light stays on top, so the metal keeps its glints.
-  const room = studio(c, bounce);
-  const pictured = () => {
-    const leaving = cameraViewMatrix.mul(vec4(bounce, 0)).xyz;
-    const at = vec2(leaving.x.mul(0.5).add(0.5), leaving.y.mul(-0.5).add(0.5)).clamp(0.002, 0.998);
-    const seen = c.groundAt(at);
-    // Metal deepens what it mirrors; a light picture is left as it is and shares the sheet
-    // with the room's dark cards, or the whole would go white.
-    return mix(seen.mul(seen.mul(1.6).add(0.9)).add(room.mul(0.3)), mix(seen, room, 0.5), c.light);
+    // What it mirrors. A backdrop's picture is read as a ball of the same metal would show
+    // it: the way the reflected ray leaves, as the camera sees it, picks the point of the
+    // picture; a little of the studio's light stays on top, so the metal keeps its glints.
+    const room = studio(c, bounce);
+    const pictured = () => {
+      const leaving = cameraViewMatrix.mul(vec4(bounce, 0)).xyz;
+      const at = vec2(leaving.x.mul(0.5).add(0.5), leaving.y.mul(-0.5).add(0.5)).clamp(0.002, 0.998);
+      const seen = c.groundAt(at);
+      // Metal deepens what it mirrors; a light picture is left as it is and shares the sheet
+      // with the room's dark cards, or the whole would go white.
+      return mix(seen.mul(seen.mul(1.6).add(0.9)).add(room.mul(0.3)), mix(seen, room, 0.5), c.light);
+    };
+    const seen = c.groundAt ? pictured() : room;
+    const glint = glintOf(c, bounce);
+
+    // How the metal answers: its own colour head on, white at a glance. Under the film of
+    // oil the colour runs with the angle instead, and drifts slowly over the sheet.
+    const edge = float(1).sub(ndv).pow(5);
+    const body = bodyOf(tint, ndv);
+    const phase = ndv.mul(2.6)
+      .add(sin(vWorld.x.mul(1.3).add(vWorld.y.mul(1.9)).add(c.time.mul(0.2))).mul(0.45))
+      .add(sin(vWorld.z.mul(1.7).sub(vWorld.y)).mul(0.3));
+    const rainbow = vec3(cos(phase.mul(6.283)), cos(phase.add(0.33).mul(6.283)), cos(phase.add(0.67).mul(6.283))).mul(0.5).add(0.5);
+    const oiled = mix(rainbow.mul(0.9).add(0.1), tint, 0.15).mul(mix(0.6, 1, edge));
+    // Valleys sit in the shade of the peaks round them.
+    const shade = mix(VALLEY, 1, smoothstep(0, 0.22, height));
+    const metal = (shown) => shown.mul(film ? oiled : body).mul(shade).add(vec3(glint));
+    return { n, seen, metal };
   };
-  const seen = c.groundAt ? pictured() : room;
-  const glint = dot(bounce, normalize(vec3(...KEY))).max(0).pow(90).mul(signal(c, 'beat').mul(1.2).add(1)).mul(c.light.oneMinus());
-
-  // How the metal answers: its own colour head on, white at a glance. Under the film of
-  // oil the colour runs with the angle instead, and drifts slowly over the sheet.
-  const edge = float(1).sub(ndv).pow(5);
-  const body = mix(mix(tint, vec3(1), 0.45), vec3(1), edge);
-  const phase = ndv.mul(2.6)
-    .add(sin(vWorld.x.mul(1.3).add(vWorld.y.mul(1.9)).add(c.time.mul(0.2))).mul(0.45))
-    .add(sin(vWorld.z.mul(1.7).sub(vWorld.y)).mul(0.3));
-  const rainbow = vec3(cos(phase.mul(6.283)), cos(phase.add(0.33).mul(6.283)), cos(phase.add(0.67).mul(6.283))).mul(0.5).add(0.5);
-  const oiled = mix(rainbow.mul(0.9).add(0.1), tint, 0.15).mul(mix(0.6, 1, edge));
-  // Valleys sit in the shade of the peaks round them.
-  const shade = mix(0.55, 1, smoothstep(0, 0.22, height));
-  const colourOf = (shown) => mix(c.ground, shown.mul(film ? oiled : body).mul(shade).add(vec3(glint)), fade);
-  material.colorNode = colourOf(mirror ? mirror({ n, room: seen }) : seen);
+  // Under things standing over it, the metal darkens.
+  const darkened = (colour) => (shadow ? colour.mul(mix(1, 0.3, shadow(vWorld))) : colour);
+  const { n, seen, metal } = seenFrom(c.camera.position);
   let plain = null;
   if (mirror) {
+    // On a sea of metal the sheet is the sea wherever it lies level, and its rows do not fade
+    // with age: they sink into the sea at the far end instead.
+    // Where it is calm, it leans as the sheet does, so a ring passing over it shows.
+    const lean = vec3(vNormal.x, 0, vNormal.z);
+    const colourOf = (look, shown, show, from) => darkened(mix(calmMetal(c, vWorld, show, { from, lean }), look.metal(shown), smoothstep(0, CALM, height)));
+    material.colorNode = colourOf({ metal }, mirror({ n, room: seen }), ({ n: level }) => mirror({ n: level, room: seen }), c.camera.position);
+    // The plain sheet is drawn for pictures of the surroundings, taken from wherever their
+    // camera is; where it lies calm it shows the scene's sky, as the sea round it does.
+    const there = seenFrom(cameraPosition);
+    const sky = c.scene.sky ?? null;
     plain = new MeshBasicNodeMaterial({ side: DoubleSide });
     plain.positionNode = material.positionNode;
-    plain.colorNode = colourOf(seen);
+    plain.colorNode = colourOf(there, there.seen, sky ? ({ bounce }) => sky(bounce) : () => there.seen, cameraPosition);
+    // The sheet is solid below its surface. Seen from under the sea's level, as its mirror
+    // sees it, only faces turned towards the eye are drawn, not the surface's underside:
+    // each face's own normal, from how the point moves across the pixel, turned upwards,
+    // says which way it faces.
+    const facing = cross(dFdx(vWorld), dFdy(vWorld));
+    const outward = select(facing.y.lessThan(0), facing.negate(), facing);
+    plain.opacityNode = select(dot(outward, cameraPosition.sub(vWorld)).lessThan(0), float(0), float(1));
+    plain.alphaTest = 0.5;
+  } else {
+    material.colorNode = mix(c.ground, darkened(metal(seen)), fade);
   }
 
   // One sheet for each copy of the ridge the shape draws; the shape reads which it is placing.
@@ -187,22 +300,33 @@ export function metalSkin(c, { film = false, apron = 0, mirror = null } = {}) {
     skin.userData.copy = copy;
     sheets.add(skin);
   }
+  // Each sheet that reads the mirror is made known, to be drawn plain while it is captured.
+  const unread = mirror && reader ? sheets.children.map((skin) => reader(skin, plain)) : [];
 
   // Under the sheet the rows' curtains still stand, their tops moved to meet it; the one at
   // the camera's end is the sheet's cut face, metal in shadow with the horizon's glow along
   // its top.
   const face = mix(c.tint, vec3(1), 0.45).mul(mix(c.background.mul(0.2), mix(c.background, c.stops[1], 0.5).mul(0.6), c.up.pow(6)).add(0.012));
   const paleFace = mix(mix(c.background, c.ink, 0.5), mix(c.background, vec3(1), 0.5), c.up.pow(6));
+  const curtain = { colour: mix(c.ground, mix(face, paleFace, c.light), c.fade) };
+  // The curtains stand inside the solid sheet, where only an eye under the ridge's floor,
+  // as the sea's mirror has, would see them.
+  if (mirror) {
+    const floor = modelWorldMatrix.mul(vec4(0, 0, 0, 1)).y;
+    Object.assign(curtain, { opacity: select(cameraPosition.y.lessThan(floor), float(0), float(1)), transparent: false, alphaTest: 0.5 });
+  }
   return {
     line: false,
     lift: (j) => levelAt(c.row.k, j).sub(c.row.heightAt(j)),
-    curtain: { colour: mix(c.ground, mix(face, paleFace, c.light), c.fade) },
+    curtain,
     extras: [{
       object: sheets,
       material,
       plain,
       setRows: (rows) => { for (const skin of sheets.children) skin.count = Math.max(rows - 1, 0) + A; },
       dispose: () => {
+        for (const off of unread) off?.();
+        for (const skin of sheets.children) skin.dispose();
         material.dispose();
         plain?.dispose();
       },

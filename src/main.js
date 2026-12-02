@@ -19,7 +19,7 @@ import { posterWidth } from './scene/view-math.js';
 import { createRidgeMesh, WIDTH as ROW_WIDTH } from './scene/ridge-mesh.js';
 import { createPanel } from './ui/panel.js';
 import { createControlList } from './ui/list.js';
-import { FLOWS, LAYOUTS, PRESET_COLOURS, SETTINGS, decode, defaults, encode, readLook, writeLook } from './settings.js';
+import { FLOWS, LAYOUTS, OBJECTS, PRESET_COLOURS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse, readLook, writeLook } from './settings.js';
 import { findPalette, findGradient } from './palettes.js';
 import { LOCKS, ROLLED, ROLLED_WILD, lockedNames, roll, rollView } from './roll.js';
 import { createBank, readBank, writeBank } from './bank.js';
@@ -34,6 +34,12 @@ import { createWaiting } from './control/waiting.js';
 import { findEntry } from './looks/index.js';
 import { createShared } from './looks/shared.js';
 import { createBackdrop } from './scene/backdrop.js';
+import { createSurroundings } from './scene/surroundings.js';
+import { createSurface } from './scene/surface.js';
+import { createRipples } from './scene/ripples.js';
+import { createWorld } from './scene/world.js';
+import { BufferGeometry, Float32BufferAttribute, Points, PointsNodeMaterial } from 'three/webgpu';
+import { vec3 } from 'three/tsl';
 
 const BANDS = 64;
 const WIDTH = BANDS * 2;
@@ -73,6 +79,10 @@ const shared = createShared(BANDS);
 let stage = null;
 let mesh = null;
 let backdrop = null;
+// What shiny things see of the world round them, drawn each frame while something reads it.
+let surroundings = null;
+// The services a scene is built with, handed to its build as `more`.
+const more = {};
 let panel = null;
 // The control list, a sheet that opens beside the options.
 let list = null;
@@ -514,8 +524,11 @@ function putBack(name) {
 }
 
 // The one way a setting changes: from the panel, a key or the link. A change of preset
-// leaves the settings named in `kept` as they are.
+// leaves the settings named in `kept` as they are. In a scene, a shape, line, backdrop or
+// filter it does not take becomes the first it does.
 function set(name, value, kept = NOTHING) {
+  const list = allowed(values, name);
+  if (list?.length && !list.includes(value)) value = list[0];
   if (name === 'preset') {
     const changed = values.preset !== value;
     values.preset = value;
@@ -524,7 +537,7 @@ function set(name, value, kept = NOTHING) {
       // set, so a setting that holds its value is not started afresh.
       const base = defaults(value, values.palette);
       for (const s of SETTINGS) if (!COLOUR.has(s.name) && !s.sticky && !kept.has(s.name) && values[s.name] !== base[s.name]) set(s.name, base[s.name]);
-      // A scene brings its colours with it; the other presets leave the colours alone.
+      // A preset with colours of its own brings them with it; the others leave the colours alone.
       if (PRESET_COLOURS[value]) {
         const own = defaults(value);
         set('palette', own.palette);
@@ -545,9 +558,14 @@ function set(name, value, kept = NOTHING) {
   else if (name in PARAMS) ridge.setParams({ [name]: values[name] });
   if (name === 'palette' || name === 'colours') applyPalette();
   if (name in PARAMS || name === 'speed' || name.startsWith('demo')) refill = true;
-  if (name === 'shape' || name === 'line' || name === 'tint' || name === 'backdrop') staleLook = true;
+  if (name === 'shape' || name === 'line' || name === 'tint' || name === 'backdrop' || name === 'scene') staleLook = true;
   if (name === 'filter' || name === 'filter2') staleFilters = true;
-  if (name === 'rows' || name === 'spacing' || name === 'tilt' || name === 'preset' || name === 'shape') applyLayout();
+  // Into a scene, whatever it does not take moves to the first it does; leaving one moves nothing.
+  if (name === 'scene') {
+    const fit = fitted(values);
+    for (const other of Object.keys(fit)) if (fit[other] !== values[other]) set(other, fit[other]);
+  }
+  if (name === 'rows' || name === 'spacing' || name === 'tilt' || name === 'preset' || name === 'shape' || name === 'scene') applyLayout();
   if (name === 'fov' && stage) stage.setFov(values.fov);
   if (name === 'drift' && stage && onStage()) stage.setDrift(values.drift);
   if (name === 'pause') pauseKey?.setAttribute('aria-pressed', String(values.pause));
@@ -556,9 +574,9 @@ function set(name, value, kept = NOTHING) {
 }
 
 // A sleeve layout is fitted to the poster and seen flat on the cover; the others are open.
-// A shape that is not the flat ridge brings its own.
+// A shape that is not the flat ridge brings its own, and a scene may.
 const layout = () => {
-  const own = findEntry('shape', values.shape).layout;
+  const own = findEntry('shape', values.shape).layout ?? findEntry('scene', values.scene).layout;
   const staged = LAYOUTS[values.preset] ?? LAYOUTS.division;
   // A shape's own layout is tuned for a long lens; a preset with a wide one stands back from it.
   return own ? { ...own, framing: own.framing * (staged.back ?? 1) } : staged;
@@ -571,8 +589,8 @@ const LINE_AT_POSTER = 560;
 
 function applyValues() {
   if (!mesh) return;
-  const fitted = Math.min(1.6, Math.max(0.7, posterWidth(window.innerWidth, window.innerHeight) / LINE_AT_POSTER));
-  mesh.setValues({ ...values, flow: FLOWS.indexOf(values.flow), lineWidth: values.lineWidth * (isSleeve() ? fitted : 1) });
+  const scale = Math.min(1.6, Math.max(0.7, posterWidth(window.innerWidth, window.innerHeight) / LINE_AT_POSTER));
+  mesh.setValues({ ...values, flow: FLOWS.indexOf(values.flow), lineWidth: values.lineWidth * (isSleeve() ? scale : 1) });
 }
 
 // The camera's front view follows the layout, and on the sleeve the poster's shape follows
@@ -593,20 +611,37 @@ function applyLayout() {
   }
 }
 
+// Makes what is behind the ridge for the settings `of`: the scene, standing under the
+// backdrop as its sky where it takes one, or with no scene the backdrop alone.
+function makeBehind(of) {
+  const scene = findEntry('scene', of.scene);
+  const sky = scene.name === 'none' || scene.backdrops ? backdrop.make(findEntry('backdrop', of.backdrop)) : null;
+  if (scene.name === 'none') return sky;
+  try {
+    return backdrop.make(scene, sky);
+  } catch (error) {
+    sky?.dispose();
+    throw error;
+  }
+}
+
 // Puts the ridge together from the look's slots.
 function applyLook() {
   staleLook = false;
   const look = { shape: findEntry('shape', values.shape), line: findEntry('line', values.line), tint: findEntry('tint', values.tint) };
-  const behind = findEntry('backdrop', values.backdrop);
   // An entry may have changed the palette's colours as it went; with a change of entries
-  // they start again from the palette's own.
-  const entries = [...Object.values(look), behind];
+  // they start again from the palette's own. A backdrop that is out of use (in a scene
+  // with no sky) does nothing.
+  const sky = inUse(values, 'backdrop') ? findEntry('backdrop', values.backdrop) : null;
+  const entries = [...Object.values(look), sky, findEntry('scene', values.scene)];
   if (entries.some((entry, i) => entry !== looking[i])) applyPalette();
   looking = entries;
   staleLook = false;
   // A look made ahead of time is put on as it is, where it is this look.
   const made = takeAhead(lookKey(values, shared.light.value));
-  const set = made ? backdrop.put(made.behind) : backdrop.set(behind);
+  const set = backdrop.put(made ? made.behind : makeBehind(values));
+  settle(set);
+  if (made) adopt(made.things);
   groundAt = set.groundAt;
   if (made) mesh.putLook(made.ridge);
   else mesh.setLook(ridgeLook(look, set));
@@ -616,8 +651,10 @@ function applyLook() {
   applyValues();
 }
 
-// What the ridge is made from: the look's entries, and what the backdrop `set` gives it.
-const ridgeLook = (look, set) => ({ ...look, ground: set.behindRidge, veil: set.veil, solid: set.solid, groundAt: set.pictured ? set.groundAt : null });
+// What the ridge is made from: the look's entries, and what the backdrop or scene `set` gives it.
+const ridgeLook = (look, set) => ({
+  ...look, ground: set.behindRidge, veil: set.veil, solid: set.solid, groundAt: set.pictured ? set.groundAt : null, scene: set.ridge,
+});
 
 function applyFilters() {
   staleFilters = false;
@@ -625,6 +662,168 @@ function applyFilters() {
   if (chainAhead) stage.putFilters(chainAhead.chain);
   else stage.setFilters(filtering, { ...shared, ground: groundAt });
   chainAhead = null;
+}
+
+// ---- the things in a scene ------------------------------------------------------------
+
+// The ridge's surface worked out in ordinary code, the rings on the scene's liquid, and the
+// world of things that stand, float and bounce on them. They outlive a change of look: a
+// new line, tint, sky, palette or filter leaves every thing where it was, and only a new
+// scene starts them again.
+let surface = null;
+let ripples = null;
+let world = null;
+// Each object built for the scene that is on, by name: what its entry's build gave, and
+// the count it was last told to show.
+const things = new Map();
+// The scene the things are in, what the backdrop's put() gave for it (its rules, and what
+// it hands the ridge), and the faces of the shape that is on.
+let worldScene = null;
+let scenery = null;
+let faces = null;
+// Whether the world was stepped last frame.
+let stepping = false;
+// With `?surface` in the page's address, every point of the surface is drawn over the
+// ridge, to show that it lies where the ridge is drawn. It is a debugging aid, so only a
+// development build draws it.
+const showSurface = import.meta.env.DEV && query.has('surface');
+let dots = null;
+
+// Takes in the look just put up: what the scene `set` gives, and the shape's faces. A new
+// scene lets go of every thing in the old one.
+function settle(set) {
+  if (values.scene !== worldScene) {
+    leaveWorld();
+    worldScene = values.scene;
+  }
+  scenery = set;
+  world.setRules(set.rules ?? {});
+  faces = findEntry('shape', values.shape).faces?.({ WIDTH: ROW_WIDTH }) ?? null;
+}
+
+function leaveWorld() {
+  for (const { made } of things.values()) {
+    if (!made) continue;
+    stage.scene.remove(made.object);
+    made.dispose();
+  }
+  things.clear();
+  // Each thing takes its own bodies out of the world with it; the world is not cleared, as
+  // things made ahead keep theirs there, idle, until their look is put on or let go.
+  // Every ring is aged past its end.
+  ripples.step(Infinity);
+  stepping = false;
+}
+
+// Makes the object `name` for the scene that backdrop.make() made as `set`, or gives null
+// where it cannot be made. A scene that takes objects hands its ridge a key `light` for
+// them to be lit by. Bodies a failed build added are taken out of the world again.
+function makeThing(name, set) {
+  const added = [];
+  try {
+    const o = {
+      ...shared, shared, surface, ripples,
+      world: { ...world, add: (body) => { const b = world.add(body); if (b) added.push(b); return b; } },
+      rules: set.rules, light: set.ridge.light, apron: set.ridge.apron ?? 0,
+      reflect: surroundings.reflect, reader: surroundings.reader,
+    };
+    return findEntry('object', name).build(o);
+  } catch (error) {
+    for (const body of added) world.remove(body);
+    log(`the ${name} could not be made: ${error && error.message}`);
+    return null;
+  }
+}
+
+// Builds the object `name` for the scene that is on. One that cannot be made is kept as
+// tried, so that it is not tried again every frame.
+function buildThing(name) {
+  const made = makeThing(name, scenery);
+  if (made) stage.scene.add(made.object);
+  const thing = { made, count: -1 };
+  things.set(name, thing);
+  return thing;
+}
+
+// The objects the settings `of` have on, in the order they are listed.
+const thingsOn = (of) => OBJECTS.filter((name) => inUse(of, name) && of[name] > 0);
+
+// Takes in the objects made ahead with the look just put on, `made` by name. One already
+// built meanwhile is kept as it is, and the one made ahead let go.
+function adopt(made) {
+  for (const [name, thing] of made) {
+    if (things.has(name) || !scenery?.rules) {
+      thing.dispose();
+      continue;
+    }
+    stage.scene.add(thing.object);
+    things.set(name, { made: thing, count: -1 });
+  }
+}
+
+// Moves the world on by the frame's `tick.dt`, while a scene is on and something is in it.
+function stepWorld(tick) {
+  let any = false;
+  if (scenery?.rules) {
+    for (const name of OBJECTS) {
+      const count = inUse(values, name) ? values[name] : 0;
+      // Nothing is built while a new look waits to be put on: it may bring the thing made
+      // ahead, or a new scene with rules of its own.
+      const thing = things.get(name) ?? (count > 0 && !staleLook ? buildThing(name) : null);
+      if (!thing?.made) continue;
+      if (thing.count !== count) {
+        thing.made.setCount(count);
+        thing.count = count;
+      }
+      if (count > 0) any = true;
+    }
+  }
+  // Once the last thing has gone, the world is stepped once more, so the dark patches
+  // under things go with them.
+  const step = any || stepping;
+  stepping = any;
+  if (dots) dots.visible = step;
+  if (!step) return;
+  surface.update({
+    rising: values.rising,
+    faces,
+    smoothing: findEntry('line', values.line).surface ?? null,
+    apron: scenery.ridge?.apron ?? 0,
+    ebb: scenery.ridge?.ebb ?? 0,
+    ground: scenery.rules.ground ?? null,
+    dent: ripples.at,
+  });
+  ripples.step(tick.dt);
+  world.step(tick.dt);
+  for (const { made } of things.values()) made?.frame(tick);
+  if (showSurface) drawDots();
+}
+
+// Draws every point of the surface as a dot.
+function drawDots() {
+  const all = surface.dots();
+  if (!dots || dots.geometry.attributes.position.count < all.length) {
+    if (dots) {
+      stage.scene.remove(dots);
+      dots.geometry.dispose();
+    } else {
+      // Drawn with the depth of what is drawn, so a dot under the metal is hidden by it and one
+      // on it shows through in specks.
+      const material = new PointsNodeMaterial();
+      material.colorNode = vec3(1, 0.1, 0.6);
+      dots = new Points(undefined, material);
+      dots.frustumCulled = false;
+      surroundings.leaveOut(dots);
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(new Float32Array(Math.max(all.length, 1) * 3 * 2), 3));
+    dots.geometry = geometry;
+    stage.scene.add(dots);
+  }
+  const position = dots.geometry.attributes.position;
+  all.forEach((p, i) => position.setXYZ(i, p[0], p[1], p[2]));
+  position.needsUpdate = true;
+  dots.geometry.setDrawRange(0, all.length);
 }
 
 // ---- the next look, made ahead --------------------------------------------------------
@@ -641,15 +840,20 @@ let preparing = null;
 // The chain of filters of a look just put on from `ahead`, for applyFilters(): `{ chain }`.
 let chainAhead = null;
 
-const SLOT_OF = { shape: 'shape', line: 'line', tint: 'tint', backdrop: 'backdrop', filter: 'filter', filter2: 'filter' };
-// What a look is made from: its six entries, and whether it is built for a light background.
-const lookKey = (of, light) => [...Object.keys(SLOT_OF).map((name) => findEntry(SLOT_OF[name], of[name]).name), light].join(' ');
+const SLOT_OF = { scene: 'scene', shape: 'shape', line: 'line', tint: 'tint', backdrop: 'backdrop', filter: 'filter', filter2: 'filter' };
+// What a look is made from: its seven entries, the objects it has on, and whether it is
+// built for a light background.
+const lookKey = (of, light) => [...Object.keys(SLOT_OF).map((name) => findEntry(SLOT_OF[name], of[name]).name), thingsOn(of).join('+') || '-', light].join(' ');
 const lightOf = (colour) => (0.2126 * colour.r + 0.7152 * colour.g + 0.0722 * colour.b > 0.18 ? 1 : 0);
 
+// Lets go of what was made ahead for a look that is not put on: its scene or backdrop,
+// ridge, chain and the objects made for it. The world, and the things in use, are not its.
 function letGo(parts) {
   parts.behind.dispose();
   parts.ridge.dispose();
   stage.dropFilters(parts.chain);
+  for (const thing of parts.things.values()) thing.dispose();
+  parts.things.clear();
 }
 
 // The parts of the look made ahead, if it is ready and is the look `key` asks for.
@@ -671,7 +875,9 @@ function dropAhead() {
 
 // Makes the look that `after` describes (every setting as it will be) and starts
 // compiling it. `plan` is the change it is made for.
-function makeAhead(plan, after) {
+function makeAhead(plan, given) {
+  // As set() will leave them: in a scene, only what it takes.
+  const after = fitted(given);
   const gradient = findGradient(findPalette(after.palette), after.colours);
   // A look may be built differently for a light background and a dark one.
   const light = lightOf(shared.background.value.clone().set(gradient.background));
@@ -682,12 +888,23 @@ function makeAhead(plan, after) {
   try {
     made.parts = stage.atFullSize(() => {
       const look = { shape: findEntry('shape', after.shape), line: findEntry('line', after.line), tint: findEntry('tint', after.tint) };
-      const behind = backdrop.make(findEntry('backdrop', after.backdrop));
+      const behind = makeBehind(after);
       let ridged = null;
       try {
         ridged = mesh.makeLook(ridgeLook(look, behind));
         const chain = stage.makeFilters([findEntry('filter', after.filter), findEntry('filter', after.filter2)], { ...shared, ground: behind.groundAt });
-        return { behind, ridge: ridged, chain };
+        // The objects it will have on that are not built already, kept out of the scene
+        // until the look is put on. The things in use belong to the scene that is on, so
+        // a look in another scene has every one of its own made.
+        const objects = new Map();
+        if (behind.rules) {
+          for (const name of thingsOn(after)) {
+            if (after.scene === worldScene && things.has(name)) continue;
+            const thing = makeThing(name, behind);
+            if (thing) objects.set(name, thing);
+          }
+        }
+        return { behind, ridge: ridged, chain, things: objects };
       } catch (error) {
         behind.dispose();
         ridged?.dispose();
@@ -703,7 +920,13 @@ function makeAhead(plan, after) {
   }
   const { parts } = made;
   made.busy = true;
-  preparing = stage.prepare([parts.behind.group, parts.ridge.group], parts.chain, (tick) => parts.behind.frame(tick)).then(
+  // Its objects are compiled with the rest, and the pictures of the surroundings drawn once
+  // with them in place, which compiles the plain finishes those pictures draw them in.
+  const groups = [parts.behind.group, parts.ridge.group, ...[...parts.things.values()].map((thing) => thing.object)];
+  preparing = stage.prepare(groups, parts.chain, (tick) => {
+    parts.behind.frame(tick);
+    surroundings.frame(tick.camera);
+  }).then(
     () => { made.ready = true; },
     (error) => { log(`a look could not be compiled ahead: ${error && error.message}`); },
   ).finally(() => {
@@ -814,8 +1037,9 @@ function remember() {
 function pickRoll(given = null) {
   const still = lockedNames(locked);
   const names = (wild ? ROLLED_WILD : ROLLED).filter((name) => !still.has(name));
-  let next = given ?? roll(Math.random, wild);
-  while (names.every((name) => next[name] === values[name])) next = roll(Math.random, wild);
+  const held = Object.fromEntries([...still].map((name) => [name, values[name]]));
+  let next = given ?? roll(Math.random, wild, held);
+  while (names.every((name) => next[name] === values[name])) next = roll(Math.random, wild, held);
   return { names, next, still };
 }
 
@@ -1459,12 +1683,19 @@ const pace = createPace();
 // the canvas, which wipes it, so it is made before a frame is drawn rather than after.
 let scaleDue = null;
 
+// Once the camera is where this frame sees from: its uniforms, then the surroundings
+// pictures, which are drawn from it.
+function placed(camera) {
+  shared.updateCamera(camera);
+  surroundings.frame(camera);
+}
+
 function frame(stamp) {
   if (waiting.size > 0) applyWaiting();
   if (turned.size > 0) applyTurned();
   if (frozen) {
     // A resize wipes the canvas, so the held picture is drawn again as it was when held.
-    if (stage.takeResized()) stage.render(lastStamp, shared.updateCamera);
+    if (stage.takeResized()) stage.render(lastStamp, placed);
     return;
   }
   const idle = capture.kind === 'none';
@@ -1508,15 +1739,16 @@ function frame(stamp) {
   // What each part of the look is told once a frame.
   const palette = findPalette(values.palette);
   const tick = { seconds, dt, heard: sounding, shared, values, camera: stage.camera, palette, gradient: findGradient(palette, values.colours), setColours };
-  for (const entry of looking) entry.frame?.(tick);
+  for (const entry of looking) entry?.frame?.(tick);
   for (const entry of filtering) entry.frame?.(tick);
   mesh.frame(ridge, tick);
+  stepWorld(tick);
   // A shape that travels says where the camera should keep looking.
   stage.setLead(looking[0]?.lead?.() ?? null);
   backdrop.frame(tick);
   stage.frameFilters(tick);
   // The camera's uniforms are written once it has moved for this frame.
-  stage.render(stamp, shared.updateCamera);
+  stage.render(stamp, placed);
   recorder.frame(stamp / 1000);
   stats.paints += 1;
   const share = document.visibilityState === 'visible' ? pace.feed(step * 1000) : null;
@@ -1611,7 +1843,12 @@ function start() {
     fit: stage.fit,
     shared,
   });
-  backdrop = createBackdrop({ scene: stage.scene, shared, resolution: stage.resolution, pixelRatio: stage.pixelRatio, renderer: stage.renderer });
+  surroundings = createSurroundings({ renderer: stage.renderer, scene: stage.scene });
+  surface = createSurface(shared.ridge);
+  ripples = createRipples();
+  world = createWorld({ surface, ripples });
+  Object.assign(more, { surroundings, world, ripples });
+  backdrop = createBackdrop({ scene: stage.scene, shared, resolution: stage.resolution, pixelRatio: stage.pixelRatio, renderer: stage.renderer, more });
   stage.scene.add(mesh.object);
   applyLook();
   applyFilters();
@@ -1743,5 +1980,5 @@ function start() {
   stage.renderer.setAnimationLoop(frame);
 
   // A hook for checking the page from a console.
-  window.pulsr = { ring, ridge, stats, stage, mesh, shared, values, set, panel, lookAhead: () => ahead, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
+  window.pulsr = { ring, ridge, stats, stage, surroundings, world, surface, ripples, things, mesh, shared, values, set, panel, lookAhead: () => ahead, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
 }

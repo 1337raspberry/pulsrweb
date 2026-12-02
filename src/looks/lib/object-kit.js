@@ -1,0 +1,229 @@
+// What the things in a scene are made from: a shiny finish lit by the scene's key light and
+// showing what is round it, a set of copies of one thing drawn together, and the rhythm
+// that drops things into the scene and takes them out again.
+//
+// An object entry is handed `o`: the shared context (with `shared` itself, whose `light` is
+// 1 on a light background), the world its bodies live in, the surface they stand on, the
+// rings, the scene's `rules`, its key `light` (`{ direction, colour }`), and the all-round
+// capture's `reflect` and `reader` (see scene/surroundings.js).
+import { InstancedMesh, Matrix4, MeshBasicNodeMaterial, Quaternion, Vector3 } from 'three/webgpu';
+import { cameraPosition, clamp, dot, float, mix, normalWorld, normalize, positionWorld, reflect, select, vec3 } from 'three/tsl';
+import { calmSky } from './line-metal.js';
+
+// How tight the key light's spark is on a shiny thing, and how bright.
+const SPARK_POWER = 60;
+const SPARK = 0.9;
+// How much of what is round it plastic shows head on, and how much more at a glance.
+const SHEEN = 0.08;
+const SHEEN_EDGE = 0.6;
+// How dark the side of a thing turned from the light is.
+const SHADOWED = 0.3;
+
+// A shiny finish in the colour node `colour`: plastic at a `gloss` of 0, lit by the key
+// light and with a sheen of the sky; chrome at 1, showing the all-round capture of what is
+// round it and tinted by `colour`. `plain` is the same finish without the capture, to be
+// drawn while a picture of the surroundings is taken; at a gloss of 0 the finish never
+// reads the capture, and `plain` is `material` itself.
+export function shiny(o, { colour, gloss = 0 }) {
+  const key = normalize(vec3(o.light.direction.x, o.light.direction.y, o.light.direction.z));
+  const lit = vec3(o.light.colour.r, o.light.colour.g, o.light.colour.b);
+  const n = normalize(normalWorld);
+  const eye = normalize(cameraPosition.sub(positionWorld));
+  const ndv = clamp(dot(n, eye), 0, 1);
+  const bounce = reflect(eye.negate(), n);
+  const glance = float(1).sub(ndv);
+  // Where the capture holds nothing, the sky.
+  const room = calmSky(o.shared, bounce);
+  const spark = vec3(dot(bounce, key).max(0).pow(SPARK_POWER).mul(SPARK)).mul(lit);
+  const facing = dot(n, key).mul(0.5).add(0.5);
+  const plastic = (around) => colour.mul(lit).mul(mix(SHADOWED, 1.05, facing.mul(facing))).add(around.mul(glance.pow(4).mul(SHEEN_EDGE).add(SHEEN))).add(spark);
+  const chrome = (around) => around.mul(mix(colour, vec3(1), glance.pow(5))).add(spark);
+  const finish = (around) => {
+    if (gloss <= 0) return plastic(around);
+    if (gloss >= 1) return chrome(around);
+    return mix(plastic(around), chrome(around), gloss);
+  };
+  const made = (around) => {
+    const m = new MeshBasicNodeMaterial();
+    m.colorNode = finish(around);
+    return m;
+  };
+  if (gloss <= 0) {
+    const material = made(room);
+    return { material, plain: material };
+  }
+  // A thing that shows the all-round capture is left out of it, or it would show itself; it
+  // is still drawn in the level mirror, which is seen from below the ground.
+  const plain = made(room);
+  plain.opacityNode = select(cameraPosition.y.greaterThan(o.rules?.ground ?? 0), float(0), float(1));
+  plain.alphaTest = 0.5;
+  return { material: made(o.reflect({ n, room })), plain };
+}
+
+// Up to `most` copies of `geometry` in the finish `shine` (from `shiny`), drawn as one
+// mesh. `put(i, at, turn, scale)` places copy `i`: `at` any `{ x, y, z }`, `turn` a
+// quaternion as an array or a Quaternion. `show(n)` draws the first `n`.
+export function copies(o, geometry, shine, most) {
+  const mesh = new InstancedMesh(geometry, shine.material, most);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  // A finish that reads the capture is drawn plain while the capture is taken.
+  const unread = shine.plain !== shine.material ? o.reader(mesh, shine.plain) : null;
+  const matrix = new Matrix4();
+  const where = new Vector3();
+  const turned = new Quaternion();
+  const size = new Vector3();
+  function put(i, at, turn, scale) {
+    where.set(at.x, at.y, at.z);
+    if (Array.isArray(turn)) turned.fromArray(turn);
+    else turned.copy(turn);
+    size.setScalar(Math.max(scale, 0));
+    mesh.setMatrixAt(i, matrix.compose(where, turned, size));
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  return {
+    mesh,
+    put,
+    show: (n) => { mesh.count = Math.min(Math.max(n, 0), most); },
+    dispose() {
+      unread?.();
+      geometry.dispose();
+      shine.material.dispose();
+      if (shine.plain !== shine.material) shine.plain.dispose();
+      mesh.dispose();
+    },
+  };
+}
+
+// Where across the ridge the loudest band is, in world x, followed slowly so that what
+// heads for it does not dart about. Gives back a function of the time since it was last
+// asked, in seconds.
+export function loudest(o, { follow = 0.8, reach = 0.7 } = {}) {
+  let x = 0;
+  return (dt) => {
+    const target = (o.signals.peakAt.value - 0.5) * o.ridge.WIDTH * reach;
+    x += (target - x) * Math.min(dt * follow, 1);
+    return x;
+  };
+}
+
+// The height of the ridge's surface at the world x, z, or the scene's ground off it.
+export const heightAt = (o, x, z) => o.surface.heightOn(0, x / o.ridge.WIDTH + 0.5, z) ?? o.rules?.ground ?? 0;
+
+// A body below the ground by more than this is lost, and is sent back up.
+export const LOST_BELOW = 9;
+// Moving slower than this, in world units a second, a body is at rest.
+const RESTING = 2.5;
+// How long a body takes to shrink out of the scene, in seconds.
+const SHRINK = 0.4;
+// Dropped from this high over the surface, and up to this much higher.
+const DROP_HEIGHT = 9;
+const DROP_SPREAD = 5;
+// Dropped this far either side of the loudest band, and over this share of the ridge's
+// depth from its near end.
+const DROP_ACROSS = 2;
+const DROP_FROM = 0.08;
+const DROP_DEPTH = 0.5;
+// How strong a beat has to be to drop something on it.
+const BEAT = 0.8;
+
+// The rhythm things are dropped to. `bodies` is a list of `{ body }`, each a world body
+// of the entry's; a body waiting to be dropped is kept `sunk`, frozen out of the world.
+// On a beat, or every `every` seconds without one, and never sooner than `gap` after the
+// last, the body that has waited longest is dropped from above the loudest band; with none
+// waiting, the one longest at rest for `stay` seconds or more shrinks out of the scene to
+// wait its turn again. Anything gone under the liquid or lost below the ground waits too.
+// Each item's `shown` says how much of its size is drawn, 0 to 1. Gives back a function
+// of the frame's tick.
+export function dropper(o, bodies, { every = 2.4, gap = 0.6, stay = 7 } = {}) {
+  const band = loudest(o);
+  let since = 0;
+  let clock = 0;
+  for (const item of bodies) Object.assign(item, { shown: 0, waited: 0, rested: 0, leaving: 0 });
+  const wait = (item) => {
+    item.body.sunk = true;
+    item.waited = clock;
+    item.leaving = 0;
+  };
+  for (const item of bodies) wait(item);
+
+  function drop(item, x) {
+    const { body } = item;
+    const { near, far } = o.surface.reach();
+    body.x = x + (Math.random() - 0.5) * 2 * DROP_ACROSS;
+    body.z = near + (far - near) * (DROP_FROM + Math.random() * DROP_DEPTH);
+    body.y = heightAt(o, body.x, body.z) + DROP_HEIGHT + Math.random() * DROP_SPREAD;
+    body.vx = (Math.random() - 0.5) * 2;
+    body.vy = -2;
+    body.vz = (Math.random() - 0.5) * 2;
+    new Quaternion().random().toArray(body.q);
+    body.sunk = false;
+    item.rested = 0;
+    item.leaving = 0;
+  }
+
+  return (tick) => {
+    const { dt } = tick;
+    if (!(dt > 0)) return;
+    clock += dt;
+    since += dt;
+    const x = band(dt);
+    const ground = o.rules?.ground ?? 0;
+    for (const item of bodies) {
+      const { body } = item;
+      if (!body.live) {
+        if (!body.sunk) wait(item);
+      } else if (!body.sunk) {
+        if (body.y < ground - LOST_BELOW) wait(item);
+        else if (item.leaving > 0) {
+          item.leaving += dt / SHRINK;
+          if (item.leaving >= 1) wait(item);
+        } else if (Math.hypot(body.vx, body.vy, body.vz) < RESTING) item.rested += dt;
+        else item.rested = 0;
+      }
+      item.shown = body.live && !body.sunk ? 1 - Math.min(item.leaving, 1) : 0;
+    }
+    if (since < gap || !((o.signals.beat.value ?? 0) > BEAT || since > every)) return;
+    since = 0;
+    const live = bodies.filter((item) => item.body.live);
+    const waiting = live.filter((item) => item.body.sunk).sort((a, b) => a.waited - b.waited)[0];
+    if (waiting) {
+      drop(waiting, x);
+      return;
+    }
+    const oldest = live.filter((item) => !item.leaving && item.rested >= stay).sort((a, b) => b.rested - a.rested)[0];
+    if (oldest) oldest.leaving = 1e-3;
+  };
+}
+
+// Things of one kind, dropped by `dropper`: a copy of `geometry` in the finish `shine` for
+// each of `sizes`, each a ball to the world of radius `radiusOf(size)`, as heavy as that
+// ball's volume, bouncing back by `bounce`. Drawn at `size` times how much of it is shown.
+// Gives back what an object entry's build gives.
+export function dropped(o, geometry, shine, sizes, { radiusOf = (size) => size, bounce = 0.5 } = {}) {
+  const drawn = copies(o, geometry, shine, sizes.length);
+  const items = sizes.map((size) => {
+    const radius = radiusOf(size);
+    const body = o.world.add({ radius, mass: radius ** 3, bounce });
+    body.live = false;
+    return { body, size };
+  });
+  const drop = dropper(o, items);
+  return {
+    object: drawn.mesh,
+    // Shows the first `n`; the bodies of the rest leave the world until shown again.
+    setCount(n) {
+      const count = Math.min(Math.max(Math.round(n), 0), sizes.length);
+      items.forEach((item, i) => { item.body.live = i < count; });
+      drawn.show(count);
+    },
+    frame(tick) {
+      drop(tick);
+      items.forEach((item, i) => drawn.put(i, item.body, item.body.q, item.size * item.shown));
+    },
+    dispose() {
+      for (const item of items) o.world.remove(item.body);
+      drawn.dispose();
+    },
+  };
+}

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { ROLLED, ROLLED_WILD, roll, rollView } from '../src/roll.js';
-import { PRESET_COLOURS, SETTINGS, defaults } from '../src/settings.js';
+import { OBJECTS, PRESET_COLOURS, SETTINGS, defaults, fitted } from '../src/settings.js';
 import { findPalette } from '../src/palettes.js';
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
@@ -22,7 +22,7 @@ const many = (count, seed = 1) => {
 };
 
 test('a roll sets the look and the colours, and nothing else', () => {
-  expect(ROLLED).toEqual(['preset', 'shape', 'line', 'tint', 'backdrop', 'filter', 'filter2', 'palette', 'colours', 'peak', 'speed', 'rows']);
+  expect(ROLLED).toEqual(['preset', 'scene', 'shape', 'line', 'tint', 'backdrop', 'filter', 'filter2', 'palette', 'colours', 'peak', 'speed', 'rows', ...OBJECTS]);
   for (const look of many(200)) expect(Object.keys(look)).toEqual(ROLLED);
   // Of the sliders only the three main ones move: none of those under `more`, and how the
   // ridge answers the music above all.
@@ -42,7 +42,7 @@ test('every value rolled is one the options offer', () => {
   }
 });
 
-test('entries that belong to one scene are never rolled', () => {
+test('entries that belong to one preset are never rolled', () => {
   for (const look of many(2000)) {
     expect(look.backdrop).not.toBe('spreadsheet');
     for (const filter of ['plotarea', 'teletext']) {
@@ -71,7 +71,8 @@ test('two rolls in three take a usual shape, which makes every shape about as li
   for (const name of usual) expect(byName.shape.choices, name).toContain(name);
   const strange = byName.shape.choices.filter((name) => !usual.includes(name));
   expect(strange.length).toBeGreaterThan(0);
-  const looks = many(8000);
+  // A scene takes the shapes it lists, so the shares hold for the rolls with none.
+  const looks = many(10000).filter((look) => look.scene === 'none');
   const share = (names) => looks.filter((look) => names.includes(look.shape)).length / looks.length;
   expect(share(usual)).toBeGreaterThan(0.63);
   expect(share(usual)).toBeLessThan(0.71);
@@ -125,7 +126,7 @@ test('a roll starts from one of the three plain presets, the immersive one three
     const [low, high] = preset === 'immersive' ? [0.71, 0.79] : [0.095, 0.155];
     expect(share, preset).toBeGreaterThan(low);
     expect(share, preset).toBeLessThan(high);
-    // None of them is a scene, which would bring a look and colours of its own.
+    // None of them is a whole look, which would bring colours of its own.
     expect(PRESET_COLOURS[preset], preset).toBeUndefined();
     for (const name of ['shape', 'line', 'tint', 'backdrop', 'filter', 'filter2']) {
       expect(defaults(preset)[name], `${preset} ${name}`).toBe(defaults()[name]);
@@ -226,10 +227,12 @@ test('a wild roll reaches the whole of every slider, yet leaves most near the pr
 
 test('a wild roll puts any entry in any slot, with no leaning to the plain ones', () => {
   const looks = manyWild(6000);
-  const share = (name, value) => looks.filter((look) => look[name] === value).length / looks.length;
-  expect(share('shape', 'flat')).toBeLessThan(0.15);
-  expect(share('filter', 'none')).toBeLessThan(0.1);
-  expect(share('backdrop', 'plain')).toBeLessThan(0.12);
+  const share = (name, value, among = looks) => among.filter((look) => look[name] === value).length / among.length;
+  // A scene takes the shapes and skies it lists, so these hold for the rolls with none.
+  const plain = looks.filter((look) => look.scene === 'none');
+  expect(share('shape', 'flat', plain)).toBeLessThan(0.15);
+  expect(share('filter', 'none', plain)).toBeLessThan(0.1);
+  expect(share('backdrop', 'plain', plain)).toBeLessThan(0.12);
   // Two heavy filters at once can come up, as a plain roll never allows.
   expect(looks.some((look) => look.filter === 'kaleido' && look.filter2 === 'tty')).toBe(true);
   expect(new Set(looks.map((look) => look.filter2)).size).toBe(byName.filter.choices.filter((choice) => !['plotarea', 'teletext'].includes(choice)).length);
@@ -243,6 +246,34 @@ test('a plain roll is as it was beside a wild one', () => {
   expect(Object.keys(roll(seeded(5), false))).toEqual(ROLLED);
   expect(roll(seeded(5))).toEqual(roll(seeded(5), false));
   expect(manyWild(10, 4)).toEqual(manyWild(10, 4));
+});
+
+test('some rolls land in a scene, and stay within what it takes', () => {
+  const random = seeded(7);
+  const looks = Array.from({ length: 4000 }, () => roll(random));
+  const scenic = looks.filter((look) => look.scene !== 'none');
+  expect(scenic.length / looks.length).toBeGreaterThan(0.15);
+  expect(scenic.length / looks.length).toBeLessThan(0.25);
+  for (const look of looks) {
+    expect(fitted({ ...defaults(look.preset), ...look })).toMatchObject(look);
+    for (const name of OBJECTS) {
+      expect(Number.isInteger(look[name])).toBe(true);
+      expect(look[name]).toBeGreaterThanOrEqual(0);
+      expect(look[name]).toBeLessThanOrEqual(byName[name].max);
+      if (look.scene === 'none') expect(look[name]).toBe(0);
+    }
+  }
+  expect(scenic.some((look) => OBJECTS.some((name) => look[name] > 0))).toBe(true);
+  expect(scenic.some((look) => OBJECTS.every((name) => look[name] === 0))).toBe(true);
+});
+test('a roll respects what is locked', () => {
+  const random = seeded(11);
+  for (let i = 0; i < 500; i++) {
+    expect(roll(random, false, { scene: 'sea' }).scene).toBe('sea');
+    expect(roll(random, false, { scene: 'none' }).scene).toBe('none');
+    expect(roll(random, true, { shape: 'galaxy' }).scene).toBe('none');
+    expect(roll(random, false, { line: 'petrol' }).scene).toMatch(/^(none|sea)$/);
+  }
 });
 
 test('the camera is sent to either side, in and out, and its target a little way off', () => {

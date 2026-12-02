@@ -24,9 +24,5 @@ import clay from './clay.js';
 import drip from './drip.js';
 import mercury from './mercury.js';
 import petrol from './petrol.js';
-// THROWAWAY: a spike, offered by the dev server only.
-import bathtime from './bathtime.js';
 
-const spikes = import.meta.env?.DEV && import.meta.env.MODE !== 'test' ? [bathtime] : [];
-
-export default [solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip, mercury, petrol, ...spikes];
+export default [solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip, mercury, petrol];

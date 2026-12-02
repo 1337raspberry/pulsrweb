@@ -4,8 +4,11 @@ import line from './line/index.js';
 import tint from './tint/index.js';
 import backdrop from './backdrop/index.js';
 import filter from './filter/index.js';
+// A look may also stand the ridge in a scene, with objects in it.
+import scene from './scene/index.js';
+import object from './object/index.js';
 
-export const SLOTS = { shape, line, tint, backdrop, filter };
+export const SLOTS = { shape, line, tint, backdrop, filter, scene, object };
 
 // The entry of `slot` called `name`, or the slot's first.
 export function findEntry(slot, name) {

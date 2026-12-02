@@ -5,7 +5,7 @@
 // the ridge into a drawing; everything else through the `fov` setting. Moving between
 // them keeps the framing, so the ridge holds its size while its depth opens up.
 
-import { Color, Group, PerspectiveCamera, RenderPipeline, Scene, Vector2, Vector3, WebGPURenderer } from 'three/webgpu';
+import { Color, Group, PerspectiveCamera, RTTNode, RenderPipeline, Scene, Vector2, Vector3, WebGPURenderer } from 'three/webgpu';
 import { pass, rtt, screenUV, uniform, vec4 } from 'three/tsl';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { WIDTH } from './ridge-mesh.js';
@@ -52,6 +52,29 @@ const MOST_MOVE_STEP = 1 / 30;
 const LEAD_SECONDS = 0.25;
 // The most a look is drawn ahead of time to have all it needs compiled.
 const MOST_REHEARSALS = 4;
+
+// A picture drawn into a texture (`rtt`) is drawn with a material of its own, handed the
+// context of the material that first read it. That context carries the reader's own vertex
+// stage (`position`, `clipSpace` and the functions that set them up), which the picture's
+// material sets up again for itself before anything reads them, so they change nothing in
+// its shader. They do cost: each time the picture's material is built, its context is
+// walked node by node, a shared node once for every way it is reached, and the vertex stage
+// of a reader such as the sea is a graph walked a hundred thousand times over. They are
+// left out of the picture's context.
+//
+// This works round how three itself hands the context on: the shared context a picture's
+// material is given carries the reader's vertex stage. It reaches into fields three keeps
+// to itself (`_quadMesh` and its material's `contextNode`), as they are in three 0.187, so
+// it is worth checking again on an upgrade. Should those fields be renamed it does nothing,
+// rather than throw, and the cost comes back.
+const READER_ONLY = ['setupNormal', 'setupPositionView', 'setupModelViewProjection', 'position', 'clipSpace'];
+const rttSetup = RTTNode.prototype.setup;
+RTTNode.prototype.setup = function setup(builder) {
+  const result = rttSetup.call(this, builder);
+  const shared = this._quadMesh?.material?.contextNode?.value;
+  if (shared) for (const key of READER_ONLY) delete shared[key];
+  return result;
+};
 
 // Starts the renderer on `canvas`; rejects if neither backend starts. `onLost(info)` is
 // called if the graphics device or context is lost later, after which nothing draws.
@@ -696,6 +719,9 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     } catch (error) {
       failure = error;
     }
+    // What the rehearsal drew may have taken the place of this frame's own pictures of the
+    // surroundings, which are drawn again for the frame's picture.
+    if (tried?.before && placed) placed(camera);
     if (chain) chain.pipeline.render();
     else renderer.render(scene, camera);
     try {

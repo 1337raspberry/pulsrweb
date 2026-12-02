@@ -1,0 +1,153 @@
+import { describe, expect, test } from 'vitest';
+import { createSurface } from '../src/scene/surface.js';
+import flat from '../src/looks/shape/flat.js';
+import { METAL_SURFACE } from '../src/looks/lib/line-metal.js';
+
+// A made-up ridge with the members the surface reads from `shared.ridge`.
+const POINTS = 5;
+const ridgeOf = ({ rows = 4, phase = 0.5, flow = 0, level = 1, capacity = 8 } = {}) => {
+  const data = new Float32Array((capacity + 1) * POINTS).fill(level);
+  return {
+    points: POINTS, capacity, texture: { image: { data } }, newest: { value: 0 }, phase: { value: phase },
+    u: { rows: { value: rows }, spacing: { value: 1 }, peak: { value: 0.1 }, depthScale: { value: 1 }, trench: { value: 0 }, flow: { value: flow } },
+    WIDTH: 16, HEIGHT: 10, LEAD: 6.4, EMERGE: 0.1, LIVE_FULL: 0.7,
+  };
+};
+const FLAT = flat.faces({ WIDTH: 16 });
+
+// The texture row history row `k` is read from (0 is the live row).
+const textureRow = (ridge, k) => (k === 0 ? 0 : ((ridge.newest.value - (k - 1) + ridge.capacity) % ridge.capacity) + 1);
+const setRow = (ridge, k, level) => ridge.texture.image.data.fill(level, textureRow(ridge, k) * POINTS, (textureRow(ridge, k) + 1) * POINTS);
+
+const made = (ridgeOptions = {}, updateOptions = {}) => {
+  const ridge = ridgeOf(ridgeOptions);
+  const surface = createSurface(ridge);
+  surface.update({ rising: false, faces: FLAT, ...updateOptions });
+  return { ridge, surface };
+};
+
+describe('flat', () => {
+  test('a level ridge stands at its peak everywhere', () => {
+    const { surface } = made();
+    expect(surface.heightOn(0, 0.5, 0)).toBeCloseTo(1, 6);
+    expect(surface.heightOn(0, 0.25, -1.3)).toBeCloseTo(1, 6);
+  });
+
+  test('a sphere resting on level ground is pushed straight up', () => {
+    const { surface } = made();
+    const hit = surface.touch([0, 1.2, 0], 0.5);
+    expect(hit.depth).toBeCloseTo(0.3, 6);
+    expect(hit.normal[0]).toBeCloseTo(0, 6);
+    expect(hit.normal[1]).toBeCloseTo(1, 6);
+    expect(hit.normal[2]).toBeCloseTo(0, 6);
+    expect(hit.height).toBeCloseTo(1, 6);
+    expect(hit.calm).toBe(false);
+    expect(surface.touch([0, 2, 0], 0.5)).toBeNull();
+  });
+
+  test('off the side there is nothing, unless there is level ground', () => {
+    expect(made().surface.touch([9, 0.2, 0], 0.5)).toBeNull();
+    const hit = made({}, { ground: 0 }).surface.touch([9, 0.2, 0], 0.5);
+    expect(hit.calm).toBe(true);
+    expect(hit.depth).toBeCloseTo(0.3, 6);
+    expect(hit.normal).toEqual([0, 1, 0]);
+  });
+
+  test('rows stand where the ridge draws them', () => {
+    const ridge = ridgeOf();
+    setRow(ridge, 2, 0);
+    const surface = createSurface(ridge);
+    surface.update({ rising: false, faces: FLAT });
+    // History row 1 at z = -0.5, row 2 at -1.5: halfway between, halfway down.
+    expect(surface.heightOn(0, 0.5, -0.5)).toBeCloseTo(1, 6);
+    expect(surface.heightOn(0, 0.5, -1.5)).toBeCloseTo(0, 6);
+    expect(surface.heightOn(0, 0.5, -1.0)).toBeCloseTo(0.5, 6);
+  });
+
+  test('the reach runs from the live row to the oldest, and forward when rising', () => {
+    const ridge = ridgeOf();
+    const surface = createSurface(ridge);
+    surface.update({ rising: false, faces: FLAT });
+    expect(surface.reach()).toEqual({ near: 0, far: -2.5 });
+    surface.update({ rising: true, faces: FLAT });
+    expect(surface.reach().near).toBeCloseTo(0.5, 6);
+  });
+
+  test('just after a cut the newest history row is not drawn', () => {
+    const ridge = ridgeOf({ phase: 0.05 });
+    setRow(ridge, 1, 0);
+    const surface = createSurface(ridge);
+    surface.update({ rising: false, faces: FLAT });
+    expect(surface.heightOn(0, 0.5, -0.02)).toBeCloseTo(1, 6);
+  });
+
+  test('flowing towards, the live row is furthest and flat', () => {
+    const { surface } = made({ flow: 1 });
+    const { near, far } = surface.reach();
+    expect(near).toBeCloseTo(5.9, 6);
+    expect(far).toBeCloseTo(3.4, 6);
+    expect(surface.heightOn(0, 0.5, 3.4)).toBeCloseTo(0, 6);
+  });
+
+  test('on a slope the way out leans down the slope', () => {
+    const ridge = ridgeOf({ level: 0 });
+    setRow(ridge, 0, 1);
+    const surface = createSurface(ridge);
+    surface.update({ rising: false, faces: FLAT });
+    const { normal } = surface.touch([0, 0.9, -0.25], 0.5);
+    expect(normal[2]).toBeLessThan(0);
+    expect(Math.hypot(...normal)).toBeCloseTo(1, 6);
+  });
+
+  test('the metal smooths a lone peak into its neighbours', () => {
+    const ridge = ridgeOf({ level: 0 });
+    const data = ridge.texture.image.data;
+    for (let row = 0; row <= ridge.capacity; row++) data[row * POINTS + 2] = 1;
+    const surface = createSurface(ridge);
+    surface.update({ rising: false, faces: FLAT, smoothing: METAL_SURFACE });
+    expect(surface.heightOn(0, 0.5, -1.5)).toBeLessThan(1);
+    expect(surface.heightOn(0, 0.25, -1.5)).toBeGreaterThan(0);
+    expect(surface.heightOn(0, 0.75, -1.5)).toBeGreaterThan(0);
+  });
+
+  test('an apron lies in front of the live row, calm at its edge', () => {
+    const { surface } = made({}, { smoothing: METAL_SURFACE, apron: 2 });
+    expect(surface.reach().near).toBeCloseTo(2, 6);
+    expect(surface.heightOn(0, 0.5, 2)).toBeCloseTo(0, 6);
+    const plain = made({}, { smoothing: { blur: METAL_SURFACE.blur, across: true }, apron: 2 }).surface;
+    expect(plain.reach().near).toBeCloseTo(0, 6);
+  });
+
+  test('an ebb brings the far end down to level', () => {
+    expect(made({}, { smoothing: METAL_SURFACE }).surface.heightOn(0, 0.5, -2.5)).toBeCloseTo(1, 6);
+    const { surface } = made({}, { smoothing: METAL_SURFACE, ebb: 2 });
+    expect(surface.heightOn(0, 0.5, -2.5)).toBeCloseTo(0, 6);
+    // Near the camera nothing changes.
+    expect(surface.heightOn(0, 0.5, 0)).toBeCloseTo(1, 6);
+  });
+
+  test('a dent is added to every height', () => {
+    const ridge = ridgeOf();
+    setRow(ridge, 2, 0);
+    const surface = createSurface(ridge);
+    const places = [[0.5, 0], [0.1, -0.7], [0.9, -1.5], [0.3, -2.5]];
+    surface.update({ rising: false, faces: FLAT });
+    const before = places.map(([a, z]) => surface.heightOn(0, a, z));
+    surface.update({ rising: false, faces: FLAT, dent: () => 0.25 });
+    places.forEach(([a, z], i) => expect(surface.heightOn(0, a, z)).toBeCloseTo(before[i] + 0.25, 6));
+  });
+
+  test('off the face there is no height', () => {
+    const { surface } = made();
+    expect(surface.heightOn(0, 1.1, -1)).toBeNull();
+    expect(surface.heightOn(0, 0.5, 0.5)).toBeNull();
+    expect(surface.heightOn(0, 0.5, -3)).toBeNull();
+  });
+
+  test('a dot for every point of every row drawn', () => {
+    const { surface } = made();
+    const dots = surface.dots();
+    expect(dots).toHaveLength(4 * POINTS);
+    for (const dot of dots) for (const n of dot) expect(Number.isFinite(n)).toBe(true);
+  });
+});

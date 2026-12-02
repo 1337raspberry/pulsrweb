@@ -1,0 +1,123 @@
+import { expect, test } from 'vitest';
+import { OBJECTS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse } from '../src/settings.js';
+import { SLOTS } from '../src/looks/index.js';
+import { dropper } from '../src/looks/lib/object-kit.js';
+
+test('the registries', () => {
+  expect(SLOTS.scene[0].name).toBe('none');
+  expect(SLOTS.scene.map((e) => e.name)).toContain('sea');
+  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes']);
+  // An object is a setting of its own name, so the names must not meet.
+  const names = SETTINGS.map((s) => s.name);
+  expect(new Set(names).size).toBe(names.length);
+});
+test('every name a scene lists is in the registry', () => {
+  const lists = { shapes: 'shape', lines: 'line', backdrops: 'backdrop', filters: 'filter', objects: 'object' };
+  for (const scene of SLOTS.scene) for (const [list, slot] of Object.entries(lists)) {
+    for (const name of scene[list] ?? []) expect(SLOTS[slot].map((e) => e.name), `${scene.name} ${list}`).toContain(name);
+  }
+});
+test('what a scene takes', () => {
+  expect(allowed({ scene: 'none' }, 'shape')).toBeNull();
+  expect(allowed({ scene: 'sea' }, 'line')).toEqual(['mercury', 'petrol']);
+  expect(allowed({ scene: 'sea' }, 'filter')).toBeNull();
+  expect(allowed({ scene: 'sea' }, 'tint')).toBeNull();
+  const sea = fitted({ ...defaults('immersive'), scene: 'sea', shape: 'galaxy', line: 'zap', backdrop: 'aurora' });
+  expect([sea.shape, sea.line, sea.backdrop]).toEqual(['flat', 'mercury', 'plain']);
+  const kept = fitted({ ...defaults('immersive'), scene: 'sea', line: 'petrol', backdrop: 'dusk' });
+  expect([kept.line, kept.backdrop]).toEqual(['petrol', 'dusk']);
+  expect(fitted({ ...defaults(), shape: 'galaxy' }).shape).toBe('galaxy');
+});
+test('what is in use', () => {
+  const base = defaults('immersive');
+  expect(inUse({ ...base, scene: 'none' }, 'ducks')).toBe(false);
+  expect(inUse({ ...base, scene: 'none' }, 'backdrop')).toBe(true);
+  expect(inUse({ ...base, scene: 'sea', shape: 'flat' }, 'backdrop')).toBe(true);
+});
+test('the things in bathtime are in use on the flat ridge, and not on a shape with no faces', () => {
+  expect(inUse({ ...defaults('bathtime') }, 'ducks')).toBe(true);
+  expect(inUse({ ...defaults('bathtime') }, 'balls')).toBe(true);
+  expect(inUse({ ...defaults('bathtime'), shape: 'galaxy' }, 'ducks')).toBe(false);
+});
+test('links', () => {
+  expect(decode('scene=sea&shape=galaxy&line=zap&ducks=5').values).toEqual({ scene: 'sea', ducks: 5 });
+  expect(decode('scene=nonsense&ducks=99').values).toEqual({ ducks: 8 });
+  expect(decode('shape=galaxy&ducks=3').values).toEqual({ shape: 'galaxy', ducks: 3 });
+  expect(encode({ ...defaults(), scene: 'sea', ducks: 5 })).toBe('scene=sea&ducks=5');
+});
+
+// A stand-in for what an object entry is handed: a level surface 16 wide, and the sound's
+// signals, which the test moves by hand.
+const handed = () => ({
+  signals: { peakAt: { value: 0.5 }, beat: { value: 0 } },
+  ridge: { WIDTH: 16 },
+  surface: { reach: () => ({ near: 1.5, far: -19 }), heightOn: () => 0 },
+  rules: { ground: 0 },
+});
+const bodyOf = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, q: [0, 0, 0, 1], live: true, sunk: false });
+const run = (frame, seconds, dt = 0.05) => {
+  for (let t = 0; t < seconds - 1e-9; t += dt) frame({ dt });
+};
+
+test('the dropper drops one thing at a time, on a beat or after a while without one', () => {
+  const o = handed();
+  const items = [{ body: bodyOf() }, { body: bodyOf() }, { body: bodyOf() }];
+  const frame = dropper(o, items);
+  // Everything waits to be dropped, frozen out of the world.
+  expect(items.every((item) => item.body.sunk && item.shown === 0)).toBe(true);
+  run(frame, 2.3);
+  expect(items.filter((item) => !item.body.sunk)).toHaveLength(0);
+  run(frame, 0.2);
+  const dropped = items.filter((item) => !item.body.sunk);
+  expect(dropped).toHaveLength(1);
+  expect(dropped[0].body.y).toBeGreaterThanOrEqual(9);
+  expect(dropped[0].body.z).toBeLessThan(1.5);
+  expect(dropped[0].body.z).toBeGreaterThan(-19);
+  // A beat drops the next, but never sooner than the gap after the last.
+  o.signals.beat.value = 1;
+  run(frame, 0.5);
+  expect(items.filter((item) => !item.body.sunk)).toHaveLength(1);
+  run(frame, 0.2);
+  expect(items.filter((item) => !item.body.sunk)).toHaveLength(2);
+  frame({ dt: 0.05 });
+  expect(items.every((item) => item.shown === (item.body.sunk ? 0 : 1))).toBe(true);
+});
+
+test('the dropper sends back up what is lost, and shrinks out what has rested longest', () => {
+  const o = handed();
+  const items = [{ body: bodyOf() }, { body: bodyOf() }];
+  const frame = dropper(o, items, { every: 1, gap: 0.5, stay: 3 });
+  run(frame, 2.2);
+  expect(items.every((item) => !item.body.sunk)).toBe(true);
+  // Lost below the ground, or gone under the liquid: it waits to be dropped again.
+  items[0].body.y = -10;
+  frame({ dt: 0.05 });
+  expect(items[0].body.sunk).toBe(true);
+  run(frame, 1);
+  expect(items[0].body.sunk).toBe(false);
+  // Both come to rest; once one has rested for long enough, the next drop with nothing
+  // waiting shrinks it out of the scene, and it waits its turn again.
+  for (const item of items) item.body.y = 0.5;
+  let waited = 0;
+  let leaving = [];
+  while (!leaving.length && waited < 5) {
+    frame({ dt: 0.05 });
+    waited += 0.05;
+    leaving = items.filter((item) => item.shown < 1 && !item.body.sunk);
+  }
+  // The second has been down since before the first came back up, so it has rested longer.
+  expect(leaving).toEqual([items[1]]);
+  expect(waited).toBeGreaterThan(1.5);
+  run(frame, 0.45);
+  expect(items[1].body.sunk).toBe(true);
+  expect(items[1].shown).toBe(0);
+});
+
+test('the dropper leaves alone what is not shown', () => {
+  const items = [{ body: bodyOf() }];
+  const frame = dropper(handed(), items);
+  items[0].body.live = false;
+  run(frame, 5);
+  expect(items[0].body.sunk).toBe(true);
+  expect(items[0].shown).toBe(0);
+});

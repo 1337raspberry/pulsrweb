@@ -4,7 +4,7 @@
 // and performing: the bank of kept looks, what a random look leaves alone and how often
 // the look changes by itself, and what a controller or a control surface is tied to.
 import { Pane } from 'tweakpane';
-import { SETTINGS } from '../settings.js';
+import { SETTINGS, allowed, inUse } from '../settings.js';
 import { LOCKS } from '../roll.js';
 import { AUTO_EVERY, AUTO_MODES, AUTO_UNITS } from '../auto.js';
 import { targets } from '../control/targets.js';
@@ -46,10 +46,11 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
     label.addEventListener('pointerleave', () => { bubble.hidden = true; });
   }
 
-  function bind(parent, s, index) {
+  // `only`, if given, is the choices to offer in place of the setting's own.
+  function bind(parent, s, index, only = null) {
     const params = { label: s.label, index };
     if (s.kind === 'number') Object.assign(params, { min: s.min, max: s.max, step: s.step });
-    const choices = s.choices ?? s.choicesFor?.(model.palette);
+    const choices = only ?? s.choices ?? s.choicesFor?.(model.palette);
     if (choices) params.options = choices.map((c) => ({ text: c, value: c }));
     const binding = parent.addBinding(model, s.name, params).on('change', (event) => {
       if (!refreshing) onChange(s.name, event.value);
@@ -67,9 +68,30 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
 
   const basics = SETTINGS.filter((s) => s.group === 'basic');
   const bindings = new Map(basics.map((s) => [s.name, bind(pane, s)]));
-  // What a look is put together from, one list per slot.
+  // What a look is put together from, one list per slot. In a scene each list offers only
+  // what the scene takes; `offered` is what each was last built with, null for all of it.
   const look = pane.addFolder({ title: 'look', expanded: true });
-  for (const s of SETTINGS.filter((x) => x.group === 'look')) bind(look, s);
+  const parts = SETTINGS.filter((x) => x.group === 'look');
+  const offered = new Map(parts.map((s) => [s.name, allowed(model, s.name)]));
+  const lookBindings = new Map(parts.map((s) => [s.name, bind(look, s, undefined, offered.get(s.name))]));
+  // How many of each thing are in the scene.
+  const objectsFolder = look.addFolder({ title: 'objects', expanded: true });
+  const objectBindings = new Map(SETTINGS.filter((x) => x.group === 'objects').map((s) => [s.name, bind(objectsFolder, s)]));
+  // A list whose choices the scene has changed is built again with only those; what is out
+  // of use is greyed.
+  function showLimits() {
+    parts.forEach((s, i) => {
+      const only = allowed(model, s.name);
+      if (String(only) !== String(offered.get(s.name))) {
+        look.remove(lookBindings.get(s.name));
+        lookBindings.set(s.name, bind(look, s, i, only));
+        offered.set(s.name, only);
+      }
+    });
+    lookBindings.get('backdrop').disabled = !inUse(model, 'backdrop');
+    for (const [name, binding] of objectBindings) binding.disabled = !inUse(model, name);
+  }
+  showLimits();
   // Not part of a look: how far the R key's roll of a random one goes.
   const rolling = { wild: false };
   const wilder = pane.addBinding(rolling, 'wild', { label: 'even more random' }).on('change', (event) => onWild(event.value));
@@ -256,6 +278,7 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
         bindings.set('colours', bind(pane, COLOURS, basics.indexOf(COLOURS)));
         listed = model.palette;
       }
+      showLimits();
       pane.refresh();
     } finally {
       refreshing = false;
