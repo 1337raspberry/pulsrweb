@@ -110,6 +110,17 @@ describe('flat', () => {
     expect(surface.heightOn(0, 0.75, -1.5)).toBeGreaterThan(0);
   });
 
+  test('a step past 1 smooths a peak with points that far apart', () => {
+    const ridge = ridgeOf({ level: 0 });
+    const data = ridge.texture.image.data;
+    for (let row = 0; row <= ridge.capacity; row++) data[row * POINTS + 2] = 1;
+    const surface = createSurface(ridge);
+    surface.update({ rising: false, faces: FLAT, smoothing: { ...METAL_SURFACE, step: 2 } });
+    // Two points from the peak it is felt; one point from it, not at all.
+    expect(surface.heightOn(0, 0, -1.5)).toBeGreaterThan(0);
+    expect(surface.heightOn(0, 0.25, -1.5)).toBeCloseTo(0, 6);
+  });
+
   test('an apron lies in front of the live row, calm at its edge', () => {
     const { surface } = made({}, { smoothing: METAL_SURFACE, apron: 2 });
     expect(surface.reach().near).toBeCloseTo(2, 6);

@@ -176,7 +176,7 @@ const SHRINK = 0.4;
 const DROP_HEIGHT = 9;
 const DROP_SPREAD = 5;
 // Dropped this far either side of the loudest band, and over this share of the ridge's
-// depth from its near end.
+// depth from its near end, unless the scene's rules say where (`drop: { from, depth }`).
 const DROP_ACROSS = 2;
 const DROP_FROM = 0.08;
 const DROP_DEPTH = 0.5;
@@ -207,7 +207,8 @@ export function dropper(o, bodies, { every = 2.4, gap = 0.6, stay = 7 } = {}) {
     const { body } = item;
     const { near, far } = o.surface.reach();
     body.x = x + (Math.random() - 0.5) * 2 * DROP_ACROSS;
-    body.z = near + (far - near) * (DROP_FROM + Math.random() * DROP_DEPTH);
+    const { from = DROP_FROM, depth = DROP_DEPTH } = o.rules?.drop ?? {};
+    body.z = near + (far - near) * (from + Math.random() * depth);
     body.y = heightAt(o, body.x, body.z) + DROP_HEIGHT + Math.random() * DROP_SPREAD;
     body.vx = (Math.random() - 0.5) * 2;
     body.vy = -2;

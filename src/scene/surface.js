@@ -8,7 +8,7 @@
 // (as `row.z`). A shape that can be solid lists the flat patches (faces) it lays that
 // layout over in the world; see `faces` in src/looks/shape/flat.js.
 
-import { APRON_CALM, APRON_LEAST, APRON_REACH } from '../looks/lib/line-metal.js';
+import { APRON_CALM, APRON_LEAST, APRON_REACH } from '../looks/lib/line-sheet.js';
 
 const clamp01 = (x) => Math.min(Math.max(x, 0), 1);
 
@@ -144,6 +144,7 @@ export function createSurface(ridge) {
 
     const blur = smoothing?.blur ?? [1];
     const half = (blur.length - 1) / 2;
+    const step = smoothing?.step ?? 1;
     const total = blur.reduce((sum, w) => sum + w, 0) || 1;
     const across = !!smoothing?.across;
     while (heights.length < faces.length) heights.push(null);
@@ -160,7 +161,7 @@ export function createSurface(ridge) {
         for (let i = 0; i < points; i++) raw[i] = data[base + (fold ? fold[i] : i)] * walls[i];
         for (let i = 0; i < points; i++) {
           let sum = 0;
-          for (let j = 0; j < blur.length; j++) sum += raw[Math.min(Math.max(i + j - half, 0), points - 1)] * blur[j];
+          for (let j = 0; j < blur.length; j++) sum += raw[Math.min(Math.max(i + (j - half) * step, 0), points - 1)] * blur[j];
           into[i] = (sum / total) * row.scale;
         }
       }

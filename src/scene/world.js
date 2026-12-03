@@ -4,6 +4,14 @@
 // is clear), and how far it reaches (`reach()`). Where a body lands on liquid it sends a
 // ring through it, and each body darkens the surface under it (`shade`).
 //
+// The rules of the place say how things behave in it: `gravity`, in world units a second
+// squared; whether the surface is `liquid`; `bounds(reach)`, the walls that keep things in;
+// and `pull(reach)`, a point that whatever is on solid ground is drawn towards, as if the
+// ground dipped a little there: `{ x, z, by, within }`, the point, how hard it draws, in
+// world units a second squared, and how near the point, in world units, the pull begins
+// to ease to nothing. Each of the last two is handed the surface's reach, and may be left
+// out.
+//
 // What a body is for, and where it goes when it is lost, is left to whatever added it:
 // the world only moves it.
 import { Vector4 } from 'three/webgpu';
@@ -72,7 +80,9 @@ function turn(q, [ax, ay, az], angle) {
 }
 
 export function createWorld({ surface, ripples }) {
-  let rules = { gravity: 26, liquid: false, bounds: null };
+  let rules = { gravity: 26, liquid: false, bounds: null, pull: null };
+  // Where the rules' pull draws things this step, or null.
+  let towards = null;
   const bodies = [];
   // What the world remembers of each body between steps: its spin; where it was and the
   // height of the surface under it when that was last measured, and when; how fast the
@@ -98,8 +108,8 @@ export function createWorld({ surface, ripples }) {
     count.value = n;
   };
 
-  function setRules({ gravity = 26, liquid = false, bounds = null } = {}) {
-    rules = { gravity, liquid, bounds };
+  function setRules({ gravity = 26, liquid = false, bounds = null, pull = null } = {}) {
+    rules = { gravity, liquid, bounds, pull };
   }
 
   function add({ radius, mass = 1, bounce = 0.5, buoyant = false }) {
@@ -226,6 +236,17 @@ export function createWorld({ surface, ripples }) {
     b.x += nx * out;
     b.y += ny * out;
     b.z += nz * out;
+    // On the ground it is drawn towards the point the rules pull to.
+    if (towards) {
+      const dx = towards.x - b.x;
+      const dz = towards.z - b.z;
+      const far = Math.hypot(dx, dz);
+      if (far > 1e-6) {
+        const gain = (towards.by * Math.min(far / towards.within, 1) * dt) / far;
+        b.vx += dx * gain;
+        b.vz += dz * gain;
+      }
+    }
     const rub = Math.exp(-RUB * dt);
     b.vx *= rub;
     b.vz *= rub;
@@ -327,6 +348,7 @@ export function createWorld({ surface, ripples }) {
     calls++;
 
     const walls = rules.bounds ? rules.bounds(surface.reach()) : null;
+    towards = rules.pull ? rules.pull(surface.reach()) : null;
     const moving = [];
     for (const b of bodies) {
       const k = kept.get(b);

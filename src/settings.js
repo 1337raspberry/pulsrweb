@@ -14,7 +14,7 @@ export const PRESETS = [
   'division', 'immersive', 'closeup',
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
   'lido', 'nightcall', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'plasmaball', 'slinky',
-  'bathtime',
+  'bathtime', 'bliss',
 ];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -248,6 +248,12 @@ const PRESET_VALUES = {
     ...IMMERSIVE, scene: 'sea', line: 'mercury', backdrop: 'dusk', rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
     ducks: 5, balls: 3,
   },
+  // Green downs under a clear sky, the music raising hills in the lawn, with chrome balls
+  // dropped on the beat to roll about on it.
+  bliss: {
+    ...IMMERSIVE, scene: 'hills', line: 'turf', backdrop: 'summer', peak: 0.45, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
+    balls: 6,
+  },
   // A tower of lit windows, the history climbing its sides.
   highrise: { ...IMMERSIVE, shape: 'totem', line: 'skyline', filter: 'glowup' },
   // A spreadsheet of the spectrum's figures, with the ridge as an area chart floating over it.
@@ -288,6 +294,7 @@ export const PRESET_COLOURS = {
   vlookup: { palette: 'catppuccin', colours: 'latte blue-pink' },
   p100: { palette: 'greyscale', colours: 'white' },
   bathtime: { palette: 'catppuccin', colours: 'latte mauve-peach' },
+  bliss: { palette: 'solarized', colours: 'light blue-green' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
@@ -312,6 +319,7 @@ export const LAYOUTS = {
   vlookup: { sleeve: false, framing: 14.8, target: [0, 3.47, -2.5] },
   p100: { sleeve: false, framing: 9, target: [0, 2.5, -6] },
   bathtime: { sleeve: false, framing: 12.7 },
+  bliss: { sleeve: false, framing: 12.7 },
 };
 
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));

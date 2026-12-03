@@ -3,12 +3,14 @@
 // What a scene takes is listed by slot, the first of each list being what the scene opens
 // with; a slot with no list takes anything, except the backdrop, which a scene without a
 // list of them has none of. `rules` are how things behave in it: the pull of gravity,
-// whether the ground is a liquid that things float on, the ground's height, and the walls
-// that keep things in.
+// whether the ground is a liquid that things float on, the ground's height, the walls
+// that keep things in and, in a scene that has one, a place its ground draws things to
+// (see scene/world.js).
 import { Color, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Vector3 } from 'three/webgpu';
-import { cameraPosition, exp, length, mix, normalize, positionView, positionWorld, screenUV, smoothstep, vec2, vec3, vec4 } from 'three/tsl';
+import { cameraPosition, length, mix, normalize, positionView, positionWorld, screenUV, smoothstep, vec2, vec3 } from 'three/tsl';
 import { dither } from '../lib/backdrop-kit.js';
 import { KEY, calmMetal, calmSky } from '../lib/line-metal.js';
+import { airOver, horizonOf, paintedSky } from '../lib/scene-kit.js';
 
 // How far past what it looks at the camera sees, in world units: far enough that the sea
 // runs almost to the horizon from any height. And how far the sea reaches from the middle
@@ -26,9 +28,7 @@ const FADE_FROM = 0.55;
 const FADE_TO = 0.97;
 // The haze over the sea: none nearer than this, in world units from the camera, then
 // thickening with distance, to all but this share of what it will ever be in this much further.
-const HAZE_FROM = 150;
-const HAZE_REACH = 400;
-const HAZE_LEFT = 1 / Math.E;
+const HAZE = { from: 150, reach: 400, left: 1 / Math.E };
 // The air's colour over a far thing is the sky's behind it, read this many sizes down the
 // sky's smaller copies, so that a sun behind the thing does not show through it.
 const HAZE_BLUR = 5;
@@ -59,7 +59,7 @@ export default {
   name: 'sea',
   shapes: ['flat'],
   lines: ['mercury', 'petrol'],
-  objects: ['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'sparks'],
+  objects: ['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands'],
   backdrops: ['plain', 'dusk', 'daydream', 'retrosun', 'smokies', 'gasgiant', 'eclipse', 'aurora', 'stargazer', 'nebula', 'glyphfall', 'cinders'],
   rules: {
     gravity: 26,
@@ -79,17 +79,10 @@ export default {
     const place = () => surroundings.place({ centre: CENTRE, level: GROUND, dome });
     place();
 
-    // The height on the screen, 0 at the bottom and 1 at the top, of the level horizon as
-    // the camera sees it this frame: where a level direction straight ahead lands.
-    const ahead = s.camera.world.mul(vec4(0, 0, -1, 0)).xyz;
-    const level = vec3(ahead.x, 0, ahead.z).normalize();
-    const seen = s.camera.viewProjection.mul(vec4(level, 0));
-    const horizon = seen.y.div(seen.w).mul(0.5).add(0.5);
-
     // Under no dome, the sea paints a sky of its own: the palette's background, lifting to
     // a pale band along the horizon. `at` is a screen point, 0 to 1 from the bottom left.
-    const pale = mix(mix(s.background, mix(s.stops[1], vec3(1), 0.5), BAND_LIFT), mix(s.background, vec3(1), 0.55), s.light);
-    const skyAt = (at) => mix(s.background, pale, exp(at.y.sub(horizon).div(BAND).pow(2).negate()));
+    const horizon = horizonOf(s);
+    const skyAt = paintedSky(s, horizon, { band: BAND, lift: BAND_LIFT });
     // What is behind this pixel, and the sky a level surface with the normal `n` mirrors
     // at it: the dome as it is seen from under the sea's level, or the painted sky at the
     // pixel flipped about the horizon.
@@ -119,14 +112,13 @@ export default {
     const distant = smoothstep(s.camera.far.mul(FADE_FROM), s.camera.far.mul(FADE_TO), depth);
     // The air between: far off, whatever is on the sea goes over to what is behind it, so
     // the sea meets the sky in a haze, not a line.
-    const haze = exp(depth.sub(HAZE_FROM).max(0).div(HAZE_REACH).mul(Math.log(HAZE_LEFT))).oneMinus();
+    const haze = airOver(depth, HAZE);
     const hazed = (colour) => mix(colour, behind, haze);
     // The same air for a thing standing far off in the scene, as any camera sees it: the
     // thing goes over to the sky along the line it is seen by.
     const air = (colour) => {
       const away = positionWorld.sub(cameraPosition);
-      const thick = exp(length(away).sub(HAZE_FROM).max(0).div(HAZE_REACH).mul(Math.log(HAZE_LEFT))).oneMinus();
-      return mix(colour, skyAlong(normalize(away), HAZE_BLUR), thick);
+      return mix(colour, skyAlong(normalize(away), HAZE_BLUR), airOver(length(away), HAZE));
     };
     const ring = (x, z) => ripples.node(x, z);
     const h = ring(positionWorld.x, positionWorld.z);

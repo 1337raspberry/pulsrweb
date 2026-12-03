@@ -3,5 +3,6 @@
 // sky and things in them.
 import none from './none.js';
 import sea from './sea.js';
+import hills from './hills.js';
 
-export default [none, sea];
+export default [none, sea, hills];

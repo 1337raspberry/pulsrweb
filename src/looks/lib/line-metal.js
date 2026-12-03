@@ -1,30 +1,16 @@
-// The ridge as one sheet of liquid metal, for line styles: a skin joins every row to the
-// next, smooth across the joins, and mirrors a made-up studio (or the backdrop's picture,
-// where there is one). The material follows the liquid metal of Adam Chernick's Codevember
-// 2026 "Melt" (MIT): a room of lights brighter than white, a Fresnel tint, and a thin film
-// of oil as a second finish.
-import { DoubleSide, Group, InstancedMesh, MeshBasicNodeMaterial } from 'three/webgpu';
+// The ridge as one sheet of liquid metal, for line styles: the ridge's sheet (line-sheet.js)
+// mirroring a made-up studio (or the backdrop's picture, where there is one). The material
+// follows the liquid metal of Adam Chernick's Codevember 2026 "Melt" (MIT): a room of
+// lights brighter than white, a Fresnel tint, and a thin film of oil as a second finish.
 import {
-  abs, cameraPosition, cameraViewMatrix, clamp, cos, cross, dFdx, dFdy, dot, exp, float, instanceIndex, int, max, min, mix, modelWorldMatrix, normalize, positionGeometry, reflect, round,
-  select, sin, smoothstep, varying, vec2, vec3, vec4,
+  abs, cameraPosition, cameraViewMatrix, clamp, cos, cross, dFdx, dFdy, dot, exp, float, mix, modelWorldMatrix, normalize, reflect, select, sin, smoothstep, vec2, vec3, vec4,
 } from 'three/tsl';
-import { BLUR, signal, smoothLevel } from './line-kit.js';
-import { flatSheet, meshOver, rowsOver } from './metal-views.js';
+import { signal } from './line-kit.js';
+import { SHEET_SURFACE, sheetSkin } from './line-sheet.js';
 import { swellAt } from './swell.js';
 
-// As the ridge colours its rows: the share of a row's rise that reaches the last stop.
-const GRADIENT_TOP = 0.6;
-// In an apron: how many rows forward a point of level 1 reaches before it has sunk into
-// the calm, and how many the lowest does.
-export const APRON_REACH = 6;
-export const APRON_LEAST = 0.75;
-// The apron's rows nearest its front edge that always lie calm, so the sheet is level where
-// it ends and meets whatever it lies on without a crease.
-export const APRON_CALM = 4;
-// The smoothing the sheet gives its levels, for the ridge's surface worked out in ordinary
-// code (scene/surface.js): the blur along a row that `smoothLevel` applies, each row then
-// averaged 1-2-1 with the rows either side, and the scene's apron and ebb honoured.
-export const METAL_SURFACE = { blur: BLUR, across: true, apron: true };
+// The smoothing the metal's sheet gives its levels.
+export const METAL_SURFACE = SHEET_SURFACE;
 // Where the key light stands, in the world, and the softbox, high over the far end.
 export const KEY = [-0.3, 0.85, -0.45];
 const BOX = [0, 0.95, -0.3];
@@ -127,24 +113,10 @@ export const calmSky = (c, d) => {
   return mix(c.background, pale, exp(d.y.div(SKY_BAND).pow(2).negate()));
 };
 
-// How much of its height a row keeps under an ebb of `ebb` rows at the far end: 1 clear of
-// the ebb, easing to 0 at the far end, so the furthest row drawn is level. As `ebbAt` in
-// scene/surface.js, which the two must agree with: `depth` is the row's as `rowAt` has it,
-// `shown` how many rows are drawn, `away` whether rows flow away from the camera.
-const ebbOf = (depth, shown, away, ebb) => {
-  const beyond = select(away, shown.sub(2).sub(depth), depth);
-  const t = clamp(beyond.div(ebb), 0, 1);
-  return t.mul(t).mul(float(3).sub(t.mul(2)));
-};
-
-// What a line style gives back to be the metal. `film` lays the film of oil over it.
+// What a line style gives back to be the metal: the ridge's sheet (see line-sheet.js) in
+// liquid metal. `film` lays the film of oil over it.
 //
-// In a scene, `c.scene` may change the sheet (each is optional):
-// - `apron`: how many rows' depth of calm metal lies in front of the live row, the live
-//   row's peaks rounded off into it, so the ridge rises out of the sheet rather than ending
-//   in a cut face. Only where the rows flow away from the camera.
-// - `ebb`: how many rows at the far end ease down to level, so the sheet sinks into the
-//   ground there instead of fading away.
+// In a scene, `c.scene` may change the metal, besides the sheet's form (each is optional):
 // - `mirror({ n, room })`: what the sheet shows of its surroundings from its normal `n` and
 //   what it would show otherwise, `room`; the sheet's `plain` material is then the same
 //   sheet without it, and `reader(mesh, plain)` is told of each sheet that reads it. A
@@ -154,86 +126,8 @@ const ebbOf = (depth, shown, away, ebb) => {
 // - `haze(colour)`: the sheet's colour as the air between shows it, far from the camera.
 // - `sky(d)`: what the scene's sky shows along the direction `d`, from anywhere: what the
 //   sheet mirrors, wherever it is not level enough to mirror what stands over it.
-export function metalSkin(c, { film = false } = {}) {
-  // The sheet may be put on in another view, for inspecting it (see metal-views.js).
-  const view = c.inspect?.sheet ?? 'metal';
-  if (view === 'lines') return {};
-  const { apron = 0, ebb = 0, mirror = null, shade: shadow = null, reader = null, haze = null, sky = null } = c.scene ?? {};
-  const last = c.points - 1;
-  const A = apron;
-  const away = c.u.flow.lessThan(0.5);
-  // For a moment after a cut the ridge hides its newest history row: the sheet then runs
-  // from the live row straight to the one after, and the hidden row's own strip folds away.
-  const hidden = c.rowAt(int(1)).shown.not();
-  const end = max(int(round(c.u.rows)).sub(1), 0);
-  const nextOf = (k) => min(select(k.equal(0).and(hidden), int(2), k.add(1)), end);
-  const prevOf = (k) => max(select(k.equal(2).and(hidden), int(0), k.sub(1)), 0);
-  // The sheet's level at point `j` of row `k`: the row's own, smoothed along it and with
-  // the rows either side, so neither the grain along a row nor the step from one row to
-  // the next leaves a crease.
-  // The sheet's own rows, counted from its front edge: the apron's first, `A` of them, each
-  // the live row moved a row's depth further forward and sunk further, then the ridge's.
-  // Flowing towards the camera the apron's strips fold away and the live row is the edge.
-  const nextV = (v) => select(v.lessThan(A), v.add(1), nextOf(v.sub(A)).add(A));
-  const before = (v) => (A ? select(away, max(v.sub(1), 0), int(A)) : max(v.sub(1), 0));
-  const prevV = (v) => select(v.lessThanEqual(A), before(v), prevOf(max(v.sub(A), 0)).add(A));
-  const rowOf = (v) => {
-    const r = c.rowAt(max(v.sub(A), 0));
-    return A ? { ...r, z: r.z.add(float(max(int(A).sub(v), 0)).mul(c.u.spacing)) } : r;
-  };
-  // In the apron each point of the live row has a rounded front of its own, reaching
-  // further forward the higher it stands, so a peak is as steep in front as at its sides
-  // and the rest of the apron lies calm.
-  const along = (v, j) => {
-    const level = smoothLevel(c, j, 1, c.rowAt(max(v.sub(A), 0)));
-    if (!A) return level;
-    const ahead = float(max(int(A).sub(v), 0));
-    const t = clamp(ahead.div(min(level.mul(APRON_REACH).add(APRON_LEAST), Math.max(A - APRON_CALM, 1))), 0, 1);
-    const front = t.mul(t).oneMinus();
-    return level.mul(front).mul(front);
-  };
-  // How much of its height the sheet keeps at its row `v`, under the ebb.
-  const drawn = max(round(c.u.rows), 1);
-  const kept = (v) => ebbOf(rowOf(v).depth, drawn, away, ebb);
-  const mixed = (v, j) => along(prevV(v), j).add(along(v, j).mul(2)).add(along(nextV(v), j)).div(4);
-  const sheetLevel = (v, j) => (ebb > 0 ? mixed(v, j).mul(kept(v)) : mixed(v, j));
-  const levelAt = (k, j) => sheetLevel(k.add(A), j);
-  const point = (v, j) => {
-    const r = rowOf(v);
-    return c.place(c.alongAt(j), sheetLevel(v, j).mul(r.rise), r);
-  };
-
-  // Each instance joins row `k` (its top edge) to the next (its bottom edge). A vertex
-  // takes its normal from its neighbours along its row and from the rows either side of
-  // it, so the two strips that meet at a row agree there.
-  const top = positionGeometry.y.greaterThan(0);
-  const strip = int(instanceIndex);
-  const gone = strip.equal(A + 1).and(hidden).or(strip.lessThan(A).and(away.not()));
-  const k = select(top, strip, nextV(strip)).toVar();
-  const i = c.index;
-  const r = rowOf(k);
-  const level = sheetLevel(k, i).toVar();
-  const here = c.place(c.alongAt(i), level.mul(r.rise), r).toVar();
-  const run = point(k, min(i.add(1), last)).sub(point(k, max(i.sub(1), 0)));
-  const across = point(prevV(k), i).sub(point(nextV(k), i));
-  const crossed = cross(across, run);
-  // Where two rows stand in one place there is no slope to read: the shape's own up.
-  const lifted = c.place(c.alongAt(i), level.mul(r.rise).add(0.05), r).sub(here);
-  const normal = modelWorldMatrix.mul(vec4(select(crossed.length().lessThan(1e-7), lifted, crossed), 0)).xyz.normalize();
-  const world = modelWorldMatrix.mul(vec4(here, 1)).xyz;
-
-  const material = new MeshBasicNodeMaterial({ side: DoubleSide });
-  material.positionNode = select(gone, vec3(0), here);
-
-  const vNormal = varying(normal);
-  const vWorld = varying(world);
-  // The point's level, how strongly its row is drawn, and how near and how far it is. A row
-  // in the ebb sinks rather than fades: it is drawn more strongly the further it has sunk.
-  const told = varying(vec4(level, ebb > 0 ? mix(1, r.fade, kept(k)) : r.fade, r.near, r.far));
-  const age = varying(r.age);
-  const height = told.x;
-  const fade = told.y;
-  const tint = c.tintOf({ t: clamp(height.div(GRADIENT_TOP), 0, 1), height, fade, age, near: told.z, far: told.w });
+export const metalSkin = (c, { film = false } = {}) => sheetSkin(c, ({ normal: vNormal, world: vWorld, height, fade, tint }) => {
+  const { mirror = null, shade: shadow = null, haze = null, sky = null } = c.scene ?? {};
 
   // The surface at this pixel as an eye at `from` sees it: the sheet's normal, rippled a
   // little as liquid is, more with the bass, and turned to face the eye; what it mirrors,
@@ -277,48 +171,6 @@ export function metalSkin(c, { film = false } = {}) {
   // Under things standing over it, the metal darkens.
   const darkened = (colour) => (shadow ? colour.mul(mix(1, 0.3, shadow(vWorld))) : colour);
   const { n, seen, metal } = seenFrom(c.camera.position);
-  const viewed = (colour) => {
-    if (view === 'grid') return meshOver(c, colour, { strip, apron: A });
-    if (view === 'mesh') return meshOver(c, flatSheet(c, height), { strip, apron: A });
-    return colour;
-  };
-  let plain = null;
-  if (mirror) {
-    // On a sea of metal the sheet is the sea wherever it lies level, and its rows do not fade
-    // with age: they sink into the sea at the far end instead.
-    // Where it is calm, it leans as the sheet does, so a ring passing over it shows.
-    const lean = vec3(vNormal.x, 0, vNormal.z);
-    const colourOf = (look, shown, show, from) => darkened(mix(calmMetal(c, vWorld, show, { from, lean }), look.metal(shown), smoothstep(0, CALM, height)));
-    const sheet = colourOf({ metal }, mirror({ n, room: seen }), ({ n: level }) => mirror({ n: level, room: seen }), c.camera.position);
-    material.colorNode = viewed(haze ? haze(sheet) : sheet);
-    // The plain sheet is drawn for pictures of the surroundings, taken from wherever their
-    // camera is; where it lies calm it shows the scene's sky, as the sea round it does.
-    const there = seenFrom(cameraPosition);
-    plain = new MeshBasicNodeMaterial({ side: DoubleSide });
-    plain.positionNode = material.positionNode;
-    plain.colorNode = colourOf(there, there.seen, sky ? ({ bounce }) => sky(bounce) : () => there.seen, cameraPosition);
-    // The sheet is solid below its surface. Seen from under the sea's level, as its mirror
-    // sees it, only faces turned towards the eye are drawn, not the surface's underside:
-    // each face's own normal, from how the point moves across the pixel, turned upwards,
-    // says which way it faces.
-    const facing = cross(dFdx(vWorld), dFdy(vWorld));
-    const outward = select(facing.y.lessThan(0), facing.negate(), facing);
-    plain.opacityNode = select(dot(outward, cameraPosition.sub(vWorld)).lessThan(0), float(0), float(1));
-    plain.alphaTest = 0.5;
-  } else {
-    material.colorNode = viewed(mix(c.ground, darkened(metal(seen)), fade));
-  }
-
-  // One sheet for each copy of the ridge the shape draws; the shape reads which it is placing.
-  const sheets = new Group();
-  for (let copy = 0; copy < c.copies; copy++) {
-    const skin = new InstancedMesh(c.geometry, material, c.count + A);
-    skin.frustumCulled = false;
-    skin.userData.copy = copy;
-    sheets.add(skin);
-  }
-  // Each sheet that reads the mirror is made known, to be drawn plain while it is captured.
-  const unread = mirror && reader ? sheets.children.map((skin) => reader(skin, plain)) : [];
 
   // Under the sheet the rows' curtains still stand, their tops moved to meet it; the one at
   // the camera's end is the sheet's cut face, metal in shadow with the horizon's glow along
@@ -326,27 +178,33 @@ export function metalSkin(c, { film = false } = {}) {
   const face = mix(c.tint, vec3(1), 0.45).mul(mix(c.background.mul(0.2), mix(c.background, c.stops[1], 0.5).mul(0.6), c.up.pow(6)).add(0.012));
   const paleFace = mix(mix(c.background, c.ink, 0.5), mix(c.background, vec3(1), 0.5), c.up.pow(6));
   const curtain = { colour: mix(c.ground, mix(face, paleFace, c.light), c.fade) };
+  if (!mirror) return { colour: mix(c.ground, darkened(metal(seen)), fade), curtain };
+
+  // On a sea of metal the sheet is the sea wherever it lies level, and its rows do not fade
+  // with age: they sink into the sea at the far end instead.
+  // Where it is calm, it leans as the sheet does, so a ring passing over it shows.
+  const lean = vec3(vNormal.x, 0, vNormal.z);
+  const colourOf = (look, shown, show, from) => darkened(mix(calmMetal(c, vWorld, show, { from, lean }), look.metal(shown), smoothstep(0, CALM, height)));
+  const sheet = colourOf({ metal }, mirror({ n, room: seen }), ({ n: level }) => mirror({ n: level, room: seen }), c.camera.position);
+  // The plain sheet is drawn for pictures of the surroundings, taken from wherever their
+  // camera is; where it lies calm it shows the scene's sky, as the sea round it does.
+  const there = seenFrom(cameraPosition);
+  // The sheet is solid below its surface. Seen from under the sea's level, as its mirror
+  // sees it, only faces turned towards the eye are drawn, not the surface's underside:
+  // each face's own normal, from how the point moves across the pixel, turned upwards,
+  // says which way it faces.
+  const facing = cross(dFdx(vWorld), dFdy(vWorld));
+  const outward = select(facing.y.lessThan(0), facing.negate(), facing);
   // The curtains stand inside the solid sheet, where only an eye under the ridge's floor,
   // as the sea's mirror has, would see them.
-  if (mirror) {
-    const floor = modelWorldMatrix.mul(vec4(0, 0, 0, 1)).y;
-    Object.assign(curtain, { opacity: select(cameraPosition.y.lessThan(floor), float(0), float(1)), transparent: false, alphaTest: 0.5 });
-  }
+  const floor = modelWorldMatrix.mul(vec4(0, 0, 0, 1)).y;
+  Object.assign(curtain, { opacity: select(cameraPosition.y.lessThan(floor), float(0), float(1)), transparent: false, alphaTest: 0.5 });
   return {
-    line: false,
-    lift: (j) => levelAt(c.row.k, j).sub(c.row.heightAt(j)),
+    colour: haze ? haze(sheet) : sheet,
+    plain: {
+      colour: colourOf(there, there.seen, sky ? ({ bounce }) => sky(bounce) : () => there.seen, cameraPosition),
+      opacity: select(dot(outward, cameraPosition.sub(vWorld)).lessThan(0), float(0), float(1)),
+    },
     curtain,
-    extras: [...(view === 'rows' ? [rowsOver(c)] : []), {
-      object: sheets,
-      material,
-      plain,
-      setRows: (rows) => { for (const skin of sheets.children) skin.count = Math.max(rows - 1, 0) + A; },
-      dispose: () => {
-        for (const off of unread) off?.();
-        for (const skin of sheets.children) skin.dispose();
-        material.dispose();
-        plain?.dispose();
-      },
-    }],
   };
-}
+});

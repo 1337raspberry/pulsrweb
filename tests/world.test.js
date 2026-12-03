@@ -37,6 +37,33 @@ test('a dropped ball bounces and comes to rest on the surface', () => {
   expect(Math.abs(ball.vy)).toBeLessThan(0.05);
 });
 
+test('a body on the ground is drawn to the point the rules pull to, and rests there', () => {
+  const pull = ({ near, far }) => ({ x: 2, z: (near + far) / 2, by: 4, within: 3 });
+  const { world } = made(level(), { pull });
+  const body = world.add({ radius: 0.5 });
+  Object.assign(body, { x: -20, y: 0.5, z: 15 });
+  run(world, 2);
+  expect(body.vx).toBeGreaterThan(0);
+  expect(body.vz).toBeLessThan(0);
+  run(world, 60);
+  expect(Math.hypot(body.x - 2, body.z + 5)).toBeLessThan(0.2);
+  expect(Math.hypot(body.vx, body.vz)).toBeLessThan(0.1);
+});
+
+test('the pull leaves alone what is in the air, and a world without one draws nothing', () => {
+  const pull = () => ({ x: 10, z: 0, by: 4, within: 3 });
+  const { world } = made(level(), { pull, gravity: 0 });
+  const body = world.add({ radius: 0.5 });
+  body.y = 5;
+  run(world, 2);
+  expect([body.x, body.z]).toEqual([0, 0]);
+  const { world: plain } = made(level());
+  const other = plain.add({ radius: 0.5 });
+  other.y = 0.5;
+  run(plain, 2);
+  expect([other.x, other.z]).toEqual([0, 0]);
+});
+
 test('the walls hold a thrown body, whatever the steps', () => {
   const walls = { minX: -3, maxX: 3, minZ: -3, maxZ: 3 };
   const { world } = made(level(), { bounds: () => walls });

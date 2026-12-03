@@ -33,6 +33,8 @@ const MIN_FRAMING = 5;
 const MAX_FRAMING = 70;
 // The camera's clip planes sit this far either side of the target.
 const CLIP_REACH = 80;
+// The nearest the camera's near plane ever is, in world units.
+const NEAR = 0.5;
 // How long the camera takes to reach a view it is sent to, in seconds.
 const GLIDE_SECONDS = 0.35;
 // How long the lens takes between the cover's and the setting's, and between one setting
@@ -702,9 +704,11 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     if (!Number.isFinite(lead.x + lead.y + lead.z)) lead.set(0, 0, 0);
 
     // The clip planes follow the camera, so depth stays precise from far away.
-    const distance = camera.position.distanceTo(controls.target);
-    camera.near = Math.max(0.5, distance - CLIP_REACH);
     // A layout may ask to see further than that: `reach`, in world units past the target.
+    // Such a layout stands on ground that runs on under the camera, so its near plane
+    // stays close however far back the camera is.
+    const distance = camera.position.distanceTo(controls.target);
+    camera.near = laid?.reach ? NEAR : Math.max(NEAR, distance - CLIP_REACH);
     camera.far = distance + (laid?.reach ?? CLIP_REACH);
     camera.updateProjectionMatrix();
     // Drawn from where the lead carries it, and put back for the controls.

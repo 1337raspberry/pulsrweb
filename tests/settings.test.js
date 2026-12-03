@@ -8,8 +8,8 @@ import { findEntry } from '../src/looks/index.js';
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
 
-test('the table has the 54 settings', () => {
-  expect(SETTINGS.length).toBe(54);
+test('the table has the 55 settings', () => {
+  expect(SETTINGS.length).toBe(55);
   expect(byName.peak).toMatchObject({ default: 0.25, min: 0.05, max: 1.5, step: 0.01, label: 'height', group: 'basic' });
   expect(byName.gamma).toMatchObject({ group: 'more', folder: 'music reactivity' });
   expect(byName.lineWidth).toMatchObject({ label: 'line width', group: 'more', folder: 'shape' });
@@ -99,6 +99,11 @@ test('bathtime is the sea with things in it, and its link is its name alone', ()
   expect(defaults('bathtime')).toMatchObject({ scene: 'sea', line: 'mercury', ducks: 5, balls: 3, cubes: 0, rows: 200, palette: 'catppuccin', colours: 'latte mauve-peach' });
   expect(encode(defaults('bathtime'), null)).toBe('preset=bathtime');
   expect(LAYOUTS.bathtime).toEqual({ sleeve: false, framing: 12.7 });
+});
+test('bliss is the hills with things on them, and its link is its name alone', () => {
+  expect(PRESETS).toContain('bliss');
+  expect(defaults('bliss')).toMatchObject({ scene: 'hills', line: 'turf', backdrop: 'summer', balls: 6, cubes: 0, trees: 0, ducks: 0, palette: 'solarized', colours: 'light blue-green' });
+  expect(encode(defaults('bliss'), null)).toBe('preset=bliss');
 });
 
 test('a shelved preset is not offered, and a link to it opens the opening preset', () => {

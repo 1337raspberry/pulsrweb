@@ -5,8 +5,8 @@ import { dropper } from '../src/looks/lib/object-kit.js';
 
 test('the registries', () => {
   expect(SLOTS.scene[0].name).toBe('none');
-  expect(SLOTS.scene.map((e) => e.name)).toContain('sea');
-  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'sparks']);
+  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills']);
+  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'sparks']);
   // An object is a setting of its own name, so the names must not meet.
   const names = SETTINGS.map((s) => s.name);
   expect(new Set(names).size).toBe(names.length);
@@ -27,14 +27,24 @@ test('what a scene takes', () => {
   const kept = fitted({ ...defaults('immersive'), scene: 'sea', line: 'petrol', backdrop: 'dusk' });
   expect([kept.line, kept.backdrop]).toEqual(['petrol', 'dusk']);
   expect(fitted({ ...defaults(), shape: 'galaxy' }).shape).toBe('galaxy');
+  expect(allowed({ scene: 'hills' }, 'line')).toEqual(['turf']);
+  const hills = fitted({ ...defaults('bathtime'), scene: 'hills' });
+  expect([hills.shape, hills.line, hills.backdrop]).toEqual(['flat', 'turf', 'dusk']);
 });
 test('what is in use', () => {
   const base = defaults('immersive');
   expect(inUse({ ...base, scene: 'none' }, 'ducks')).toBe(false);
-  // Sparks need no scene; what stands or floats in one does.
+  // Sparks are for the ridge on its own, and no scene takes them; what stands or floats
+  // in a scene needs one.
   expect(inUse({ ...base, scene: 'none' }, 'sparks')).toBe(true);
+  expect(inUse({ ...base, scene: 'sea', shape: 'flat' }, 'sparks')).toBe(false);
+  expect(inUse({ ...base, scene: 'hills', shape: 'flat' }, 'sparks')).toBe(false);
   expect(inUse({ ...base, scene: 'none' }, 'torus')).toBe(false);
   expect(inUse({ ...base, scene: 'sea', shape: 'flat' }, 'torus')).toBe(true);
+  // Each scene has scenery of its own.
+  expect(inUse({ ...base, scene: 'hills', shape: 'flat' }, 'trees')).toBe(true);
+  expect(inUse({ ...base, scene: 'sea', shape: 'flat' }, 'trees')).toBe(false);
+  expect(inUse({ ...base, scene: 'hills', shape: 'flat' }, 'ducks')).toBe(false);
   expect(inUse({ ...base, scene: 'none' }, 'backdrop')).toBe(true);
   expect(inUse({ ...base, scene: 'sea', shape: 'flat' }, 'backdrop')).toBe(true);
 });
@@ -87,6 +97,20 @@ test('the dropper drops one thing at a time, on a beat or after a while without 
   expect(items.every((item) => item.shown === (item.body.sunk ? 0 : 1))).toBe(true);
 });
 
+test('the dropper drops where the scene says, if it says', () => {
+  const o = { ...handed(), rules: { ground: 0, drop: { from: 0.1, depth: 0.1 } } };
+  const items = Array.from({ length: 8 }, () => ({ body: bodyOf() }));
+  const frame = dropper(o, items, { every: 0.5, gap: 0.1 });
+  run(frame, 6);
+  const dropped = items.filter((item) => !item.body.sunk);
+  expect(dropped.length).toBeGreaterThan(4);
+  // The stand-in's ridge runs from 1.5 back to -19.
+  for (const { body } of dropped) {
+    expect(body.z).toBeLessThanOrEqual(1.5 - 20.5 * 0.1);
+    expect(body.z).toBeGreaterThanOrEqual(1.5 - 20.5 * 0.2);
+  }
+});
+
 test('the dropper sends back up what is lost, and shrinks out what has rested longest', () => {
   const o = handed();
   const items = [{ body: bodyOf() }, { body: bodyOf() }];
@@ -124,4 +148,18 @@ test('the dropper leaves alone what is not shown', () => {
   run(frame, 5);
   expect(items[0].body.sunk).toBe(true);
   expect(items[0].shown).toBe(0);
+});
+
+test('the hills draw what lies on the lawn to a place inside the ridge, the sea draws nothing', () => {
+  const reach = { left: -8, right: 8, near: 2, far: -70 };
+  const hills = SLOTS.scene.find((e) => e.name === 'hills');
+  const to = hills.rules.pull(reach);
+  expect(to.x).toBe(0);
+  expect(to.z).toBeLessThan(0);
+  expect(to.z).toBeGreaterThan(reach.far / 2);
+  expect(to.by).toBeGreaterThan(0);
+  expect(to.within).toBeGreaterThan(0);
+  // And things are dropped over the ridge's front, nearer than the sea drops them.
+  expect(hills.rules.drop.from + hills.rules.drop.depth).toBeLessThan(0.3);
+  expect(SLOTS.scene.find((e) => e.name === 'sea').rules.pull).toBeUndefined();
 });

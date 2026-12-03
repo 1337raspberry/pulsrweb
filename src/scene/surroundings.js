@@ -67,7 +67,8 @@ function reaches(material, targets) {
 }
 
 export function createSurroundings({ renderer, scene }) {
-  // Each registered reader: `{ mesh, plain, reads }`, `reads` naming which pictures it reads.
+  // Each registered reader: `{ mesh, plain, reads }`, `reads` naming which pictures it
+  // reads: the scene's `cube` and `mirror`, the `sky` all round and the `skyBelow`.
   const readers = new Set();
   const left = new Set();
   const centre = uniform(new Vector3(...CUBE_AT));
@@ -164,9 +165,14 @@ export function createSurroundings({ renderer, scene }) {
     const pictures = new Map();
     if (cube) pictures.set(cube.target.texture, 'cube');
     if (mirrorTarget) pictures.set(mirrorTarget.texture, 'mirror');
+    // One that reads the sky's pictures alone is no reader of the scene's.
+    if (skyCube) pictures.set(skyCube.target.texture, 'sky');
+    if (skyMirror) pictures.set(skyMirror.texture, 'skyBelow');
     const found = reaches(mesh.material, pictures);
-    // A material whose reading could not be traced is taken to read both.
-    const reads = found.size ? found : new Set(['cube', 'mirror']);
+    // A material whose reading could not be traced is taken to read them all. The walk
+    // does not see inside a function node, so a material that reads one picture there and
+    // another in plain sight would be taken to read only the one in sight.
+    const reads = found.size ? found : new Set(['cube', 'mirror', 'sky', 'skyBelow']);
     const entry = { mesh, plain, reads };
     readers.add(entry);
     return () => readers.delete(entry);
@@ -266,9 +272,11 @@ export function createSurroundings({ renderer, scene }) {
     const live = [...readers].filter((r) => inScene(r.mesh));
     const wantCube = !!cube && live.some((r) => r.reads.has('cube'));
     const wantMirror = !!mirrorTarget && live.some((r) => r.reads.has('mirror'));
-    // The sky's pictures are drawn for anything in the scene that may read them.
-    const wantSky = !!dome && live.length > 0 && !!(skyCube || skyMirror);
-    if (!wantCube && !wantMirror && !wantSky) return;
+    // The sky all round is drawn for anything in the scene that may read it, as a thing
+    // far off reads it without being a reader; the sky from below only for what reads it.
+    const wantSky = !!dome && live.length > 0 && !!skyCube;
+    const wantBelow = !!dome && !!skyMirror && live.some((r) => r.reads.has('skyBelow'));
+    if (!wantCube && !wantMirror && !wantSky && !wantBelow) return;
     const worn = live.filter((r) => r.plain).map((r) => [r.mesh, r.mesh.material]);
     for (const r of live) if (r.plain) r.mesh.material = r.plain;
     const shown = [...new Set([...left, ...live.filter((r) => !r.plain).map((r) => r.mesh)])].filter((object) => object.visible);
@@ -281,7 +289,7 @@ export function createSurroundings({ renderer, scene }) {
     renderer.autoClear = true;
     renderer.setMRT(null);
     try {
-      if (wantSky && skyCube && ++since >= SKY_EVERY) {
+      if (wantSky && ++since >= SKY_EVERY) {
         skyCube.camera.update(renderer, dome);
         since = 0;
       }
@@ -292,7 +300,7 @@ export function createSurroundings({ renderer, scene }) {
       }
       // From below the level there is nothing to mirror.
       const above = camera.position.y > level;
-      const underneath = [wantMirror && [mirrorTarget, scene, MIRROR_SCALE], wantSky && skyMirror && [skyMirror, dome, SKY_BELOW_SCALE]].filter(Boolean);
+      const underneath = [wantMirror && [mirrorTarget, scene, MIRROR_SCALE], wantBelow && [skyMirror, dome, SKY_BELOW_SCALE]].filter(Boolean);
       if (underneath.length) {
         renderer.getDrawingBufferSize(size);
         if (above) aim(camera);
