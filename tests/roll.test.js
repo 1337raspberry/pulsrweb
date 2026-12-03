@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { ROLLED, ROLLED_WILD, ROLL_MOST, roll, rollView } from '../src/roll.js';
 import { OBJECTS, PRESET_COLOURS, SETTINGS, defaults, fitted } from '../src/settings.js';
+import { SLOTS } from '../src/looks/index.js';
 import { findPalette } from '../src/palettes.js';
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
@@ -263,7 +264,7 @@ test('some rolls land in a scene, and stay within what it takes', () => {
       expect(Number.isInteger(look[name])).toBe(true);
       expect(look[name]).toBeGreaterThanOrEqual(0);
       expect(look[name]).toBeLessThanOrEqual(byName[name].max);
-      if (look.scene === 'none') expect(look[name]).toBe(0);
+      if (!SLOTS.scene.find((entry) => entry.name === look.scene).objects?.includes(name)) expect(look[name]).toBe(0);
     }
   }
   expect(scenic.some((look) => OBJECTS.some((name) => look[name] > 0))).toBe(true);

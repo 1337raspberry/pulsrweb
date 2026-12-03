@@ -8,8 +8,8 @@ import { findEntry } from '../src/looks/index.js';
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
 
-test('the table has the 47 settings', () => {
-  expect(SETTINGS.length).toBe(47);
+test('the table has the 54 settings', () => {
+  expect(SETTINGS.length).toBe(54);
   expect(byName.peak).toMatchObject({ default: 0.25, min: 0.05, max: 1.5, step: 0.01, label: 'height', group: 'basic' });
   expect(byName.gamma).toMatchObject({ group: 'more', folder: 'music reactivity' });
   expect(byName.lineWidth).toMatchObject({ label: 'line width', group: 'more', folder: 'shape' });

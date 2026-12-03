@@ -220,7 +220,7 @@ const PRESET_VALUES = {
     rows: 10, spacing: 0.6, speed: 3, lineWidth: 3, fadeCurve: 0, alpha: 1, tilt: 4, fov: 30,
   },
   // Rows born molten that cool and crust over as they go back, throwing sparks.
-  magma: { ...IMMERSIVE, line: 'sparks', tint: 'embers', backdrop: 'cinders', filter: 'glowup', peak: 0.55, tilt: 8 },
+  magma: { ...IMMERSIVE, line: 'sparks', tint: 'embers', backdrop: 'cinders', sparks: 6, filter: 'glowup', peak: 0.55, tilt: 8 },
   // Satin ribbons over the bottom of a sunlit swimming pool.
   lido: {
     ...IMMERSIVE, line: 'ribbon', tint: 'oilslick', filter: 'deepend',

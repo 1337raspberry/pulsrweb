@@ -20,7 +20,7 @@
 // (`leaveOut`). Where a picture holds nothing, its alpha is left at the 0 it was cleared to,
 // and the reader shows its own `room` there instead.
 import { Color, CubeCamera, CubeRenderTarget, HalfFloatType, LinearMipmapLinearFilter, PerspectiveCamera, Plane, RenderTarget, Vector2, Vector3, Vector4, WebGPUCoordinateSystem } from 'three/webgpu';
-import { cameraPosition, cameraViewMatrix, cubeTexture, dot, max, mix, normalize, positionWorld, reflect as bounceOff, screenUV, smoothstep, sqrt, texture, uniform, vec2, vec4 } from 'three/tsl';
+import { cameraPosition, cameraViewMatrix, cubeTexture, dot, float, max, mix, normalize, positionWorld, reflect as bounceOff, screenUV, smoothstep, sqrt, texture, uniform, vec2, vec4 } from 'three/tsl';
 
 // The all-round capture: its size in pixels a side, its clip planes, and how far off what
 // it shows is taken to be. A reflection is looked up where its ray meets a ball of that
@@ -77,6 +77,8 @@ export function createSurroundings({ renderer, scene }) {
   let mirrorCamera = null;
   // The dome that is placed, a scene of its own holding nothing else, and its two pictures.
   let dome = null;
+  // 1 while a dome is placed.
+  const domed = uniform(0);
   let skyCube = null;
   let skyMirror = null;
   let drew = false;
@@ -144,7 +146,12 @@ export function createSurroundings({ renderer, scene }) {
   }
 
   // What the dome shows along the direction `d`, from anywhere.
-  const sky = (d) => cubeTexture(skyCubeOn().target.texture, d).rgb;
+  // With `blur`, read from that many sizes down the cube's smaller copies: the sky's
+  // colour thereabouts, without what is in it.
+  const sky = (d, blur = null) => (blur === null ? cubeTexture(skyCubeOn().target.texture, d) : cubeTexture(skyCubeOn().target.texture, d, float(blur))).rgb;
+  // `under`, something read from the dome's sky, or `otherwise` while no dome is placed:
+  // for what is built under one sky and kept under the next, which may be the other kind.
+  const skyOr = (under, otherwise) => mix(otherwise, under, domed);
 
   // The sky a level surface at the mirror's height shows at this pixel, bent a little by
   // how the normal `n` leans.
@@ -178,13 +185,17 @@ export function createSurroundings({ renderer, scene }) {
     if (height !== undefined) level = height;
     if (over !== undefined && over !== dome) {
       dome = over;
+      domed.value = dome ? 1 : 0;
       since = Infinity;
     }
   }
 
   // Lets go of the dome `over`, if it is the one placed: it is about to be disposed of.
   function unplace(over) {
-    if (over && over === dome) dome = null;
+    if (over && over === dome) {
+      dome = null;
+      domed.value = 0;
+    }
   }
 
   // What place() was last told, to hand back to it.
@@ -316,6 +327,7 @@ export function createSurroundings({ renderer, scene }) {
     mirrorTarget = null;
     mirrorCamera = null;
     dome = null;
+    domed.value = 0;
     skyCube = null;
     skyMirror = null;
     readers.clear();
@@ -326,5 +338,5 @@ export function createSurroundings({ renderer, scene }) {
     held = false;
   }
 
-  return { reflect, mirror, sky, skyBelow, reader, leaveOut, place, unplace, placed, frame, busy: () => drew, dispose };
+  return { reflect, mirror, sky, skyOr, skyBelow, reader, leaveOut, place, unplace, placed, frame, busy: () => drew, dispose };
 }

@@ -6,7 +6,7 @@
 // whether the ground is a liquid that things float on, the ground's height, and the walls
 // that keep things in.
 import { Color, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Vector3 } from 'three/webgpu';
-import { cameraPosition, exp, mix, normalize, positionView, positionWorld, screenUV, smoothstep, vec2, vec3, vec4 } from 'three/tsl';
+import { cameraPosition, exp, length, mix, normalize, positionView, positionWorld, screenUV, smoothstep, vec2, vec3, vec4 } from 'three/tsl';
 import { dither } from '../lib/backdrop-kit.js';
 import { KEY, calmMetal, calmSky } from '../lib/line-metal.js';
 
@@ -29,6 +29,9 @@ const FADE_TO = 0.97;
 const HAZE_FROM = 150;
 const HAZE_REACH = 400;
 const HAZE_LEFT = 1 / Math.E;
+// The air's colour over a far thing is the sky's behind it, read this many sizes down the
+// sky's smaller copies, so that a sun behind the thing does not show through it.
+const HAZE_BLUR = 5;
 // The sky's pale band at the horizon: how high it reaches on the screen, in screens, and how
 // strongly it lifts the background.
 const BAND = 0.25;
@@ -56,7 +59,7 @@ export default {
   name: 'sea',
   shapes: ['flat'],
   lines: ['mercury', 'petrol'],
-  objects: ['ducks', 'balls', 'cubes'],
+  objects: ['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'sparks'],
   backdrops: ['plain', 'dusk', 'daydream', 'retrosun', 'smokies', 'gasgiant', 'eclipse', 'aurora', 'stargazer', 'nebula', 'glyphfall', 'cinders'],
   rules: {
     gravity: 26,
@@ -97,9 +100,11 @@ export default {
     // The sky along the direction `d`, from anywhere: for whatever mirrors it some other
     // way than a level surface does. A direction that falls below the horizon meets the
     // sea, which shows the sky as far above the horizon, a little darker.
-    const skyAlong = (d) => {
-      if (!dome) return calmSky(s, d);
-      return surroundings.sky(vec3(d.x, d.y.abs(), d.z)).mul(mix(1, SKY_IN_SEA, smoothstep(0, 0.05, d.y.negate())));
+    // Whatever asks may be kept from one sky to the next, so it is given the dome's sky
+    // while there is a dome and the painted one while there is none.
+    const skyAlong = (d, blur = null) => {
+      const domed = surroundings.sky(vec3(d.x, d.y.abs(), d.z), blur).mul(mix(1, SKY_IN_SEA, smoothstep(0, 0.05, d.y.negate())));
+      return surroundings.skyOr(domed, calmSky(s, d));
     };
 
     // The sea's mirror, and the sheet's: what is above the level, or else the sky, which on
@@ -116,6 +121,13 @@ export default {
     // the sea meets the sky in a haze, not a line.
     const haze = exp(depth.sub(HAZE_FROM).max(0).div(HAZE_REACH).mul(Math.log(HAZE_LEFT))).oneMinus();
     const hazed = (colour) => mix(colour, behind, haze);
+    // The same air for a thing standing far off in the scene, as any camera sees it: the
+    // thing goes over to the sky along the line it is seen by.
+    const air = (colour) => {
+      const away = positionWorld.sub(cameraPosition);
+      const thick = exp(length(away).sub(HAZE_FROM).max(0).div(HAZE_REACH).mul(Math.log(HAZE_LEFT))).oneMinus();
+      return mix(colour, skyAlong(normalize(away), HAZE_BLUR), thick);
+    };
     const ring = (x, z) => ripples.node(x, z);
     const h = ring(positionWorld.x, positionWorld.z);
     const lean = vec3(h.sub(ring(positionWorld.x.add(RING_STEP), positionWorld.z)), 0, h.sub(ring(positionWorld.x, positionWorld.z.add(RING_STEP)))).div(RING_STEP);
@@ -146,6 +158,7 @@ export default {
         ebb: EBB,
         mirror,
         haze: hazed,
+        air,
         sky: skyAlong,
         reflect: surroundings.reflect,
         reader: surroundings.reader,

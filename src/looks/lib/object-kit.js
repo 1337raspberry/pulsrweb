@@ -5,8 +5,9 @@
 // An object entry is handed `o`: the shared context (with `shared` itself, whose `light` is
 // 1 on a light background), the world its bodies live in, the surface they stand on, the
 // rings, the scene's `rules`, its key `light` (`{ direction, colour }`), its `sky(d)`, what
-// its sky shows along a direction, and the all-round capture's `reflect` and `reader` (see
-// scene/surroundings.js).
+// its sky shows along a direction, its `air(colour)`, a far thing's colour as the air
+// between shows it, and the all-round capture's `reflect` and `reader` (see
+// scene/surroundings.js). With no scene on there are no rules, light, sky or air.
 import { InstancedMesh, Matrix4, MeshBasicNodeMaterial, Quaternion, Vector3 } from 'three/webgpu';
 import { cameraPosition, clamp, dot, float, mix, normalWorld, normalize, positionWorld, reflect, select, vec3 } from 'three/tsl';
 import { calmSky } from './line-metal.js';
@@ -19,13 +20,19 @@ const SHEEN = 0.08;
 const SHEEN_EDGE = 0.6;
 // How dark the side of a thing turned from the light is.
 const SHADOWED = 0.3;
+// The sky as far chrome shows it: this much of it, and as much again for each unit of its
+// brightness.
+const AFAR_DEEP = 0.75;
+const AFAR_LIFT = 1.1;
 
 // A shiny finish in the colour node `colour`: plastic at a `gloss` of 0, lit by the key
 // light and with a sheen of the sky; chrome at 1, showing the all-round capture of what is
 // round it and tinted by `colour`. `plain` is the same finish without the capture, to be
 // drawn while a picture of the surroundings is taken; at a gloss of 0 the finish never
-// reads the capture, and `plain` is `material` itself.
-export function shiny(o, { colour, gloss = 0 }) {
+// reads the capture, and `plain` is `material` itself. A thing `afar` stands too far off
+// for the capture, which is taken from the middle of the ridge, to be what is round it: it
+// shows the sky alone, through the scene's air, and its `plain` is `material` too.
+export function shiny(o, { colour, gloss = 0, afar = false }) {
   const key = normalize(vec3(o.light.direction.x, o.light.direction.y, o.light.direction.z));
   const lit = vec3(o.light.colour.r, o.light.colour.g, o.light.colour.b);
   const n = normalize(normalWorld);
@@ -33,8 +40,11 @@ export function shiny(o, { colour, gloss = 0 }) {
   const ndv = clamp(dot(n, eye), 0, 1);
   const bounce = reflect(eye.negate(), n);
   const glance = float(1).sub(ndv);
-  // Where the capture holds nothing, the scene's sky.
-  const room = o.sky ? o.sky(bounce) : calmSky(o.shared, bounce);
+  // Where the capture holds nothing, the scene's sky. A far thing has only the sky to
+  // show, which is all of a tone: its lights are lifted and its darks deepened, so that
+  // the thing still reads as polished.
+  const above = o.sky ? o.sky(bounce) : calmSky(o.shared, bounce);
+  const room = afar ? above.mul(above.mul(AFAR_LIFT).add(AFAR_DEEP)) : above;
   const spark = vec3(dot(bounce, key).max(0).pow(SPARK_POWER).mul(SPARK)).mul(lit);
   const facing = dot(n, key).mul(0.5).add(0.5);
   const plastic = (around) => colour.mul(lit).mul(mix(SHADOWED, 1.05, facing.mul(facing))).add(around.mul(glance.pow(4).mul(SHEEN_EDGE).add(SHEEN))).add(spark);
@@ -46,10 +56,10 @@ export function shiny(o, { colour, gloss = 0 }) {
   };
   const made = (around) => {
     const m = new MeshBasicNodeMaterial();
-    m.colorNode = finish(around);
+    m.colorNode = afar && o.air ? o.air(finish(around)) : finish(around);
     return m;
   };
-  if (gloss <= 0) {
+  if (gloss <= 0 || afar) {
     const material = made(room);
     return { material, plain: material };
   }
@@ -93,6 +103,51 @@ export function copies(o, geometry, shine, most) {
       if (shine.plain !== shine.material) shine.plain.dispose();
       mesh.dispose();
     },
+  };
+}
+
+// How quickly a thing with no weight grows into the scene and shrinks out of it, as a
+// share of the way a second.
+const GROWS = 2.5;
+
+// Things with no weight, set down where `places` say: a copy of `geometry` in the finish
+// `shine` for each place, `{ at: [x, y, z], size, turn }` (`turn` the radians it is turned
+// about the upright, 0 if left out), the first `n` of them shown. With `move(place, clock,
+// i)` a copy is put each frame where that says instead, `{ at: { x, y, z }, turn }` with
+// `turn` a quaternion, `clock` being the seconds it has run. Gives back what an object
+// entry's build gives.
+export function standing(o, geometry, shine, places, { move = null } = {}) {
+  const drawn = copies(o, geometry, shine, places.length);
+  const upright = new Vector3(0, 1, 0);
+  const still = places.map(({ at, turn = 0 }) => ({
+    at: { x: at[0], y: at[1], z: at[2] },
+    turn: new Quaternion().setFromAxisAngle(upright, turn),
+  }));
+  const shown = places.map(() => 0);
+  let count = 0;
+  let clock = 0;
+  return {
+    object: drawn.mesh,
+    setCount(n) {
+      count = Math.min(Math.max(Math.round(n), 0), places.length);
+    },
+    leaving: () => shown.some((share) => share > 0),
+    frame({ dt }) {
+      if (dt > 0) clock += dt;
+      let last = 0;
+      places.forEach((place, i) => {
+        const want = i < count ? 1 : 0;
+        shown[i] += (want - shown[i]) * Math.min(Math.max(dt, 0) * GROWS, 1);
+        if (Math.abs(want - shown[i]) < 1e-3) shown[i] = want;
+        if (shown[i] <= 0) return;
+        last = i + 1;
+        const { at, turn } = move ? move(place, clock, i) : still[i];
+        // Eased, so it settles into its size.
+        drawn.put(i, at, turn, place.size * shown[i] * shown[i] * (3 - 2 * shown[i]));
+      });
+      drawn.show(last);
+    },
+    dispose: drawn.dispose,
   };
 }
 

@@ -21,7 +21,7 @@ Press P for the options. Everything here is in two of their folders (bank, rando
 
 **Scenes.** A scene is a place for the ridge to stand in, in place of a backdrop behind it. The first is `sea`: calm liquid metal out to the horizon, with the ridge rising out of it and the sea mirroring what is above. In a scene the backdrop is its sky: a dome all round that stays where it is as the view turns, meets the sea in a little haze, and shows in the sea, the metal and anything chrome. `none`, the default, is the ridge on its own, with its backdrop behind it, as pulsr has always drawn it. The `bathtime` preset puts the sea on. R puts a scene on now and then, and can be told to keep the scene that is on, or to keep to none.
 
-**Objects.** Ducks, chrome balls and checked cubes drop into a scene and float, bounce and roll on the ridge and the sea; the options set how many of each. They only come with a scene, and with `none` there are none. A scene takes only some of the shapes, lines and backdrops: the sea takes the flat shape, the `mercury` and `petrol` lines and, as its sky, the `plain`, `dusk`, `daydream`, `retrosun`, `smokies`, `gasgiant`, `eclipse`, `aurora`, `stargazer`, `nebula`, `glyphfall` and `cinders` backdrops. Putting a scene on moves anything it does not take to the first it does, and leaving it moves nothing back.
+**Objects.** Ducks, chrome balls and checked cubes drop into a scene and float, bounce and roll on the ridge and the sea; the options set how many of each. Others have no weight and are scenery: chrome rings (`torus`) and a cube of bent tube (`tubecube`) turn slowly in the sky, and `cones`, marble `columns`, `palms` and `islands` stand out of the sea beside the ridge and off towards the horizon. All of these only come with a scene. `sparks` rise off the ridge's peaks where the sound is loud, and need no scene. A scene takes only some of the shapes, lines and backdrops: the sea takes the flat shape, the `mercury` and `petrol` lines and, as its sky, the `plain`, `dusk`, `daydream`, `retrosun`, `smokies`, `gasgiant`, `eclipse`, `aurora`, `stargazer`, `nebula`, `glyphfall` and `cinders` backdrops. Putting a scene on moves anything it does not take to the first it does, and leaving it moves nothing back.
 
 **Tap tempo.** Whatever moves on the beat follows the kick drums pulsr hears, which suits music that has them. For music that does not, or a beat it keeps missing, tap M in time. Each tap is a beat, and from the second tap the beats carry on by themselves at the pace of your taps, measured over up to the last eight, in place of the ones heard. A single tap later on moves the beats onto that tap at the same pace, and a new run of taps sets a new one. Taps more than two seconds apart count as separate runs, so the slowest tempo is 30 beats a minute and the fastest 240. Shift+M hands the beat back to the music. Auto counts tapped beats too when it is counting in beats. A controller's pad or an OSC message can tap as well.
 
@@ -134,6 +134,13 @@ Numbers can be whole or decimal. Names are sent as text.
 | `ducks` | ducks | 0 to 8 |
 | `balls` | balls | 0 to 6 |
 | `cubes` | cubes | 0 to 6 |
+| `torus` | torus | 0 to 3 |
+| `tubecube` | tubecube | 0 to 2 |
+| `cones` | cones | 0 to 4 |
+| `columns` | columns | 0 to 6 |
+| `palms` | palms | 0 to 6 |
+| `islands` | islands | 0 to 5 |
+| `sparks` | sparks | 0 to 6 |
 | `peak` | height | 0.05 to 1.5 |
 | `speed` | speed | 2 to 80 |
 | `rows` | depth | 10 to 240 |

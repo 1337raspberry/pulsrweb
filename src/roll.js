@@ -53,7 +53,7 @@ const USUAL = ['barrel', 'canyon', 'flat', 'galaxy', 'hallway', 'joyride', 'pudd
 const USUALLY = 0.67;
 
 // The share of rolls that land in a scene rather than none, and of wild rolls; and how
-// often each object a scene takes is in it.
+// often each object a scene takes is in it, unless its entry gives a `chance` of its own.
 const SCENIC = 0.2;
 const SCENIC_WILD = 0.5;
 const PRESENT = 0.5;
@@ -150,12 +150,12 @@ function rollScene(random, wild, held) {
   return fits.length ? pick(fits, random) : none;
 }
 
-// How many of each object there are: for each the scene takes, none or, as often as not,
-// from one up to its most; none of any other.
+// How many of each object there are: for each the scene takes, none or, as often as not
+// (or as often as its entry's `chance` says), from one up to its most; none of any other.
 function rollObjects(scene, random) {
   const takes = SLOTS.scene.find((entry) => entry.name === scene)?.objects ?? [];
-  return Object.fromEntries(SLOTS.object.map(({ name, most }) => {
-    if (!takes.includes(name) || random() >= PRESENT) return [name, 0];
+  return Object.fromEntries(SLOTS.object.map(({ name, most, chance = PRESENT }) => {
+    if (!takes.includes(name) || random() >= chance) return [name, 0];
     return [name, pick(Array.from({ length: most }, (_, i) => i + 1), random)];
   }));
 }

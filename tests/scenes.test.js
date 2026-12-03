@@ -6,7 +6,7 @@ import { dropper } from '../src/looks/lib/object-kit.js';
 test('the registries', () => {
   expect(SLOTS.scene[0].name).toBe('none');
   expect(SLOTS.scene.map((e) => e.name)).toContain('sea');
-  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes']);
+  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'sparks']);
   // An object is a setting of its own name, so the names must not meet.
   const names = SETTINGS.map((s) => s.name);
   expect(new Set(names).size).toBe(names.length);
@@ -31,6 +31,10 @@ test('what a scene takes', () => {
 test('what is in use', () => {
   const base = defaults('immersive');
   expect(inUse({ ...base, scene: 'none' }, 'ducks')).toBe(false);
+  // Sparks need no scene; what stands or floats in one does.
+  expect(inUse({ ...base, scene: 'none' }, 'sparks')).toBe(true);
+  expect(inUse({ ...base, scene: 'none' }, 'torus')).toBe(false);
+  expect(inUse({ ...base, scene: 'sea', shape: 'flat' }, 'torus')).toBe(true);
   expect(inUse({ ...base, scene: 'none' }, 'backdrop')).toBe(true);
   expect(inUse({ ...base, scene: 'sea', shape: 'flat' }, 'backdrop')).toBe(true);
 });

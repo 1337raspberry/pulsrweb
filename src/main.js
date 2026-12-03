@@ -686,7 +686,7 @@ const things = new Map();
 let worldScene = null;
 let scenery = null;
 let faces = null;
-// Whether the world was stepped last frame.
+// Whether something with a body was in the world last frame.
 let stepping = false;
 // With `?surface` in the page's address, every point of the surface is drawn over the
 // ridge, to show that it lies where the ridge is drawn. It is a debugging aid, so only a
@@ -737,7 +737,8 @@ function makeThing(name, set) {
     const o = {
       ...shared, shared, surface, ripples,
       world: { ...world, add: (body) => { const b = world.add(body); if (b) added.push(b); return b; } },
-      rules: set.rules, light: set.ridge.light, sky: set.ridge.sky ?? null, apron: set.ridge.apron ?? 0,
+      rules: set.rules ?? null, light: set.ridge?.light ?? null, sky: set.ridge?.sky ?? null, air: set.ridge?.air ?? null,
+      apron: set.ridge?.apron ?? 0,
       reflect: surroundings.reflect, reader: surroundings.reader,
     };
     return findEntry('object', name).build(o);
@@ -765,7 +766,7 @@ const thingsOn = (of) => OBJECTS.filter((name) => inUse(of, name) && of[name] > 
 // built meanwhile is kept as it is, and the one made ahead let go.
 function adopt(made) {
   for (const [name, thing] of made) {
-    if (things.has(name) || !scenery?.rules) {
+    if (things.has(name)) {
       thing.dispose();
       continue;
     }
@@ -774,10 +775,13 @@ function adopt(made) {
   }
 }
 
-// Moves the world on by the frame's `tick.dt`, while a scene is on and something is in it.
+// Moves the things on by the frame's `tick.dt`, while something is there, and with them
+// the world of the scene that is on, while something with a body is in it.
 function stepWorld(tick) {
+  // Whether anything is there at all, and anything that has a body.
   let any = false;
-  if (scenery?.rules) {
+  let bodies = false;
+  if (scenery) {
     for (const name of OBJECTS) {
       const count = inUse(values, name) ? values[name] : 0;
       // Nothing is built while a new look waits to be put on: it may bring the thing made
@@ -788,28 +792,31 @@ function stepWorld(tick) {
         thing.made.setCount(count);
         thing.count = count;
       }
-      if (count > 0) any = true;
+      // A thing told to go may take a while over it.
+      if (count > 0 || thing.made.leaving?.()) any = true;
+      if (count > 0 && !findEntry('object', name).weightless) bodies = true;
     }
   }
-  // Once the last thing has gone, the world is stepped once more, so the dark patches
+  // Once the last body has gone, the world is stepped once more, so the dark patches
   // under things go with them.
-  const step = any || stepping;
-  stepping = any;
+  const step = Boolean(scenery?.rules) && (bodies || stepping);
+  stepping = bodies;
   if (dots) dots.visible = step;
-  if (!step) return;
-  surface.update({
-    rising: values.rising,
-    faces,
-    smoothing: findEntry('line', values.line).surface ?? null,
-    apron: scenery.ridge?.apron ?? 0,
-    ebb: scenery.ridge?.ebb ?? 0,
-    ground: scenery.rules.ground ?? null,
-    dent: ripples.at,
-  });
-  ripples.step(tick.dt);
-  world.step(tick.dt);
-  for (const { made } of things.values()) made?.frame(tick);
-  if (showSurface) drawDots();
+  if (step) {
+    surface.update({
+      rising: values.rising,
+      faces,
+      smoothing: findEntry('line', values.line).surface ?? null,
+      apron: scenery.ridge?.apron ?? 0,
+      ebb: scenery.ridge?.ebb ?? 0,
+      ground: scenery.rules.ground ?? null,
+      dent: ripples.at,
+    });
+    ripples.step(tick.dt);
+    world.step(tick.dt);
+  }
+  if (any || step) for (const { made } of things.values()) made?.frame(tick);
+  if (step && showSurface) drawDots();
 }
 
 // Draws every point of the surface as a dot.
@@ -910,12 +917,10 @@ function makeAhead(plan, given) {
         // until the look is put on. The things in use belong to the scene that is on, so
         // a look in another scene has every one of its own made.
         const objects = new Map();
-        if (behind.rules) {
-          for (const name of thingsOn(after)) {
-            if (after.scene === worldScene && things.has(name)) continue;
-            const thing = makeThing(name, behind);
-            if (thing) objects.set(name, thing);
-          }
+        for (const name of thingsOn(after)) {
+          if (after.scene === worldScene && things.has(name)) continue;
+          const thing = makeThing(name, behind);
+          if (thing) objects.set(name, thing);
         }
         return { behind, ridge: ridged, chain, things: objects };
       } catch (error) {
