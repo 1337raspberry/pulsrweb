@@ -25,5 +25,6 @@ import drip from './drip.js';
 import mercury from './mercury.js';
 import petrol from './petrol.js';
 import turf from './turf.js';
+import sand from './sand.js';
 
-export default [solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip, mercury, petrol, turf];
+export default [solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip, mercury, petrol, turf, sand];

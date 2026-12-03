@@ -14,7 +14,7 @@ export const PRESETS = [
   'division', 'immersive', 'closeup',
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
   'lido', 'nightcall', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'plasmaball', 'slinky',
-  'bathtime', 'bliss',
+  'bathtime', 'bliss', 'dunes',
 ];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -251,8 +251,14 @@ const PRESET_VALUES = {
   // Green downs under a clear sky, the music raising hills in the lawn, with chrome balls
   // dropped on the beat to roll about on it.
   bliss: {
-    ...IMMERSIVE, scene: 'hills', line: 'turf', backdrop: 'summer', peak: 0.45, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
+    ...IMMERSIVE, scene: 'hills', line: 'turf', backdrop: 'summer', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
     balls: 6,
+  },
+  // A desert under two moons, the music raising dunes in the sand, chrome balls dropped on
+  // the beat to roll about on it and great worms swimming through the dunes far off.
+  dunes: {
+    ...IMMERSIVE, scene: 'dunes', line: 'sand', backdrop: 'moons', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
+    balls: 4, worms: 3,
   },
   // A tower of lit windows, the history climbing its sides.
   highrise: { ...IMMERSIVE, shape: 'totem', line: 'skyline', filter: 'glowup' },
@@ -295,6 +301,7 @@ export const PRESET_COLOURS = {
   p100: { palette: 'greyscale', colours: 'white' },
   bathtime: { palette: 'catppuccin', colours: 'latte mauve-peach' },
   bliss: { palette: 'solarized', colours: 'light blue-green' },
+  dunes: { palette: 'rose-pine', colours: 'moon gold-love' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
@@ -320,6 +327,7 @@ export const LAYOUTS = {
   p100: { sleeve: false, framing: 9, target: [0, 2.5, -6] },
   bathtime: { sleeve: false, framing: 12.7 },
   bliss: { sleeve: false, framing: 12.7 },
+  dunes: { sleeve: false, framing: 12.7 },
 };
 
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));

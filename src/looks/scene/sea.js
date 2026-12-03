@@ -60,7 +60,7 @@ export default {
   shapes: ['flat'],
   lines: ['mercury', 'petrol'],
   objects: ['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands'],
-  backdrops: ['plain', 'dusk', 'daydream', 'retrosun', 'smokies', 'gasgiant', 'eclipse', 'aurora', 'stargazer', 'nebula', 'glyphfall', 'cinders'],
+  backdrops: ['plain', 'dusk', 'daydream', 'retrosun', 'smokies', 'gasgiant', 'eclipse', 'aurora', 'stargazer', 'nebula', 'glyphfall', 'cinders', 'moons'],
   rules: {
     gravity: 26,
     liquid: true,

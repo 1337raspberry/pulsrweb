@@ -2,11 +2,12 @@ import { expect, test } from 'vitest';
 import { OBJECTS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse } from '../src/settings.js';
 import { SLOTS } from '../src/looks/index.js';
 import { dropper } from '../src/looks/lib/object-kit.js';
+import { duneAt } from '../src/looks/scene/dunes.js';
 
 test('the registries', () => {
   expect(SLOTS.scene[0].name).toBe('none');
-  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills']);
-  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'sparks']);
+  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills', 'dunes']);
+  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'sparks']);
   // An object is a setting of its own name, so the names must not meet.
   const names = SETTINGS.map((s) => s.name);
   expect(new Set(names).size).toBe(names.length);
@@ -30,6 +31,9 @@ test('what a scene takes', () => {
   expect(allowed({ scene: 'hills' }, 'line')).toEqual(['turf']);
   const hills = fitted({ ...defaults('bathtime'), scene: 'hills' });
   expect([hills.shape, hills.line, hills.backdrop]).toEqual(['flat', 'turf', 'dusk']);
+  expect(allowed({ scene: 'dunes' }, 'line')).toEqual(['sand']);
+  const dunes = fitted({ ...defaults('bliss'), scene: 'dunes' });
+  expect([dunes.shape, dunes.line, dunes.backdrop]).toEqual(['flat', 'sand', 'summer']);
 });
 test('what is in use', () => {
   const base = defaults('immersive');
@@ -44,6 +48,9 @@ test('what is in use', () => {
   // Each scene has scenery of its own.
   expect(inUse({ ...base, scene: 'hills', shape: 'flat' }, 'trees')).toBe(true);
   expect(inUse({ ...base, scene: 'sea', shape: 'flat' }, 'trees')).toBe(false);
+  expect(inUse({ ...base, scene: 'dunes', shape: 'flat' }, 'worms')).toBe(true);
+  expect(inUse({ ...base, scene: 'hills', shape: 'flat' }, 'worms')).toBe(false);
+  expect(inUse({ ...base, scene: 'dunes', shape: 'flat' }, 'trees')).toBe(false);
   expect(inUse({ ...base, scene: 'hills', shape: 'flat' }, 'ducks')).toBe(false);
   expect(inUse({ ...base, scene: 'none' }, 'backdrop')).toBe(true);
   expect(inUse({ ...base, scene: 'sea', shape: 'flat' }, 'backdrop')).toBe(true);
@@ -162,4 +169,16 @@ test('the hills draw what lies on the lawn to a place inside the ridge, the sea 
   // And things are dropped over the ridge's front, nearer than the sea drops them.
   expect(hills.rules.drop.from + hills.rules.drop.depth).toBeLessThan(0.3);
   expect(SLOTS.scene.find((e) => e.name === 'sea').rules.pull).toBeUndefined();
+});
+
+test('the dunes are level where the ridge stands and rise beyond it, and keep the land\'s rules', () => {
+  const dunes = SLOTS.scene.find((e) => e.name === 'dunes');
+  for (const [x, z] of [[0, 0], [0, -150], [-20, -70], [20, 10]]) expect(duneAt(x, z)).toBe(dunes.rules.ground);
+  expect(duneAt(-250, -300)).toBeGreaterThan(20);
+  for (const [x, z] of [[4000, -4000], [-900, 60], [35, -400]]) {
+    expect(Number.isFinite(duneAt(x, z))).toBe(true);
+    expect(duneAt(x, z)).toBeGreaterThanOrEqual(dunes.rules.ground);
+  }
+  expect(dunes.rules.liquid).toBe(false);
+  expect(dunes.rules.pull({ left: -8, right: 8, near: 2, far: -70 }).by).toBeGreaterThan(0);
 });

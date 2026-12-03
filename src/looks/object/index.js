@@ -14,6 +14,7 @@ import columns from './columns.js';
 import palms from './palms.js';
 import islands from './islands.js';
 import trees from './trees.js';
+import worms from './worms.js';
 import sparks from './sparks.js';
 
-export default [ducks, balls, cubes, torus, tubecube, cones, columns, palms, islands, trees, sparks];
+export default [ducks, balls, cubes, torus, tubecube, cones, columns, palms, islands, trees, worms, sparks];

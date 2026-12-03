@@ -4,5 +4,6 @@
 import none from './none.js';
 import sea from './sea.js';
 import hills from './hills.js';
+import dunes from './dunes.js';
 
-export default [none, sea, hills];
+export default [none, sea, hills, dunes];

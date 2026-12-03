@@ -3,6 +3,7 @@ import plain from './plain.js';
 import dusk from './dusk.js';
 import daydream from './daydream.js';
 import summer from './summer.js';
+import moons from './moons.js';
 import smokies from './smokies.js';
 import retrosun from './retrosun.js';
 import cityglow from './cityglow.js';
@@ -20,4 +21,4 @@ import maze from './maze.js';
 import ricochet from './ricochet.js';
 import plasma from './plasma.js';
 
-export default [plain, dusk, daydream, summer, smokies, retrosun, cityglow, glyphfall, aurora, gasgiant, eclipse, stargazer, nebula, cinders, studio, spreadsheet, pipes, maze, ricochet, plasma];
+export default [plain, dusk, daydream, summer, moons, smokies, retrosun, cityglow, glyphfall, aurora, gasgiant, eclipse, stargazer, nebula, cinders, studio, spreadsheet, pipes, maze, ricochet, plasma];

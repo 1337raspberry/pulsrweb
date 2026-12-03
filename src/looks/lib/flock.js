@@ -53,6 +53,8 @@ const rgb = (hex) => {
 export const GRASS = { thick: rgb('#2a7012'), thin: rgb('#6cb81e') };
 export const LEAF = { thick: rgb('#1d5617'), thin: rgb('#558f2c') };
 export const BARK = { thick: rgb('#33241a'), thin: rgb('#6a5038') };
+export const SAND = { thick: rgb('#b9792f'), thin: rgb('#e8b76a') };
+export const HIDE = { thick: rgb('#4a3526'), thin: rgb('#8a6a4c') };
 
 // The colour of the flock `fibre` (one of the flocks above) at the world point `world`,
 // before any light: uneven in patches. `tint` and `tinted`, if given, are a colour the
