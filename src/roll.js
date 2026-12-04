@@ -65,7 +65,7 @@ const KEPT_OUT = { backdrop: ['spreadsheet'], filter: ['plotarea', 'teletext'] }
 const PLAIN = { tint: 0.25, backdrop: 0.4, filter: 0.5 };
 // The filters light enough to go over another one. A second filter is rolled this often,
 // from these alone, and only over a first.
-const FINISHES = ['glowup', 'vignette', 'fringe', 'telly', 'tiltshift', 'ripple', 'solarise', 'spot'];
+export const FINISHES = ['glowup', 'vignette', 'fringe', 'telly', 'tiltshift', 'ripple', 'solarise', 'spot'];
 const FINISHED = 0.25;
 // The sliders a roll moves, each to somewhere between these two shares of the value the
 // rolled preset gives it, so a roll stays near what the preset was tuned to. The height

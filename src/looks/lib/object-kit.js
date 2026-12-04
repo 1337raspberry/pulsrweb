@@ -164,7 +164,10 @@ export function loudest(o, { follow = 0.8, reach = 0.7 } = {}) {
 }
 
 // The height of the ridge's surface at the world x, z, or the scene's ground off it.
-export const heightAt = (o, x, z) => o.surface.heightOn(0, x / (o.ridge.WIDTH * o.ridge.wide.value) + 0.5, z) ?? o.rules?.ground ?? 0;
+export const heightAt = (o, x, z) => {
+  const [across, back] = o.surface.flat?.(x, z) ?? [x, z];
+  return o.surface.heightOn(0, across / (o.ridge.WIDTH * o.ridge.wide.value) + 0.5, back) ?? o.rules?.ground ?? 0;
+};
 
 // A body below the ground by more than this is lost, and is sent back up.
 export const LOST_BELOW = 9;
@@ -193,8 +196,10 @@ const BEAT = 0.8;
 // when it has been further back than the share `back` of the ridge's depth from its near
 // end, or further from its middle than the share `side` of its half-width, for `after`
 // seconds. What has strayed shrinks out as what has rested does, whichever is most overdue
-// first. Each item's `shown` says how much of its size is drawn, 0 to 1. Gives back a
-// function of the frame's tick.
+// first. Where the ground has an edge to fall off, `strays.below` is how far under the
+// ground a thing is when it has gone over it, and shrinks out at once, and the rules'
+// `lost` how far under it is lost outright, if not `LOST_BELOW`. Each item's `shown` says
+// how much of its size is drawn, 0 to 1. Gives back a function of the frame's tick.
 export function dropper(o, bodies, { every = 2.4, gap = 0.6, stay = 7 } = {}) {
   const band = loudest(o);
   let since = 0;
@@ -235,16 +240,19 @@ export function dropper(o, bodies, { every = 2.4, gap = 0.6, stay = 7 } = {}) {
     since += dt;
     const x = band(dt);
     const ground = o.rules?.ground ?? 0;
+    const lost = o.rules?.lost ?? LOST_BELOW;
     const reach = strays ? o.surface.reach() : null;
     for (const item of bodies) {
       const { body } = item;
       if (!body.live) {
         if (!body.sunk) wait(item);
       } else if (!body.sunk) {
-        if (body.y < ground - LOST_BELOW) wait(item);
+        if (body.y < ground - lost) wait(item);
         else if (item.leaving > 0) {
           item.leaving += dt / SHRINK;
           if (item.leaving >= 1) wait(item);
+        } else if (strays?.below !== undefined && body.y < ground - strays.below) {
+          item.leaving = 1e-3;
         } else {
           item.rested = Math.hypot(body.vx, body.vy, body.vz) < RESTING ? item.rested + dt : 0;
           item.strayed = strays && astray(body, reach) ? item.strayed + dt : 0;
@@ -289,6 +297,74 @@ export function dropped(o, geometry, shine, sizes, { radiusOf = (size) => size, 
     frame(tick) {
       drop(tick);
       items.forEach((item, i) => drawn.put(i, item.body, item.body.q, item.size * item.shown));
+    },
+    dispose() {
+      for (const item of items) o.world.remove(item.body);
+      drawn.dispose();
+    },
+  };
+}
+
+// A thing that lies down has come to rest when the surface is within this many of its
+// ball's radii of its middle, and lies down, or is up and tumbling again, this share of
+// the way a second.
+const LIES_WITHIN = 1.35;
+const LIES_DOWN = 9;
+// As it slides it turns about its own upright, by this many radians for each of its
+// ball's radii it travels.
+const SLIDES_ROUND = 0.35;
+
+// Flat things of one kind, dropped by `dropper`: as `dropped`, but each tumbles only in
+// the air, and where it lands it lies down flat on the surface, as the surface slopes
+// there, and turns a little as it slides. `geometry` lies flat in its own x and z, `thick`
+// through as a share of its size.
+export function laid(o, geometry, shine, sizes, { radiusOf = (size) => size, bounce = 0.3, thick = 0.1 } = {}) {
+  const drawn = copies(o, geometry, shine, sizes.length);
+  const items = sizes.map((size, i) => {
+    const radius = radiusOf(size);
+    const body = o.world.add({ radius, mass: radius ** 3, bounce });
+    body.live = false;
+    return { body, size, radius, down: 0, round: i * 2.4, way: i % 2 ? -1 : 1, slope: [0, 1, 0] };
+  });
+  const drop = dropper(o, items);
+  const upright = new Vector3(0, 1, 0);
+  const slope = new Vector3();
+  const lying = new Quaternion();
+  const about = new Quaternion();
+  const turn = new Quaternion();
+  const at = { x: 0, y: 0, z: 0 };
+  return {
+    object: drawn.mesh,
+    setCount(n) {
+      const count = Math.min(Math.max(Math.round(n), 0), sizes.length);
+      items.forEach((item, i) => { item.body.live = i < count; });
+      drawn.show(count);
+    },
+    frame(tick) {
+      drop(tick);
+      const dt = Math.max(tick.dt, 0);
+      items.forEach((item, i) => {
+        const { body, radius } = item;
+        if (!(item.shown > 0)) {
+          item.down = 0;
+          drawn.put(i, body, body.q, 0);
+          return;
+        }
+        const under = o.surface.touch?.([body.x, body.y, body.z], radius * LIES_WITHIN) ?? null;
+        if (under) item.slope = under.normal;
+        item.down += ((under ? 1 : 0) - item.down) * Math.min(dt * LIES_DOWN, 1);
+        item.round += (Math.hypot(body.vx, body.vz) * dt * SLIDES_ROUND * item.way) / radius;
+        const flat = item.down * item.down * (3 - 2 * item.down);
+        slope.set(item.slope[0], item.slope[1], item.slope[2]);
+        lying.setFromUnitVectors(upright, slope).multiply(about.setFromAxisAngle(upright, item.round));
+        turn.fromArray(body.q).slerp(lying, flat);
+        // Lying down, it rests on the surface under its ball, not at the ball's middle.
+        const sunk = (radius - (item.size * thick) / 2) * flat;
+        at.x = body.x - slope.x * sunk;
+        at.y = body.y - slope.y * sunk;
+        at.z = body.z - slope.z * sunk;
+        drawn.put(i, at, turn, item.size * item.shown);
+      });
     },
     dispose() {
       for (const item of items) o.world.remove(item.body);

@@ -304,6 +304,8 @@ const fromUniforms = (node, x, z) => {
 test('ripples spread and die away, and the node reads what at reads', () => {
   const ripples = createRipples();
   const node = ripples.node(vec3(1, 0, 0).x, vec3(1, 0, 0).z);
+  // Before anything lands there are none.
+  expect(ripples.at(1, 0)).toBe(0);
   ripples.add(0, 0, 1);
   ripples.step(0.2);
   expect(ripples.at(1, 0)).not.toBe(0);
@@ -327,4 +329,36 @@ test('the oldest ring makes way when all are in use', () => {
   expect(ripples.at(5, 0)).toBe(0);
   expect(ripples.at(100, 0)).not.toBe(0);
   expect(ripples.at(200, 0)).not.toBe(0);
+});
+
+test('rings travel as the place says, and as the water\'s again when it says nothing', () => {
+  const ripples = createRipples();
+  const node = ripples.node(vec3(1, 0, 0).x, vec3(1, 0, 0).z);
+  ripples.add(0, 0, 1);
+  ripples.step(0.2);
+  const water = ripples.at(1, 0);
+  // A ring that travels five times as fast has passed where the water's still is.
+  ripples.tune({ speed: RING_SPEED * 5 });
+  expect(ripples.at(1, 0)).not.toBeCloseTo(water, 3);
+  expect(ripples.at(RING_SPEED, 0)).not.toBe(0);
+  // The node reads the same speed as the code.
+  const speeds = new Set();
+  node.traverse((n) => { if (n.isUniformNode && n.value === RING_SPEED * 5) speeds.add(n); });
+  expect(speeds.size).toBe(1);
+  ripples.tune();
+  expect(ripples.at(1, 0)).toBe(water);
+  expect(fromUniforms(node, 1, 0).sum).toBeCloseTo(water, 10);
+});
+
+test('solid ground that gives sends a ring from where a body lands, and other solid ground none', () => {
+  const landing = (rules) => {
+    const { world, ripples } = made(level(), rules);
+    const ball = world.add({ radius: 0.5 });
+    ball.y = 5;
+    let ringed = false;
+    watch(world, 3, () => { ringed ||= ripples.at(ball.x + 0.5, ball.z) !== 0; });
+    return ringed;
+  };
+  expect(landing({ liquid: false, rings: { speed: 26, fade: 2.6 } })).toBe(true);
+  expect(landing({ liquid: false })).toBe(false);
 });

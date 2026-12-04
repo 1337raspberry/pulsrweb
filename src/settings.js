@@ -14,7 +14,7 @@ export const PRESETS = [
   'division', 'immersive', 'closeup',
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
   'lido', 'nightcall', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'plasmaball', 'slinky',
-  'bathtime', 'bliss', 'dunes', 'vapor', 'moon',
+  'bathtime', 'bliss', 'dunes', 'vapor', 'moon', 'snare',
 ];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -246,19 +246,19 @@ const PRESET_VALUES = {
   // dropped on the beat.
   bathtime: {
     ...IMMERSIVE, scene: 'sea', line: 'mercury', backdrop: 'dusk', rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
-    ducks: 5, balls: 3,
+    grain: 0, ducks: 5, balls: 3,
   },
   // Green downs under a clear sky, the music raising hills in the lawn, with chrome balls
   // dropped on the beat to roll about on it.
   bliss: {
     ...IMMERSIVE, scene: 'hills', line: 'turf', backdrop: 'summer', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
-    balls: 6,
+    grain: 0, balls: 6,
   },
   // A desert under two moons, the music raising dunes in the sand, chrome balls dropped on
   // the beat to roll about on it and great worms swimming through the dunes far off.
   dunes: {
     ...IMMERSIVE, scene: 'dunes', line: 'sand', backdrop: 'moons', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
-    balls: 4, worms: 3,
+    grain: 0, balls: 4, worms: 3,
   },
   // A polished floor of checks under a banded sun, on a worn tape and through a wide
   // lens, the music heaving the floor up into hills, with busts on granite plinths to
@@ -266,7 +266,7 @@ const PRESET_VALUES = {
   // the beat.
   vapor: {
     ...IMMERSIVE, scene: 'vapor', line: 'tiles', backdrop: 'retrosun', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
-    filter: 'vhs', fov: 47, tilt: 17, balls: 3, teapots: 2, prisms: 2, busts: 2,
+    filter: 'vhs', fov: 47, tilt: 17, grain: 0, balls: 3, teapots: 2, prisms: 2, busts: 2,
   },
   // The surface of a moon under a black sky with the Earth in it, on an arcade monitor: the
   // music raising peaks in the dust, each throwing a long hard shadow, a lander standing on
@@ -275,6 +275,12 @@ const PRESET_VALUES = {
   moon: {
     ...IMMERSIVE, scene: 'moon', line: 'dust', backdrop: 'earthrise', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
     filter: 'arcade', fov: 38, grain: 0, balls: 3, ships: 3, landers: 1,
+  },
+  // A snare drum on its stand on a dark stage, seen from over it: the music swelling its
+  // skin from rim to rim, with plectrums and a drum key dropped to lie on it.
+  snare: {
+    ...IMMERSIVE, scene: 'snare', line: 'skin', backdrop: 'plain', peak: 0.7, rows: 200, spacing: 0.21, speed: 60, span: 2, spread: 0, edgeTaper: 0.26,
+    fov: 33, grain: 0, plectrums: 4, drumkey: 1,
   },
   // A tower of lit windows, the history climbing its sides.
   highrise: { ...IMMERSIVE, shape: 'totem', line: 'skyline', filter: 'glowup' },
@@ -320,6 +326,7 @@ export const PRESET_COLOURS = {
   dunes: { palette: 'rose-pine', colours: 'moon gold-love' },
   vapor: { palette: 'solarized', colours: 'light blue-magenta' },
   moon: { palette: 'greyscale', colours: 'grey-white' },
+  snare: { palette: 'tokyo-night', colours: 'teal-blue' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
@@ -348,6 +355,7 @@ export const LAYOUTS = {
   dunes: { sleeve: false, framing: 12.7 },
   vapor: { sleeve: false, framing: 12.7 },
   moon: { sleeve: false, framing: 12.7 },
+  snare: { sleeve: false, framing: 12.7 },
 };
 
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));

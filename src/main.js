@@ -811,10 +811,12 @@ function stepWorld(tick) {
       ebb: scenery.ridge?.ebb ?? 0,
       ground: scenery.rules.ground ?? null,
       dent: ripples.at,
+      rim: scenery.rules.rim ?? null,
     });
-    ripples.step(tick.dt);
     world.step(tick.dt);
   }
+  // The rings are aged for whatever started them, a body or a thing with none.
+  if (scenery?.rules && (any || step)) ripples.step(tick.dt);
   if (any || step) for (const { made } of things.values()) made?.frame(tick);
   if (step && showSurface) drawDots();
 }

@@ -8,8 +8,8 @@ import { findEntry } from '../src/looks/index.js';
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
 
-test('the table has the 61 settings', () => {
-  expect(SETTINGS.length).toBe(61);
+test('the table has the 63 settings', () => {
+  expect(SETTINGS.length).toBe(63);
   expect(byName.peak).toMatchObject({ default: 0.25, min: 0.05, max: 1.5, step: 0.01, label: 'height', group: 'basic' });
   expect(byName.gamma).toMatchObject({ group: 'more', folder: 'music reactivity' });
   expect(byName.lineWidth).toMatchObject({ label: 'line width', group: 'more', folder: 'shape' });
@@ -96,25 +96,25 @@ test('a preset brings colours that exist, and its link is its name alone', () =>
 
 test('bathtime is the sea with things in it, and its link is its name alone', () => {
   expect(PRESETS).toContain('bathtime');
-  expect(defaults('bathtime')).toMatchObject({ scene: 'sea', line: 'mercury', ducks: 5, balls: 3, cubes: 0, rows: 200, palette: 'catppuccin', colours: 'latte mauve-peach' });
+  expect(defaults('bathtime')).toMatchObject({ scene: 'sea', line: 'mercury', grain: 0, ducks: 5, balls: 3, cubes: 0, rows: 200, palette: 'catppuccin', colours: 'latte mauve-peach' });
   expect(encode(defaults('bathtime'), null)).toBe('preset=bathtime');
   expect(LAYOUTS.bathtime).toEqual({ sleeve: false, framing: 12.7 });
 });
 test('bliss is the hills with things on them, and its link is its name alone', () => {
   expect(PRESETS).toContain('bliss');
-  expect(defaults('bliss')).toMatchObject({ scene: 'hills', line: 'turf', backdrop: 'summer', balls: 6, cubes: 0, trees: 0, ducks: 0, palette: 'solarized', colours: 'light blue-green' });
+  expect(defaults('bliss')).toMatchObject({ scene: 'hills', line: 'turf', backdrop: 'summer', grain: 0, balls: 6, cubes: 0, trees: 0, ducks: 0, palette: 'solarized', colours: 'light blue-green' });
   expect(encode(defaults('bliss'), null)).toBe('preset=bliss');
 });
 
 test('the dunes preset is the dunes with worms in them, and its link is its name alone', () => {
   expect(PRESETS).toContain('dunes');
-  expect(defaults('dunes')).toMatchObject({ scene: 'dunes', line: 'sand', backdrop: 'moons', balls: 4, cubes: 0, worms: 3, trees: 0, palette: 'rose-pine', colours: 'moon gold-love' });
+  expect(defaults('dunes')).toMatchObject({ scene: 'dunes', line: 'sand', backdrop: 'moons', grain: 0, balls: 4, cubes: 0, worms: 3, trees: 0, palette: 'rose-pine', colours: 'moon gold-love' });
   expect(encode(defaults('dunes'), null)).toBe('preset=dunes');
 });
 
 test('the vapor preset is the checked floor with things on it, and its link is its name alone', () => {
   expect(PRESETS).toContain('vapor');
-  expect(defaults('vapor')).toMatchObject({ scene: 'vapor', line: 'tiles', backdrop: 'retrosun', filter: 'vhs', fov: 47, balls: 3, teapots: 2, prisms: 2, busts: 2, cubes: 0, palette: 'solarized', colours: 'light blue-magenta' });
+  expect(defaults('vapor')).toMatchObject({ scene: 'vapor', line: 'tiles', backdrop: 'retrosun', filter: 'vhs', fov: 47, grain: 0, balls: 3, teapots: 2, prisms: 2, busts: 2, cubes: 0, palette: 'solarized', colours: 'light blue-magenta' });
   expect(encode(defaults('vapor'), null)).toBe('preset=vapor');
 });
 
@@ -122,6 +122,13 @@ test('the moon preset is the moon with a lander on it and ships over it, and its
   expect(PRESETS).toContain('moon');
   expect(defaults('moon')).toMatchObject({ scene: 'moon', line: 'dust', backdrop: 'earthrise', filter: 'arcade', fov: 38, grain: 0, balls: 3, ships: 3, landers: 1, cubes: 0, palette: 'greyscale', colours: 'grey-white' });
   expect(encode(defaults('moon'), null)).toBe('preset=moon');
+});
+
+test('the snare preset is the drum with plectrums and a key on it, and its link is its name alone', () => {
+  expect(PRESETS).toContain('snare');
+  expect(defaults('snare')).toMatchObject({ scene: 'snare', line: 'skin', backdrop: 'plain', peak: 0.7, fov: 33, grain: 0, plectrums: 4, drumkey: 1, balls: 0, cubes: 0, spread: 0, palette: 'tokyo-night', colours: 'teal-blue' });
+  expect(encode(defaults('snare'), null)).toBe('preset=snare');
+  expect(LAYOUTS.snare).toEqual({ sleeve: false, framing: 12.7 });
 });
 
 test('a shelved preset is not offered, and a link to it opens the opening preset', () => {

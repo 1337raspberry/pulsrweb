@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ROLLED, ROLLED_WILD, ROLL_MOST, roll, rollView } from '../src/roll.js';
+import { FINISHES, ROLLED, ROLLED_WILD, ROLL_MOST, roll, rollView } from '../src/roll.js';
 import { OBJECTS, PRESET_COLOURS, SETTINGS, defaults, fitted } from '../src/settings.js';
 import { SLOTS } from '../src/looks/index.js';
 import { findPalette } from '../src/palettes.js';
@@ -238,7 +238,7 @@ test('a wild roll puts any entry in any slot, with no leaning to the plain ones'
   expect(share('filter', 'none', plain)).toBeLessThan(0.1);
   expect(share('backdrop', 'plain', plain)).toBeLessThan(0.12);
   // Two heavy filters at once can come up, as a plain roll never allows.
-  expect(looks.some((look) => look.filter === 'kaleido' && look.filter2 === 'tty')).toBe(true);
+  expect(looks.some((look) => look.filter !== 'none' && look.filter2 !== 'none' && ![look.filter, look.filter2].some((name) => FINISHES.includes(name)))).toBe(true);
   expect(new Set(looks.map((look) => look.filter2)).size).toBe(byName.filter.choices.filter((choice) => !['plotarea', 'teletext'].includes(choice)).length);
   expect(share('flow', 'towards live')).toBeGreaterThan(0.28);
   expect(share('flow', 'towards live')).toBeLessThan(0.39);

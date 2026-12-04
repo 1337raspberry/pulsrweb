@@ -66,7 +66,7 @@ export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
   // The sheet may be put on in another view, for inspecting it (see metal-views.js).
   const view = c.inspect?.sheet ?? 'metal';
   if (view === 'lines') return {};
-  const { apron = 0, ebb = 0, reader = null } = c.scene ?? {};
+  const { apron = 0, ebb = 0, reader = null, keep = null } = c.scene ?? {};
   const last = c.points - 1;
   const A = apron;
   const away = c.u.flow.lessThan(0.5);
@@ -137,7 +137,8 @@ export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
   const vWorld = varying(world);
   // The point's level, how strongly its row is drawn, and how near and how far it is. A row
   // in the ebb sinks rather than fades: it is drawn more strongly the further it has sunk.
-  const told = varying(vec4(level, ebb > 0 ? mix(1, r.fade, kept(k)) : r.fade, r.near, r.far));
+  // Where the scene holds the sheet down the level told is the one it keeps, as drawn.
+  const told = varying(vec4(keep ? level.mul(keep(c.alongAt(i), r)) : level, ebb > 0 ? mix(1, r.fade, kept(k)) : r.fade, r.near, r.far));
   const age = varying(r.age);
   const height = told.x;
   const fade = told.y;

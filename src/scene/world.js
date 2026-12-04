@@ -1,8 +1,9 @@
 // A small world of round bodies that fall, land, bounce, roll, float and knock into each
 // other over a surface. The surface is asked only two things: what a ball at a point would
 // touch (`touch(point, radius)`, giving `{ depth, normal, height, calm }` or null when it
-// is clear), and how far it reaches (`reach()`). Where a body lands on liquid it sends a
-// ring through it, and each body darkens the surface under it (`shade`).
+// is clear), and how far it reaches (`reach()`). Where a body lands on liquid, or on
+// ground that gives, it sends a ring through it, and each body darkens the surface under
+// it (`shade`).
 //
 // The rules of the place say how things behave in it: `gravity`, in world units a second
 // squared; whether the surface is `liquid`; `bounds(reach)`, the walls that keep things in;
@@ -10,7 +11,9 @@
 // ground dipped a little there: `{ x, z, by, within, aloft }`, the point, how hard it
 // draws, in world units a second squared, how near the point, in world units, the pull
 // begins to ease to nothing, and whether it draws what is in the air as well. Each of the
-// last two is handed the surface's reach, and may be left out.
+// last two is handed the surface's reach, and may be left out. `rings`, on solid ground,
+// says that the ground gives as a stretched skin does, and how a ring travels through it
+// (see scene/ripples.js).
 //
 // What a body is for, and where it goes when it is lost, is left to whatever added it:
 // the world only moves it.
@@ -88,7 +91,7 @@ function turn(q, [ax, ay, az], angle) {
 }
 
 export function createWorld({ surface, ripples }) {
-  let rules = { gravity: 26, liquid: false, bounds: null, pull: null };
+  let rules = { gravity: 26, liquid: false, bounds: null, pull: null, rings: null };
   // Where the rules' pull draws things this step, or null.
   let towards = null;
   const bodies = [];
@@ -116,8 +119,9 @@ export function createWorld({ surface, ripples }) {
     count.value = n;
   };
 
-  function setRules({ gravity = 26, liquid = false, bounds = null, pull = null } = {}) {
-    rules = { gravity, liquid, bounds, pull };
+  function setRules({ gravity = 26, liquid = false, bounds = null, pull = null, rings = null } = {}) {
+    rules = { gravity, liquid, bounds, pull, rings };
+    ripples?.tune?.(rings);
   }
 
   function add({ radius, mass = 1, bounce = 0.5, buoyant = false }) {
@@ -146,7 +150,7 @@ export function createWorld({ surface, ripples }) {
   }
 
   const ring = (b, speed, least = 0) => {
-    if (!rules.liquid || !ripples) return;
+    if (!(rules.liquid || rules.rings) || !ripples) return;
     ripples.add(b.x, b.z, Math.min(Math.max(speed * RING_SHARE * Math.cbrt(b.mass), least), RING_MOST));
   };
 

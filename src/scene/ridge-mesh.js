@@ -185,11 +185,23 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
     const index = int(round(positionGeometry.x.add(0.5).mul(points - 1)));
     const scene = look.scene ?? null;
     // A scene may dent the ridge (ripples where something landed): height added at a point.
+    // It may hold the ridge down (a skin fixed at its rim): the share of its height, dent
+    // and all, that a point keeps. And it may lay the shape's points out again (rows bent
+    // to lie along a round rim): where a point the shape has placed goes.
     const dent = scene?.dent ?? null;
+    const keep = scene?.keep ?? null;
+    const lay = scene?.lay ?? null;
+    const raised = (along, height, r) => {
+      const dented = dent ? float(height).add(dent(along, r)) : height;
+      return keep ? float(dented).mul(keep(along, r)) : dented;
+    };
     // World position of a point `along` a row (0 to 1) at `height` world units above its base.
-    const place = (along, height, r = row) => look.shape.place({
-      ...shared, along, height: dent ? float(height).add(dent(along, r)) : height, row: r, u, copy, phase, cuts, WIDTH, wide, fit,
-    });
+    const place = (along, height, r = row) => {
+      const placed = look.shape.place({
+        ...shared, along, height: raised(along, height, r), row: r, u, copy, phase, cuts, WIDTH, wide, fit,
+      });
+      return lay ? lay(placed) : placed;
+    };
     const level = row.heightAt(index);
 
     // The fragment's side of things: what a pixel of the line knows about where it is.

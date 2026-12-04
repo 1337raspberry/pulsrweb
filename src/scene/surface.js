@@ -7,6 +7,17 @@
 // Heights are worked out in the flat layout: a point `a` along a row (0 to 1) at depth `z`
 // (as `row.z`). A shape that can be solid lists the flat patches (faces) it lays that
 // layout over in the world; see `faces` in src/looks/shape/flat.js.
+//
+// A scene whose ground is round, as a drum's skin is, says so in its rules' `rim`: handed
+// the ridge's `{ rows, spacing, away, lead, apron, width }` (how many rows are drawn and how
+// far apart, whether they flow away from the camera, how far in front of the origin they
+// start when they do not, how many rows of apron lie in front of the live row, and how
+// wide a row is), it gives `{ x, z, radius }`, the middle of the ground in the world and
+// its radius, beyond which there is nothing to touch. It may also give `lay(x, z)`, where
+// in the world the flat layout's point `x`, `z` is laid, with `from(x, z)`, the other way;
+// and `keep(a, z)`, the share of its height the surface keeps at `a` along a row at the
+// flat layout's `z`. They are the ordinary code for what the scene's `lay` and `keep`
+// hooks do to the ridge as drawn (see `makeLook` in ridge-mesh.js).
 
 import { APRON_CALM, APRON_LEAST, APRON_REACH } from '../looks/lib/line-sheet.js';
 
@@ -74,6 +85,7 @@ export function createSurface(ridge) {
   let zFar = 0;
   let ground = null;
   let dent = null;
+  let round = null;
   // Where the first face's middle is, and the unit direction along it, for the dent's `x`.
   let middle = [0, 0, 0];
   let alongUnit = [1, 0, 0];
@@ -89,7 +101,7 @@ export function createSurface(ridge) {
   };
 
   // Brings the surface up to this frame. See the module's notes for the arguments.
-  function update({ rising, faces: given, smoothing = null, apron = 0, ebb = 0, ground: level = null, dent: dented = null }) {
+  function update({ rising, faces: given, smoothing = null, apron = 0, ebb = 0, ground: level = null, dent: dented = null, rim = null }) {
     faces = given ?? [];
     frames = faces.map(framed);
     ground = level;
@@ -109,6 +121,8 @@ export function createSurface(ridge) {
     const shown = Math.min(Math.max(Math.round(u.rows.value), 1), capacity + 1);
     const honoured = !!smoothing?.apron;
     const A = honoured && away ? Math.max(Math.round(apron), 0) : 0;
+    const width = faces.length ? Math.hypot(...faces[0].along) : ridge.WIDTH;
+    round = rim ? rim({ rows: shown, spacing, away, lead: ridge.LEAD, apron: A, width }) : null;
     const E = honoured ? ebb : 0;
     const trench = u.trench.value;
     for (let i = 0; i < points; i++) {
@@ -194,13 +208,31 @@ export function createSurface(ridge) {
     });
   }
 
+  // The world point of face `f` at `a`, `z` and `h` up, where the scene lays it.
+  const laidOn = (f, a, z, h) => {
+    const p = placeOn(f, a, z, h);
+    if (!round?.lay) return p;
+    const [x, back] = round.lay(p[0], p[2]);
+    return [x, p[1], back];
+  };
+  // The world's `x`, `z` in the flat layout: itself, unless the scene lays the layout out again.
+  const flat = (x, z) => (round?.from ? round.from(x, z) : [x, z]);
+
   // The dent at a point `a`, `z` of face `f`.
   const dentAt = (f, a, z) => {
     if (!dent) return 0;
+    if (round?.lay) {
+      const p = laidOn(f, a, z, 0);
+      return dent(p[0], p[2]);
+    }
     const p = placeOn(f, a, z, 0);
     const x = (p[0] - middle[0]) * alongUnit[0] + (p[1] - middle[1]) * alongUnit[1] + (p[2] - middle[2]) * alongUnit[2];
     return dent(x, z);
   };
+
+  // How much of its height the surface keeps at `a` along a row at `z`, where the scene
+  // holds it down.
+  const keptAt = (a, z) => (round?.keep ? clamp01(round.keep(a, z)) : 1);
 
   // The height on face `n` at `a`, `z`, along its `up`, or null off it.
   function heightOn(n, a, z) {
@@ -217,7 +249,7 @@ export function createSurface(ridge) {
     const h = heights[n];
     const near = h[r * points + i] * (1 - s) + h[r * points + i + 1] * s;
     const far = h[(r + 1) * points + i] * (1 - s) + h[(r + 1) * points + i + 1] * s;
-    const height = near * (1 - t) + far * t + dentAt(f, a, z);
+    const height = (near * (1 - t) + far * t + dentAt(f, a, z)) * keptAt(a, z);
     return f.height ? f.height(height, a) : height;
   }
 
@@ -226,9 +258,11 @@ export function createSurface(ridge) {
   // where it touches nothing.
   const STEP = 1e-4;
   function touch(point, radius) {
+    if (round && Math.hypot(point[0] - round.x, point[2] - round.z) > round.radius) return null;
     let best = null;
+    const [flatX, flatZ] = flat(point[0], point[2]);
     faces.forEach((f, n) => {
-      const { a, z, s } = frames[n](point);
+      const { a, z, s } = frames[n]([flatX, point[1], flatZ]);
       const height = heightOn(n, a, z);
       if (height === null) return;
       // The slope, from the heights a little to either side; one-sided at an edge.
@@ -242,8 +276,20 @@ export function createSurface(ridge) {
       };
       const ha = slope(STEP, 0);
       const hz = slope(0, STEP);
-      const ta = [0, 1, 2].map((i) => f.along[i] + f.up[i] * ha);
-      const tz = [0, 1, 2].map((i) => -f.back[i] + f.up[i] * hz);
+      // The ways along the row and from row to row, as the layout runs in the world here.
+      let wayA = f.along;
+      let wayZ = f.back.map((x) => -x);
+      if (round?.lay) {
+        const run = (da, dz) => {
+          const ahead = laidOn(f, a + da, z + dz, 0);
+          const behind = laidOn(f, a - da, z - dz, 0);
+          return [0, 1, 2].map((i) => (ahead[i] - behind[i]) / (2 * STEP));
+        };
+        wayA = run(STEP, 0);
+        wayZ = run(0, STEP);
+      }
+      const ta = [0, 1, 2].map((i) => wayA[i] + f.up[i] * ha);
+      const tz = [0, 1, 2].map((i) => wayZ[i] + f.up[i] * hz);
       let normal = unit(cross(ta, tz));
       if (dot(normal, f.up) < 0) normal = normal.map((x) => -x);
       const upLength = Math.hypot(...f.up);
@@ -260,8 +306,9 @@ export function createSurface(ridge) {
   }
 
   // The flat layout's `z` of the nearest and furthest row drawn, apron included, and the
-  // world `x` of the faces' two ends (both 0 with no faces).
+  // world `x` of the faces' two ends (both 0 with no faces), or of a round ground's.
   const reach = () => {
+    if (round) return { near: zNear, far: zFar, left: round.x - round.radius, right: round.x + round.radius };
     const ends = faces.flatMap((f) => [f.origin[0], f.origin[0] + f.along[0]]);
     return { near: zNear, far: zFar, left: ends.length ? Math.min(...ends) : 0, right: ends.length ? Math.max(...ends) : 0 };
   };
@@ -274,13 +321,13 @@ export function createSurface(ridge) {
         for (let i = 0; i < points; i++) {
           const a = i / (points - 1);
           const z = rows[r].z;
-          const height = heights[n][r * points + i] + dentAt(f, a, z);
-          out.push(placeOn(f, a, z, f.height ? f.height(height, a) : height));
+          const height = (heights[n][r * points + i] + dentAt(f, a, z)) * keptAt(a, z);
+          out.push(laidOn(f, a, z, f.height ? f.height(height, a) : height));
         }
       }
     });
     return out;
   }
 
-  return { update, touch, heightOn, reach, dots };
+  return { update, touch, heightOn, reach, dots, flat };
 }

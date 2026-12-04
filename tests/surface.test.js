@@ -137,6 +137,81 @@ describe('flat', () => {
     expect(surface.heightOn(0, 0.5, 0)).toBeCloseTo(1, 6);
   });
 
+  test('round ground has an edge, and nothing beyond it', () => {
+    let asked = null;
+    const rim = (ridge) => {
+      asked = ridge;
+      return { x: 0, z: -1.5, radius: 2 };
+    };
+    const { surface } = made({}, { ground: 0, rim });
+    expect(asked).toEqual({ rows: 4, spacing: 1, away: true, lead: 6.4, apron: 0, width: 16 });
+    expect(surface.reach()).toMatchObject({ left: -2, right: 2 });
+    // On it a body is held up; past the edge nothing holds it, level ground or no.
+    expect(surface.touch([0, 0.5, -1.5], 1)).not.toBeNull();
+    expect(surface.touch([2.5, -0.2, -1.5], 0.5)).toBeNull();
+    expect(surface.touch([0, -0.2, 1], 0.5)).toBeNull();
+    // Without a rim the same places are on the ground.
+    expect(made({}, { ground: 0 }).surface.touch([2.5, -0.2, -1.5], 0.5)).not.toBeNull();
+    // The apron counts where the line honours it.
+    made({}, { smoothing: METAL_SURFACE, apron: 2, rim });
+    expect(asked.apron).toBe(2);
+  });
+
+  test('a rim may hold the surface down, by where a point is along its row and how deep', () => {
+    const rim = () => ({ x: 0, z: -1.5, radius: 20, keep: (a, z) => (a < 0.25 ? 0 : z < -2 ? 0.5 : 1) });
+    const { surface } = made({}, { rim });
+    expect(surface.heightOn(0, 0.5, -1)).toBeCloseTo(1, 6);
+    expect(surface.heightOn(0, 0.5, -2.2)).toBeCloseTo(0.5, 6);
+    expect(surface.heightOn(0, 0.1, -1)).toBeCloseTo(0, 6);
+  });
+
+  test('a rim may lay the rows out again, and a body touches them where they are laid', () => {
+    // Every row is laid twice as far across and a unit further back, and only the rows
+    // deeper than the second stand at all.
+    const rim = () => ({
+      x: 0, z: -2.5, radius: 40,
+      lay: (x, z) => [x * 2, z - 1],
+      from: (x, z) => [x / 2, z + 1],
+      keep: (a, z) => (z < -1 ? 1 : 0),
+    });
+    const ridge = ridgeOf();
+    const surface = createSurface(ridge);
+    const dents = [];
+    surface.update({ rising: false, faces: FLAT, ground: 0, rim, dent: (x, z) => { dents.push([x, z]); return 0; } });
+    expect(surface.flat(6, -3)).toEqual([3, -2]);
+    // The world's z of -3 is the layout's -2, where the rows stand; -1.5 is its -0.5, where
+    // they are held level.
+    expect(surface.touch([6, 1.5, -3], 0.25)).toBeNull();
+    expect(surface.touch([6, 1.5, -3], 1)).toMatchObject({ height: 1, calm: false });
+    expect(surface.touch([6, 0.5, -1.5], 0.25)).toBeNull();
+    expect(surface.touch([6, 0.2, -1.5], 0.25)).toMatchObject({ height: 0 });
+    // Twice the row's own width is still on the rows; without the lay it is off them.
+    expect(surface.touch([15, 1.5, -3], 1)).toMatchObject({ height: 1, calm: false });
+    expect(made({}, { ground: 0 }).surface.touch([15, 0.5, -2], 1)).toMatchObject({ calm: true });
+    // A dent is read where the point lies in the world.
+    dents.length = 0;
+    surface.heightOn(0, 0.75, -2);
+    expect(dents).toEqual([[8, -3]]);
+    // And every dot is where its point is laid.
+    expect(Math.max(...surface.dots().map((p) => Math.abs(p[0])))).toBeCloseTo(16, 6);
+  });
+
+  test('on rows laid out askew the way out of the surface leans as they are laid', () => {
+    // Rows that climb with depth, laid at twice their depth: the slope a body meets is
+    // half as steep as on the flat layout.
+    const slope = (rim) => {
+      const ridge = ridgeOf({ rows: 8, capacity: 8 });
+      for (let k = 0; k < 8; k++) setRow(ridge, k, k === 0 ? 0 : (k - 0.5) * 0.2);
+      const surface = createSurface(ridge);
+      surface.update({ rising: false, faces: FLAT, rim });
+      return surface;
+    };
+    const flat = slope(null).touch([0, 0, -3], 2).normal;
+    const laid = slope(() => ({ x: 0, z: 0, radius: 100, lay: (x, z) => [x, z * 2], from: (x, z) => [x, z / 2] })).touch([0, 0, -6], 2).normal;
+    expect(flat[2]).toBeGreaterThan(0.05);
+    expect(laid[2] / laid[1]).toBeCloseTo(flat[2] / flat[1] / 2, 4);
+  });
+
   test('a dent is added to every height', () => {
     const ridge = ridgeOf();
     setRow(ridge, 2, 0);

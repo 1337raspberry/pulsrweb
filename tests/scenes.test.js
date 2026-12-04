@@ -1,14 +1,17 @@
 import { expect, test } from 'vitest';
 import { OBJECTS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse } from '../src/settings.js';
 import { SLOTS } from '../src/looks/index.js';
-import { dropper } from '../src/looks/lib/object-kit.js';
+import { Matrix4, MeshBasicNodeMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three/webgpu';
+import { dropper, laid } from '../src/looks/lib/object-kit.js';
 import { duneAt } from '../src/looks/scene/dunes.js';
 import { moonAt } from '../src/looks/scene/moon.js';
+import { APRON, HELD, headOf, heldAt, offHead, onHead } from '../src/looks/scene/snare.js';
+import { RING_FADE, RING_SPEED } from '../src/scene/ripples.js';
 
 test('the registries', () => {
   expect(SLOTS.scene[0].name).toBe('none');
-  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills', 'dunes', 'vapor', 'moon']);
-  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'sparks']);
+  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills', 'dunes', 'vapor', 'moon', 'snare']);
+  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'sparks']);
   // An object is a setting of its own name, so the names must not meet.
   const names = SETTINGS.map((s) => s.name);
   expect(new Set(names).size).toBe(names.length);
@@ -41,6 +44,9 @@ test('what a scene takes', () => {
   expect(allowed({ scene: 'moon' }, 'line')).toEqual(['dust']);
   const moon = fitted({ ...defaults('immersive'), scene: 'moon', shape: 'galaxy', line: 'zap', backdrop: 'studio' });
   expect([moon.shape, moon.line, moon.backdrop]).toEqual(['flat', 'dust', 'earthrise']);
+  expect(allowed({ scene: 'snare' }, 'line')).toEqual(['skin']);
+  const snare = fitted({ ...defaults('immersive'), scene: 'snare', shape: 'galaxy', line: 'zap', backdrop: 'studio' });
+  expect([snare.shape, snare.line, snare.backdrop]).toEqual(['flat', 'skin', 'plain']);
 });
 test('what is in use', () => {
   const base = defaults('immersive');
@@ -65,6 +71,10 @@ test('what is in use', () => {
   for (const name of ['ships', 'landers']) {
     expect(inUse({ ...base, scene: 'moon', shape: 'flat' }, name)).toBe(true);
     expect(inUse({ ...base, scene: 'hills', shape: 'flat' }, name)).toBe(false);
+  }
+  for (const name of ['plectrums', 'drumkey']) {
+    expect(inUse({ ...base, scene: 'snare', shape: 'flat' }, name)).toBe(true);
+    expect(inUse({ ...base, scene: 'moon', shape: 'flat' }, name)).toBe(false);
   }
   expect(inUse({ ...base, scene: 'hills', shape: 'flat' }, 'ducks')).toBe(false);
   expect(inUse({ ...base, scene: 'none' }, 'backdrop')).toBe(true);
@@ -189,6 +199,74 @@ test('the dropper shrinks out what has strayed to the back or the side, where th
   expect(left.has(items[2])).toBe(true);
 });
 
+test('the dropper shrinks out what has fallen off the edge, where the scene says, before it is lost', () => {
+  const o = { ...handed(), rules: { ground: 0, strays: { back: 2, side: 2, after: 2, below: 2.5 }, lost: 30 } };
+  const items = [{ body: bodyOf() }, { body: bodyOf() }];
+  const frame = dropper(o, items, { every: 1, gap: 0.5, stay: 60 });
+  run(frame, 2.2);
+  expect(items.every((item) => !item.body.sunk)).toBe(true);
+  // One is on the ground, the other has gone over the edge and is falling: further down
+  // than the ordinary depth at which a thing is lost, but not than this scene's.
+  Object.assign(items[0].body, { y: 0.5 });
+  Object.assign(items[1].body, { y: -12 });
+  frame({ dt: 0.05 });
+  expect(items[1].body.sunk).toBe(false);
+  expect(items[1].shown).toBeLessThan(1);
+  expect(items[0].shown).toBe(1);
+  // Shrunk to nothing, it waits to be dropped again.
+  for (let t = 0; t < 1 && !items[1].body.sunk; t += 0.05) {
+    items[1].body.y = -12;
+    frame({ dt: 0.05 });
+  }
+  expect(items[1].body.sunk).toBe(true);
+  // What falls further than the scene allows is lost at once.
+  items[0].body.y = -31;
+  frame({ dt: 0.05 });
+  expect(items[0].body.sunk).toBe(true);
+});
+
+test('a flat thing tumbles in the air and lies down on the slope it lands on', () => {
+  // The surface slopes one way everywhere, and is touched from within reach of a height of 0.
+  const slope = new Vector3(0.6, 0.8, 0);
+  const material = new MeshBasicNodeMaterial();
+  let body = null;
+  const o = {
+    ...handed(),
+    world: { add: () => (body = bodyOf()), remove: () => {} },
+    surface: { reach: () => ({ near: 1.5, far: -19 }), heightOn: () => 0, touch: ([, y], within) => (y < within ? { normal: slope.toArray() } : null) },
+  };
+  const thing = laid(o, new PlaneGeometry(1, 1), { material, plain: material }, [4], { radiusOf: (size) => size * 0.25, thick: 0.1 });
+  thing.setCount(1);
+  // Once it has been dropped, it is held where the test wants it.
+  for (let t = 0; t < 6 && body.sunk; t += 0.05) thing.frame({ dt: 0.05 });
+  expect(body.sunk).toBe(false);
+  const turned = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 1.2);
+  const drawn = (y) => {
+    for (let t = 0; t < 2; t += 0.05) {
+      Object.assign(body, { x: 2, y, z: -5, vx: 0, vy: 0, vz: 0, q: turned.toArray() });
+      thing.frame({ dt: 0.05 });
+    }
+    const [at, turn, size] = [new Vector3(), new Quaternion(), new Vector3()];
+    const matrix = new Matrix4();
+    thing.object.getMatrixAt(0, matrix);
+    matrix.decompose(at, turn, size);
+    return { at, up: new Vector3(0, 1, 0).applyQuaternion(turn), size: size.x };
+  };
+  // In the air it is drawn where its ball is, turned as its ball is.
+  const aloft = drawn(30);
+  expect(aloft.size).toBeCloseTo(4, 5);
+  expect(aloft.at.distanceTo(new Vector3(2, 30, -5))).toBeLessThan(1e-5);
+  expect(aloft.up.dot(new Vector3(0, 1, 0).applyQuaternion(turned))).toBeCloseTo(1, 5);
+  // Down on the surface it lies along the slope, set down from its ball's middle by the
+  // ball's radius less half its own thickness.
+  const down = drawn(1);
+  expect(down.up.dot(slope)).toBeCloseTo(1, 4);
+  const sunk = 1 - (4 * 0.1) / 2;
+  expect(down.at.x).toBeCloseTo(2 - slope.x * sunk, 3);
+  expect(down.at.y).toBeCloseTo(1 - slope.y * sunk, 3);
+  thing.dispose();
+});
+
 test('the dropper leaves alone what is not shown', () => {
   const items = [{ body: bodyOf() }];
   const frame = dropper(handed(), items);
@@ -253,3 +331,77 @@ test('the floor of vapor is solid and level, and keeps the land\'s rules', () =>
   expect(vapor.rules.strays).toMatchObject({ back: expect.any(Number), side: expect.any(Number), after: expect.any(Number) });
   expect(vapor.objects).toEqual(expect.arrayContaining(['balls', 'teapots', 'prisms', 'busts']));
 });
+
+test('the snare\'s head is as wide as the ridge is deep, and things fall off it', () => {
+  const snare = SLOTS.scene.find((e) => e.name === 'snare');
+  // The head reaches from the front of the apron to the furthest row, or from the nearest
+  // row where the rows flow towards the camera and there is no apron.
+  expect(headOf({ rows: 201, spacing: 0.2, away: true, lead: 6.4, apron: 0 })).toEqual({ z: -20, radius: 20 });
+  expect(headOf({ rows: 201, spacing: 0.2, away: true, lead: 6.4, apron: 10 })).toEqual({ z: -19, radius: 21 });
+  expect(headOf({ rows: 201, spacing: 0.2, away: true, lead: 6.4 })).toEqual(headOf({ rows: 201, spacing: 0.2, away: true, lead: 6.4, apron: APRON }));
+  expect(headOf({ rows: 201, spacing: 0.2, away: false, lead: 6.4 }).z).toBeCloseTo(6.4 - 20, 9);
+  expect(headOf({ rows: 201, spacing: 0.2, away: false, lead: 6.4 }).radius).toBeCloseTo(20, 9);
+  expect(headOf({ rows: 1, spacing: 0.2, away: true, lead: 6.4 }).radius).toBeGreaterThan(0);
+  expect(snare.rules.rim({ rows: 101, spacing: 0.5, away: true, lead: 6.4, apron: 0, width: 32 })).toMatchObject({ x: 0, z: -25, radius: 25 });
+  // Solid and springy: rings travel through it faster than through water and die sooner.
+  expect(snare.rules.liquid).toBe(false);
+  expect(snare.rules.rings.speed).toBeGreaterThan(RING_SPEED);
+  expect(snare.rules.rings.fade).toBeGreaterThan(RING_FADE);
+  // No walls: what goes over the edge is taken away below it, long before it is lost.
+  expect(snare.rules.bounds).toBeUndefined();
+  expect(snare.rules.strays.below).toBeGreaterThan(0);
+  expect(snare.rules.lost).toBeGreaterThan(snare.rules.strays.below);
+  expect(snare.rules.pull({ left: -8, right: 8, near: 0, far: -40 })).toMatchObject({ x: 0, z: -20, aloft: true });
+  expect(snare.objects).toEqual(expect.arrayContaining(['plectrums', 'drumkey', 'balls']));
+});
+
+test('the snare\'s rows are bent to its hoop, the live row standing at full height along it', () => {
+  // Each edge of the square lies on the rim, its middle lines stay straight, and the two
+  // ways undo each other.
+  for (const a of [-1, -0.4, 0, 0.7, 1]) {
+    for (const edge of [-1, 1]) {
+      expect(Math.hypot(...onHead(a, edge))).toBeCloseTo(1, 10);
+      expect(Math.hypot(...onHead(edge, a))).toBeCloseTo(1, 10);
+    }
+    expect(onHead(a, 0)).toEqual([a, 0]);
+    expect(onHead(0, a)).toEqual([0, a]);
+    for (const d of [-0.9, -0.2, 0.5, 1]) {
+      const [back, deep] = offHead(...onHead(a, d));
+      expect(back).toBeCloseTo(a, 6);
+      expect(deep).toBeCloseTo(d, 6);
+    }
+  }
+  // Flowing away the live row is at the front: it and the rows after it keep all their
+  // height, the oldest none. Flowing towards, every row is live, and the skin is held
+  // down only along the hoop. A row's ends lie level.
+  expect(heldAt(0, 1, true)).toBe(1);
+  expect(heldAt(0, 0.5, true)).toBe(1);
+  expect(heldAt(0, -1, true)).toBe(0);
+  expect(heldAt(0, -1, false)).toBe(0);
+  expect(heldAt(0, 1, false)).toBe(0);
+  expect(heldAt(0, HELD.ends, false)).toBe(1);
+  expect(heldAt(0, -HELD.ends, false)).toBe(1);
+  expect(heldAt(HELD.ends, 1, true)).toBe(1);
+  expect(heldAt(1, 1, true)).toBe(0);
+  expect(heldAt(-1, 1, true)).toBe(0);
+
+  // The scene's rules say the same to the ridge's surface, in the world.
+  const snare = SLOTS.scene.find((e) => e.name === 'snare');
+  const rim = snare.rules.rim({ rows: 101, spacing: 0.5, away: true, lead: 6.4, apron: 0, width: 32 });
+  // The live row's middle is at the front of the head, and its ends are on the rim.
+  expect(rim.lay(0, 0)).toEqual([0, 0]);
+  const [x, z] = rim.lay(16, 0);
+  expect(Math.hypot(x, z + 25)).toBeCloseTo(25, 8);
+  expect(x).toBeCloseTo(25 * Math.SQRT1_2, 8);
+  // The row across the middle is straight, from rim to rim.
+  const [mx, mz] = rim.lay(-16, -25);
+  expect(mx).toBeCloseTo(-25, 8);
+  expect(mz).toBeCloseTo(-25, 8);
+  const [fx, fz] = rim.from(...rim.lay(5, -9));
+  expect(fx).toBeCloseTo(5, 6);
+  expect(fz).toBeCloseTo(-9, 6);
+  expect(rim.keep(0.5, 0)).toBe(1);
+  expect(rim.keep(0.5, -50)).toBe(0);
+  expect(rim.keep(1, 0)).toBe(0);
+});
+

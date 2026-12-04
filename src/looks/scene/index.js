@@ -7,5 +7,6 @@ import hills from './hills.js';
 import dunes from './dunes.js';
 import vapor from './vapor.js';
 import moon from './moon.js';
+import snare from './snare.js';
 
-export default [none, sea, hills, dunes, vapor, moon];
+export default [none, sea, hills, dunes, vapor, moon, snare];

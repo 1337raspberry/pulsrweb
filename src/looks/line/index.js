@@ -28,5 +28,6 @@ import turf from './turf.js';
 import sand from './sand.js';
 import tiles from './tiles.js';
 import dust from './dust.js';
+import skin from './skin.js';
 
-export default [solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip, mercury, petrol, turf, sand, tiles, dust];
+export default [solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip, mercury, petrol, turf, sand, tiles, dust, skin];
