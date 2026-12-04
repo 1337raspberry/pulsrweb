@@ -8,8 +8,8 @@ import { findEntry } from '../src/looks/index.js';
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
 
-test('the table has the 59 settings', () => {
-  expect(SETTINGS.length).toBe(59);
+test('the table has the 61 settings', () => {
+  expect(SETTINGS.length).toBe(61);
   expect(byName.peak).toMatchObject({ default: 0.25, min: 0.05, max: 1.5, step: 0.01, label: 'height', group: 'basic' });
   expect(byName.gamma).toMatchObject({ group: 'more', folder: 'music reactivity' });
   expect(byName.lineWidth).toMatchObject({ label: 'line width', group: 'more', folder: 'shape' });
@@ -116,6 +116,12 @@ test('the vapor preset is the checked floor with things on it, and its link is i
   expect(PRESETS).toContain('vapor');
   expect(defaults('vapor')).toMatchObject({ scene: 'vapor', line: 'tiles', backdrop: 'retrosun', filter: 'vhs', fov: 47, balls: 3, teapots: 2, prisms: 2, busts: 2, cubes: 0, palette: 'solarized', colours: 'light blue-magenta' });
   expect(encode(defaults('vapor'), null)).toBe('preset=vapor');
+});
+
+test('the moon preset is the moon with a lander on it and ships over it, and its link is its name alone', () => {
+  expect(PRESETS).toContain('moon');
+  expect(defaults('moon')).toMatchObject({ scene: 'moon', line: 'dust', backdrop: 'earthrise', filter: 'arcade', fov: 38, grain: 0, balls: 3, ships: 3, landers: 1, cubes: 0, palette: 'greyscale', colours: 'grey-white' });
+  expect(encode(defaults('moon'), null)).toBe('preset=moon');
 });
 
 test('a shelved preset is not offered, and a link to it opens the opening preset', () => {

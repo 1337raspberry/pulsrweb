@@ -4,7 +4,7 @@
 // it is dusted with; the rest is here: the land's mesh, the sky and the air over it, the
 // wind, what it hands the ridge and the things on it, and the rules things on it keep.
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
-import { cameraPosition, length, max, mix, mx_fractal_noise_float, mx_noise_float, normalWorld, normalize, positionView, positionWorld, screenUV, smoothstep, vec2, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, length, max, mix, mx_fractal_noise_float, mx_noise_float, normalWorld, normalize, positionView, positionWorld, screenUV, smoothstep, vec2, vec3 } from 'three/tsl';
 import { dither, signal } from './backdrop-kit.js';
 import { KEY, flock, flockColour } from './flock.js';
 import { calmSky } from './line-metal.js';
@@ -31,6 +31,8 @@ const BAND = 0.25;
 const BAND_LIFT = 0.08;
 // Where the surroundings are captured from, over the middle of the ridge.
 const CENTRE = [0, 2.5, -5];
+// How heavy things are on land, unless the scene says, in world units a second squared.
+const GRAVITY = 26;
 // The walls that keep things in: this far out past the ridge's two ends, on the level
 // ground beside it, and in front of and behind where the ridge can reach at its deepest.
 // As the sea's.
@@ -94,24 +96,36 @@ export const ease = (from, to, x) => {
 // ridge stands on, in world units: 0 on it.
 export const beyond = (court, x, z) => Math.hypot(Math.max(court.left - x, 0, x - court.right), Math.max(court.far - z, 0, z - court.near));
 
+// Under a hard light the land's own shadows are worked out once, for each point of its
+// mesh: its brow towards the light (see line-sheet.js), looked for at this many places,
+// from the nearest of these distances to the furthest, in world units.
+const BROW_STEPS = 40;
+const BROW_REACH = [0.6, 500];
+// What mirrors the land shows of it under a hard light: this much of its colour.
+const HARD_LIT = 0.7;
+
 // The rules of solid land whose level ground is at the height `ground`: see scene/world.js
-// and the dropper in object-kit.js.
-export const landRules = (ground) => ({
-  gravity: 26,
+// and the dropper in object-kit.js. With `gravity`, things are that heavy there, and are
+// drawn back in as much more gently as they are lighter.
+export const landRules = (ground, { gravity = GRAVITY } = {}) => ({
+  gravity,
   liquid: false,
   ground,
   bounds: ({ left, right }) => ({ minX: left - BESIDE, maxX: right + BESIDE, minZ: FAR_WALL, maxZ: NEAR_WALL }),
   drop: DROP,
   strays: STRAYS,
-  pull: ({ left, right, near, far }) => ({ x: (left + right) / 2, z: near + (far - near) * PULL_AT, by: PULL, within: PULL_EASES, aloft: true }),
+  pull: ({ left, right, near, far }) => ({ x: (left + right) / 2, z: near + (far - near) * PULL_AT, by: (PULL * gravity) / GRAVITY, within: PULL_EASES, aloft: true }),
 });
 
-// The land as one mesh, its heights (`heightAt(x, z)`) and slopes worked out once.
-function landGeometry(heightAt) {
+// The land as one mesh, its heights (`heightAt(x, z)`) and slopes worked out once. With
+// `side` (-1 or 1), each point's brow towards that side of world x as well.
+function landGeometry(heightAt, side = 0) {
   const grow = Math.log(REACH / FIRST_RING + 1) / RINGS;
   const points = (RINGS + 1) * (ROUND + 1);
   const position = new Float32Array(points * 3);
   const normal = new Float32Array(points * 3);
+  const brow = side ? new Float32Array(points) : null;
+  const further = (BROW_REACH[1] / BROW_REACH[0]) ** (1 / (BROW_STEPS - 1));
   for (let ring = 0; ring <= RINGS; ring++) {
     const radius = FIRST_RING * (Math.exp(ring * grow) - 1);
     for (let step = 0; step <= ROUND; step++) {
@@ -124,6 +138,11 @@ function landGeometry(heightAt) {
       const sz = (heightAt(x, z + SLOPE_STEP) - heightAt(x, z - SLOPE_STEP)) / (2 * SLOPE_STEP);
       const size = Math.hypot(sx, 1, sz);
       normal.set([-sx / size, 1 / size, -sz / size], i);
+      if (!brow) continue;
+      const here = position[i + 1];
+      let steepest = 0;
+      for (let n = 0, far = BROW_REACH[0]; n < BROW_STEPS; n++, far *= further) steepest = Math.max(steepest, (heightAt(x + side * far, z) - here) / far);
+      brow[i / 3] = steepest;
     }
   }
   const index = new Uint32Array(RINGS * ROUND * 6);
@@ -139,6 +158,7 @@ function landGeometry(heightAt) {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(position, 3));
   geometry.setAttribute('normal', new BufferAttribute(normal, 3));
+  if (brow) geometry.setAttribute('brow', new BufferAttribute(brow, 1));
   geometry.setIndex(new BufferAttribute(index, 1));
   return geometry;
 }
@@ -147,8 +167,15 @@ function landGeometry(heightAt) {
 // `ground` where the ridge is, dusted with the flock `fibre` (see lib/flock.js). `haze` is
 // the air over it: clear nearer than `from`, in world units from the camera, then paling
 // with distance, to all but `left` of what it will ever be in `reach` further. With
-// `clouds`, the shadows of cloud drift over it.
-export function land(s, { heightAt, ground, fibre, haze, clouds = false }) {
+// `clouds`, the shadows of cloud drift over it. With no `haze` there is no air, and no
+// wind either.
+//
+// `finish`, if given, is another matte finish for the land, called as `flock` is. `hard`
+// is for a place under one hard light: `{ sun, side, shadow }`, the way to the light,
+// which stands square to the ridge's rows on the side `side` of world x (-1 or 1), and
+// `shadow(brow)`, how much of the light is kept off a point with that brow (see
+// lib/dust.js). The land and the things on it then throw clean shadows along the light.
+export function land(s, { heightAt, ground, fibre, haze = null, clouds = false, finish = flock, hard = null }) {
   const { surroundings, world } = s.more;
 
   // The sky over the land is the backdrop's, a dome, where it has a picture.
@@ -167,29 +194,34 @@ export function land(s, { heightAt, ground, fibre, haze, clouds = false }) {
   // What is seen along the direction `d`, from anywhere, for whatever mirrors it: the
   // sky, or below the horizon the land, in the light the sky gives it.
   const dust = mix(vec3(...fibre.thick), vec3(...fibre.thin), 0.5);
-  const skyAlong = (d, blur = null) => mix(skyOver(d, blur), dust.mul(skyOver(vec3(0, 1, 0), LAND_LIGHT_BLUR)), smoothstep(0, LAND_BY, d.y.negate()));
+  const landLight = hard ? vec3(HARD_LIT) : skyOver(vec3(0, 1, 0), LAND_LIGHT_BLUR);
+  const skyAlong = (d, blur = null) => mix(skyOver(d, blur), dust.mul(landLight), smoothstep(0, LAND_BY, d.y.negate()));
 
   // The air between: far off, whatever is on the land pales to the sky's colour along the
   // line it is seen by, as any camera sees it.
   const air = (colour) => {
+    if (!haze) return colour;
     const away = positionWorld.sub(cameraPosition);
     return mix(colour, skyOver(normalize(away), HAZE_BLUR), airOver(length(away), haze));
   };
 
   // What keeps the key light off a point: things standing over it, and cloud drifting by.
   const cloud = (at) => smoothstep(CLOUDED[0], CLOUDED[1], mx_fractal_noise_float(vec3(at.x.add(s.time.mul(DRIFT[0])).mul(CLOUDS), s.time.mul(CLOUD_CHANGE), at.z.add(s.time.mul(DRIFT[1])).mul(CLOUDS)), 2, 2, 0.5)).mul(CLOUD_SHADE);
-  const shade = (at) => (clouds ? max(world.shade(at), cloud(at)) : world.shade(at));
+  const sun = hard ? vec3(...hard.sun).normalize() : null;
+  const under = (at) => (hard ? world.cast(at, sun) : world.shade(at));
+  const shade = (at) => (clouds ? max(under(at), cloud(at)) : under(at));
   // The wind: gusts crossing the land in long bands, brushing the flock over as they go,
   // harder the more treble there is.
   const gusty = signal(s.signals, 'treble').mul(1 - CALM).add(CALM);
-  const stir = (at) => mx_noise_float(vec3(at.x.sub(s.time.mul(WIND[0])).mul(GUSTS[0]), s.time.mul(GUST_CHANGE), at.z.sub(s.time.mul(WIND[1])).mul(GUSTS[1]))).mul(gusty);
+  const stir = haze ? (at) => mx_noise_float(vec3(at.x.sub(s.time.mul(WIND[0])).mul(GUSTS[0]), s.time.mul(GUST_CHANGE), at.z.sub(s.time.mul(WIND[1])).mul(GUSTS[1]))).mul(gusty) : null;
 
   // The land: flock, as the ridge's sheet is where it lies level, paling with distance and
   // fading into the sky well before the camera's far clip. Its plain twin, drawn while
   // the surroundings are captured, fades into the sky along the line it is seen by, as
   // the sky behind a pixel of the screen means nothing there.
   const distant = smoothstep(s.camera.far.mul(FADE_FROM), s.camera.far.mul(FADE_TO), positionView.z.negate());
-  const lit = air(flock({ world: positionWorld, normal: normalWorld, colour: flockColour(fibre, positionWorld), sky: skyOver, shadow: shade(positionWorld), stir: stir(positionWorld) }));
+  const shadow = hard ? max(shade(positionWorld), hard.shadow(attribute('brow', 'float'))) : shade(positionWorld);
+  const lit = air(finish({ world: positionWorld, normal: normalWorld, colour: flockColour(fibre, positionWorld), sky: skyOver, shadow, stir: stir ? stir(positionWorld) : null }));
   const material = new MeshBasicNodeMaterial();
   material.colorNode = mix(lit, behind, distant);
   const plain = new MeshBasicNodeMaterial();
@@ -200,7 +232,7 @@ export function land(s, { heightAt, ground, fibre, haze, clouds = false }) {
     m.polygonOffsetFactor = 4;
     m.polygonOffsetUnits = 4;
   }
-  const geometry = landGeometry(heightAt);
+  const geometry = landGeometry(heightAt, hard?.side ?? 0);
   const object = new Mesh(geometry, material);
   object.frustumCulled = false;
   const unread = surroundings.reader(object, plain);
@@ -215,11 +247,11 @@ export function land(s, { heightAt, ground, fibre, haze, clouds = false }) {
       air,
       sky: skyAlong,
       shade,
-      stir,
+      ...(stir && { stir }),
       reflect: surroundings.reflect,
       reader: surroundings.reader,
       // The key light things are lit by, as the flock has it.
-      light: { direction: new Vector3(...KEY).normalize(), colour: new Color(1, 1, 1) },
+      light: { direction: new Vector3(...(hard?.sun ?? KEY)).normalize(), colour: new Color(1, 1, 1) },
     },
     // Kept where this scene wants it, should another made meanwhile have moved it.
     frame: place,

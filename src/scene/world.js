@@ -15,7 +15,7 @@
 // What a body is for, and where it goes when it is lost, is left to whatever added it:
 // the world only moves it.
 import { Vector4 } from 'three/webgpu';
-import { Fn, Loop, float, int, length, max, smoothstep, uniform, uniformArray } from 'three/tsl';
+import { Fn, Loop, dot, float, int, length, max, smoothstep, uniform, uniformArray } from 'three/tsl';
 
 // The most bodies in the world at once.
 export const MOST_BODIES = 32;
@@ -63,6 +63,11 @@ const RING_LEAST = 0.05;
 const SHADE_INNER = 0.5;
 const SHADE_OUTER = 2;
 const SHADE_HEIGHT = 5;
+// The shadow a body casts in a hard light: its edge is soft from this share of the body's
+// radius out to all of it, and the body casts none on what is nearer the light than its
+// own middle, and all of it only from this share of its radius beyond.
+const CAST_EDGE = 0.88;
+const CAST_CLEAR = 0.5;
 // Where a spot with no body is kept: far over everything, so it darkens nothing.
 const NOWHERE = [0, 1000, 0, 1];
 
@@ -394,6 +399,21 @@ export function createWorld({ surface, ripples }) {
     return dark;
   });
 
+  // How much of a hard light the bodies keep off a point of a surface, 0 to 1: each throws
+  // a round shadow with a clean edge along the light. `towards` is the way to the light.
+  const shadowed = Fn(([position, towards]) => {
+    const dark = float(0).toVar();
+    Loop({ start: int(0), end: count, type: 'int', condition: '<' }, ({ i }) => {
+      const spot = spots.element(i);
+      const to = spot.xyz.sub(position);
+      const along = dot(to, towards);
+      const off = length(to.sub(towards.mul(along)));
+      const within = smoothstep(spot.w, spot.w.mul(CAST_EDGE), off);
+      dark.assign(max(dark, within.mul(smoothstep(0, spot.w.mul(CAST_CLEAR), along))));
+    });
+    return dark;
+  });
+
   return {
     setRules,
     add,
@@ -402,5 +422,6 @@ export function createWorld({ surface, ripples }) {
     bodies,
     step,
     shade: (position) => darkness(position),
+    cast: (position, towards) => shadowed(position, towards),
   };
 }

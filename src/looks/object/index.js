@@ -18,6 +18,8 @@ import worms from './worms.js';
 import teapots from './teapots.js';
 import prisms from './prisms.js';
 import busts from './busts.js';
+import ships from './ships.js';
+import landers from './landers.js';
 import sparks from './sparks.js';
 
-export default [ducks, balls, cubes, torus, tubecube, cones, columns, palms, islands, trees, worms, teapots, prisms, busts, sparks];
+export default [ducks, balls, cubes, torus, tubecube, cones, columns, palms, islands, trees, worms, teapots, prisms, busts, ships, landers, sparks];

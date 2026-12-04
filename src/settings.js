@@ -14,7 +14,7 @@ export const PRESETS = [
   'division', 'immersive', 'closeup',
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
   'lido', 'nightcall', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'plasmaball', 'slinky',
-  'bathtime', 'bliss', 'dunes', 'vapor',
+  'bathtime', 'bliss', 'dunes', 'vapor', 'moon',
 ];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -268,6 +268,14 @@ const PRESET_VALUES = {
     ...IMMERSIVE, scene: 'vapor', line: 'tiles', backdrop: 'retrosun', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
     filter: 'vhs', fov: 47, tilt: 17, balls: 3, teapots: 2, prisms: 2, busts: 2,
   },
+  // The surface of a moon under a black sky with the Earth in it, on an arcade monitor: the
+  // music raising peaks in the dust, each throwing a long hard shadow, a lander standing on
+  // the plain, ships passing overhead, and chrome balls dropped on the beat to bounce
+  // slowly about.
+  moon: {
+    ...IMMERSIVE, scene: 'moon', line: 'dust', backdrop: 'earthrise', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
+    filter: 'arcade', fov: 38, grain: 0, balls: 3, ships: 3, landers: 1,
+  },
   // A tower of lit windows, the history climbing its sides.
   highrise: { ...IMMERSIVE, shape: 'totem', line: 'skyline', filter: 'glowup' },
   // A spreadsheet of the spectrum's figures, with the ridge as an area chart floating over it.
@@ -311,6 +319,7 @@ export const PRESET_COLOURS = {
   bliss: { palette: 'solarized', colours: 'light blue-green' },
   dunes: { palette: 'rose-pine', colours: 'moon gold-love' },
   vapor: { palette: 'solarized', colours: 'light blue-magenta' },
+  moon: { palette: 'greyscale', colours: 'grey-white' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
@@ -338,6 +347,7 @@ export const LAYOUTS = {
   bliss: { sleeve: false, framing: 12.7 },
   dunes: { sleeve: false, framing: 12.7 },
   vapor: { sleeve: false, framing: 12.7 },
+  moon: { sleeve: false, framing: 12.7 },
 };
 
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));

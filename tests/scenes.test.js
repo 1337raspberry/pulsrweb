@@ -3,11 +3,12 @@ import { OBJECTS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse } f
 import { SLOTS } from '../src/looks/index.js';
 import { dropper } from '../src/looks/lib/object-kit.js';
 import { duneAt } from '../src/looks/scene/dunes.js';
+import { moonAt } from '../src/looks/scene/moon.js';
 
 test('the registries', () => {
   expect(SLOTS.scene[0].name).toBe('none');
-  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills', 'dunes', 'vapor']);
-  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'sparks']);
+  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills', 'dunes', 'vapor', 'moon']);
+  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'sparks']);
   // An object is a setting of its own name, so the names must not meet.
   const names = SETTINGS.map((s) => s.name);
   expect(new Set(names).size).toBe(names.length);
@@ -37,6 +38,9 @@ test('what a scene takes', () => {
   expect(allowed({ scene: 'vapor' }, 'line')).toEqual(['tiles']);
   const vapor = fitted({ ...defaults('immersive'), scene: 'vapor', shape: 'galaxy', line: 'zap', backdrop: 'studio' });
   expect([vapor.shape, vapor.line, vapor.backdrop]).toEqual(['flat', 'tiles', 'retrosun']);
+  expect(allowed({ scene: 'moon' }, 'line')).toEqual(['dust']);
+  const moon = fitted({ ...defaults('immersive'), scene: 'moon', shape: 'galaxy', line: 'zap', backdrop: 'studio' });
+  expect([moon.shape, moon.line, moon.backdrop]).toEqual(['flat', 'dust', 'earthrise']);
 });
 test('what is in use', () => {
   const base = defaults('immersive');
@@ -57,6 +61,10 @@ test('what is in use', () => {
   for (const name of ['teapots', 'prisms', 'busts']) {
     expect(inUse({ ...base, scene: 'vapor', shape: 'flat' }, name)).toBe(true);
     expect(inUse({ ...base, scene: 'sea', shape: 'flat' }, name)).toBe(false);
+  }
+  for (const name of ['ships', 'landers']) {
+    expect(inUse({ ...base, scene: 'moon', shape: 'flat' }, name)).toBe(true);
+    expect(inUse({ ...base, scene: 'hills', shape: 'flat' }, name)).toBe(false);
   }
   expect(inUse({ ...base, scene: 'hills', shape: 'flat' }, 'ducks')).toBe(false);
   expect(inUse({ ...base, scene: 'none' }, 'backdrop')).toBe(true);
@@ -214,6 +222,25 @@ test('the dunes are level where the ridge stands and rise beyond it, and keep th
   }
   expect(dunes.rules.liquid).toBe(false);
   expect(dunes.rules.pull({ left: -8, right: 8, near: 2, far: -70 }).by).toBeGreaterThan(0);
+});
+
+test('the moon is level where the ridge stands, and things weigh less there than on the other lands', () => {
+  const moon = SLOTS.scene.find((e) => e.name === 'moon');
+  const hills = SLOTS.scene.find((e) => e.name === 'hills');
+  for (const [x, z] of [[0, 0], [0, -150], [-20, -70], [20, 10]]) expect(moonAt(x, z)).toBe(moon.rules.ground);
+  // Beyond the plain the ground both rises and falls: there are craters in it.
+  const heights = [];
+  for (let x = -1500; x <= 1500; x += 50) for (let z = -1500; z <= 600; z += 50) heights.push(moonAt(x, z));
+  expect(Math.max(...heights)).toBeGreaterThan(40);
+  expect(Math.min(...heights)).toBeLessThan(-10);
+  expect(heights.every(Number.isFinite)).toBe(true);
+  expect(moon.rules.liquid).toBe(false);
+  expect(moon.rules.gravity).toBeLessThan(hills.rules.gravity / 2);
+  // The pull that draws things back in is as much weaker as they are lighter.
+  const reach = { left: -8, right: 8, near: 2, far: -70 };
+  expect(moon.rules.pull(reach).by / hills.rules.pull(reach).by).toBeCloseTo(moon.rules.gravity / hills.rules.gravity, 5);
+  expect(moon.rules.pull(reach).aloft).toBe(true);
+  expect(moon.objects).toEqual(expect.arrayContaining(['balls', 'ships', 'landers']));
 });
 
 test('the floor of vapor is solid and level, and keeps the land\'s rules', () => {

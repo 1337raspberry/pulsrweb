@@ -1,8 +1,8 @@
 // The ridge as one sheet, for line styles: a skin joins every row to the next, smooth across
 // the joins, and a finish says what the sheet is made of (liquid metal in line-metal.js,
 // short matte fibres in line-flock.js).
-import { DoubleSide, Group, InstancedMesh, MeshBasicNodeMaterial } from 'three/webgpu';
-import { clamp, cross, float, instanceIndex, int, max, min, mix, modelWorldMatrix, positionGeometry, round, select, varying, vec3, vec4 } from 'three/tsl';
+import { DoubleSide, Group, HalfFloatType, InstancedMesh, LinearFilter, MeshBasicNodeMaterial, QuadMesh, RenderTarget } from 'three/webgpu';
+import { Fn, Loop, clamp, cross, float, floor, instanceIndex, int, length, max, min, mix, modelWorldMatrix, positionGeometry, round, select, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { BLUR, smoothLevel } from './line-kit.js';
 import { flatSheet, meshOver, rowsOver } from './metal-views.js';
 
@@ -20,6 +20,10 @@ export const APRON_CALM = 4;
 // `step` apart, 1 unless given), each row then averaged 1-2-1 with the rows either side,
 // and the scene's apron and ebb honoured.
 export const SHEET_SURFACE = { blur: BLUR, across: true, apron: true };
+// A sheet's brows (see `sheetSkin`): the table has one for every this many points along a
+// row, and what stands in the way is looked for this many points apart.
+const BROW_EVERY = 3;
+const BROW_STRIDE = 4;
 
 // How much of its height a row keeps under an ebb of `ebb` rows at the far end: 1 clear of
 // the ebb, easing to 0 at the far end, so the furthest row drawn is level. As `ebbAt` in
@@ -50,7 +54,15 @@ const ebbOf = (depth, shown, away, ebb) => {
 // `step` is how many points apart the levels a point is smoothed with are along its row: 1
 // keeps the row's own peaks, more rounds them into broader ones. A line style that asks for
 // more says so in its `surface` entry as well, for the ridge's surface to match.
-export function sheetSkin(c, dress, { step = 1 } = {}) {
+//
+// With `brow` (`{ side, reach }`) the finish is also handed the sheet's `brow` at the
+// pixel: the steepest line of sight, as a rise over a run, from there over the sheet along
+// its own row towards the side `side` (-1 for the row's first point, 1 for its last),
+// looked for over the share `reach` of the row. A light that stands on that side, square
+// to the rows and lower than the brow, does not reach the point: what stands in the way
+// throws its shadow there. The brows are worked out once a frame into a table of their
+// own, a few points apart along each row, which the sheet then reads.
+export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
   // The sheet may be put on in another view, for inspecting it (see metal-views.js).
   const view = c.inspect?.sheet ?? 'metal';
   if (view === 'lines') return {};
@@ -131,7 +143,53 @@ export function sheetSkin(c, dress, { step = 1 } = {}) {
   const fade = told.y;
   const tint = c.tintOf({ t: clamp(height.div(GRADIENT_TOP), 0, 1), height, fade, age, near: told.z, far: told.w });
 
-  const dressed = dress({ normal: vNormal, world: vWorld, height, fade, tint, ebb });
+  // The brows: a table with a column for every few points of a row and a line for every
+  // row of the sheet, each worked out from the row's own levels, smoothed along the row as
+  // the sheet's are, and read by each vertex between the two columns nearest it.
+  let vBrow = null;
+  let brows = null;
+  if (brow) {
+    const columns = Math.ceil(last / BROW_EVERY) + 1;
+    const lines = c.count + A;
+    const steps = Math.ceil((brow.reach * last) / BROW_STRIDE);
+    const table = new RenderTarget(columns, lines, { type: HalfFloatType, depthBuffer: false, magFilter: LinearFilter, minFilter: LinearFilter });
+    const steepest = Fn(() => {
+      const v = int(floor(uv().y.mul(lines))).toVar();
+      const at = min(int(floor(uv().x.mul(columns))).mul(BROW_EVERY), last).toVar();
+      const row = rowOf(v);
+      const levelOn = (j) => (ebb > 0 ? along(v, j).mul(kept(v)) : along(v, j));
+      const from = c.place(c.alongAt(at), levelOn(at).mul(row.rise), row).toVar();
+      const most = float(0).toVar();
+      Loop({ start: int(1), end: int(steps + 1), type: 'int', condition: '<' }, ({ i: n }) => {
+        const j = clamp(at.add(n.mul(BROW_STRIDE * brow.side)), 0, last);
+        const to = c.place(c.alongAt(j), levelOn(j).mul(row.rise), row).sub(from);
+        most.assign(max(most, to.y.div(max(length(to.xz), 1e-4))));
+      });
+      return most;
+    });
+    const working = new MeshBasicNodeMaterial();
+    working.colorNode = vec4(steepest(), 0, 0, 1);
+    const quad = new QuadMesh(working);
+    brows = {
+      frame({ renderer }) {
+        if (!renderer) return;
+        const target = renderer.getRenderTarget();
+        const mrt = renderer.getMRT();
+        renderer.setMRT(null);
+        renderer.setRenderTarget(table);
+        quad.render(renderer);
+        renderer.setRenderTarget(target);
+        renderer.setMRT(mrt);
+      },
+      dispose() {
+        table.dispose();
+        working.dispose();
+      },
+    };
+    vBrow = varying(texture(table.texture, vec2(float(i).div(BROW_EVERY).add(0.5).div(columns), float(k).add(0.5).div(lines)), 0).x);
+  }
+
+  const dressed = dress({ normal: vNormal, world: vWorld, height, fade, tint, ebb, brow: vBrow });
   const viewed = (colour) => {
     if (view === 'grid') return meshOver(c, colour, { strip, apron: A });
     if (view === 'mesh') return meshOver(c, flatSheet(c, height), { strip, apron: A });
@@ -170,7 +228,9 @@ export function sheetSkin(c, dress, { step = 1 } = {}) {
       material,
       plain,
       setRows: (rows) => { for (const skin of sheets.children) skin.count = Math.max(rows - 1, 0) + A; },
+      ...(brows && { frame: brows.frame }),
       dispose: () => {
+        brows?.dispose();
         for (const off of unread) off?.();
         for (const skin of sheets.children) skin.dispose();
         material.dispose();
