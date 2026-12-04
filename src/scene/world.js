@@ -7,10 +7,10 @@
 // The rules of the place say how things behave in it: `gravity`, in world units a second
 // squared; whether the surface is `liquid`; `bounds(reach)`, the walls that keep things in;
 // and `pull(reach)`, a point that whatever is on solid ground is drawn towards, as if the
-// ground dipped a little there: `{ x, z, by, within }`, the point, how hard it draws, in
-// world units a second squared, and how near the point, in world units, the pull begins
-// to ease to nothing. Each of the last two is handed the surface's reach, and may be left
-// out.
+// ground dipped a little there: `{ x, z, by, within, aloft }`, the point, how hard it
+// draws, in world units a second squared, how near the point, in world units, the pull
+// begins to ease to nothing, and whether it draws what is in the air as well. Each of the
+// last two is handed the surface's reach, and may be left out.
 //
 // What a body is for, and where it goes when it is lost, is left to whatever added it:
 // the world only moves it.
@@ -28,8 +28,11 @@ const TOSS = 15;
 // A body meeting the surface slower than this, in world units a second, stays on it
 // instead of bouncing.
 const STAYS = 2;
-// How much of the way out of the surface a body is put back each step.
+// How much of the way out of the surface a body is put back each step, and the steepest
+// slope it is lifted clear of in one go, as the upward part of the slope's normal: on a
+// steeper one it takes more steps.
 const PUSH_OUT = 0.8;
+const STEEPEST = 0.35;
 // How quickly a body rolling over the surface slows.
 const RUB = 0.5;
 // A floating body: how far down it sits in the liquid, as a share of its radius; how hard
@@ -142,9 +145,21 @@ export function createWorld({ surface, ripples }) {
     ripples.add(b.x, b.z, Math.min(Math.max(speed * RING_SHARE * Math.cbrt(b.mass), least), RING_MOST));
   };
 
+  // Draws a body towards the point the rules pull to, over `dt`.
+  function draw(b, dt) {
+    const dx = towards.x - b.x;
+    const dz = towards.z - b.z;
+    const far = Math.hypot(dx, dz);
+    if (far < 1e-6) return;
+    const gain = (towards.by * Math.min(far / towards.within, 1) * dt) / far;
+    b.vx += dx * gain;
+    b.vz += dz * gain;
+  }
+
   // One slice of time for one body, with `left` seconds of the step still to come after it.
   function move(b, k, dt, left) {
     b.vy -= rules.gravity * dt;
+    if (towards?.aloft) draw(b, dt);
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.z += b.vz * dt;
@@ -215,38 +230,29 @@ export function createWorld({ surface, ripples }) {
     k.wet = false;
     b.afloat = false;
 
-    // On something it cannot go into: put back out along the normal, bounced if it came
-    // in fast, and thrown by the surface coming up under it.
+    // On something it cannot go into. Its own way into the surface is stopped along the
+    // normal, and bounced if it came in fast.
     const vn = b.vx * nx + b.vy * ny + b.vz * nz;
-    const carried = rose * ny;
-    const approach = vn - carried;
-    if (approach < 0) {
-      if (approach < -RINGS_FROM) ring(b, -approach);
-      const after = carried + (vn < -STAYS ? -vn * b.bounce : 0);
-      const change = after - vn;
+    if (vn - rose * ny < -RINGS_FROM) ring(b, rose * ny - vn);
+    if (vn < 0) {
+      const change = (vn < -STAYS ? -vn * b.bounce : 0) - vn;
       b.vx += change * nx;
       b.vy += change * ny;
       b.vz += change * nz;
     }
+    // The surface coming up under it throws it straight up, and it is put back out of the
+    // surface straight up too: a shape that travels through the surface lifts what lies
+    // on it as it passes under, and does not carry it along, as a wave does not carry
+    // what floats. Along the normal, every slope that came by would push it on, and it
+    // would ride away with the shape.
+    if (rose > 0 && b.vy < rose) b.vy = rose;
     // The surface has already risen for the whole step, and the speed it gave the body
     // carries it up the rest of the way over the step's remaining slices; pushing it out
     // by that too would throw it clear, to land again next frame.
     const owed = Math.max(rose, 0) * ny * (dt + left);
-    const out = Math.max(hit.depth - owed, 0) * PUSH_OUT;
-    b.x += nx * out;
-    b.y += ny * out;
-    b.z += nz * out;
+    b.y += (Math.max(hit.depth - owed, 0) * PUSH_OUT) / Math.max(ny, STEEPEST);
     // On the ground it is drawn towards the point the rules pull to.
-    if (towards) {
-      const dx = towards.x - b.x;
-      const dz = towards.z - b.z;
-      const far = Math.hypot(dx, dz);
-      if (far > 1e-6) {
-        const gain = (towards.by * Math.min(far / towards.within, 1) * dt) / far;
-        b.vx += dx * gain;
-        b.vz += dz * gain;
-      }
-    }
+    if (towards && !towards.aloft) draw(b, dt);
     const rub = Math.exp(-RUB * dt);
     b.vx *= rub;
     b.vz *= rub;

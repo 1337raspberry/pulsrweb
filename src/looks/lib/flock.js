@@ -73,6 +73,16 @@ const pixelOf = (world) => max(length(dFdx(world)), length(dFdy(world)));
 // Noise of `fine` grains to a world unit, -1 to 1, fading out as a grain nears a pixel's size.
 const band = (world, fine, pixel) => mx_noise_float(world.mul(fine)).mul(smoothstep(GRAIN_LOST[1], GRAIN_LOST[0], pixel.mul(fine)));
 
+// The light a scene's sky gives what stands under it: `above`, the sky's own colour
+// overhead, and `sun`, the key light, as bright as the sky is. `sky(d, blur)` is the
+// scene's sky along a direction; with none, it is the light of a plain studio.
+export function daylight(sky = null) {
+  const above = sky ? sky(vec3(0, 1, 0), SKY_BLUR) : vec3(STUDIO);
+  const bright = max(above.r, max(above.g, above.b));
+  const sun = mix(above.div(bright.max(1e-3)), vec3(1), KEY_WHITE).mul(mix(KEY_LEAST, KEY_MOST, smoothstep(DIM[0], DIM[1], bright)));
+  return { above, sun };
+}
+
 // Flock of the colour `colour` (from `flockColour`) at the world point `world`, whose
 // normal is `normal`, as the camera that is drawing sees it. `sky(d, blur)`, if there is
 // one, is the scene's sky along a direction, which lights it; `shadow`, if given, is how
@@ -93,9 +103,7 @@ export function flock({ world, normal, colour, sky = null, shadow = null, stir =
 
   // The light: the key, as bright as the sky is, wrapped round the slopes; and the sky's
   // own, most on what faces up.
-  const above = sky ? sky(vec3(0, 1, 0), SKY_BLUR) : vec3(STUDIO);
-  const bright = max(above.r, max(above.g, above.b));
-  const sun = mix(above.div(bright.max(1e-3)), vec3(1), KEY_WHITE).mul(mix(KEY_LEAST, KEY_MOST, smoothstep(DIM[0], DIM[1], bright)));
+  const { above, sun } = daylight(sky);
   const turned = clamp(dot(n, key).add(WRAP).div(1 + WRAP), 0, 1);
   const kept = shadow ? float(1).sub(shadow.mul(SHADED)) : float(1);
   const light = sun.mul(turned).mul(kept).add(above.mul(SKY_LIGHT).mul(mix(UNDER, 1, n.y.mul(0.5).add(0.5)))).add(LEAST);

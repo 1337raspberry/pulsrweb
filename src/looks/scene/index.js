@@ -5,5 +5,6 @@ import none from './none.js';
 import sea from './sea.js';
 import hills from './hills.js';
 import dunes from './dunes.js';
+import vapor from './vapor.js';
 
-export default [none, sea, hills, dunes];
+export default [none, sea, hills, dunes, vapor];

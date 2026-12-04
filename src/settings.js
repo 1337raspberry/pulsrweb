@@ -14,7 +14,7 @@ export const PRESETS = [
   'division', 'immersive', 'closeup',
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
   'lido', 'nightcall', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'plasmaball', 'slinky',
-  'bathtime', 'bliss', 'dunes',
+  'bathtime', 'bliss', 'dunes', 'vapor',
 ];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -260,6 +260,14 @@ const PRESET_VALUES = {
     ...IMMERSIVE, scene: 'dunes', line: 'sand', backdrop: 'moons', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
     balls: 4, worms: 3,
   },
+  // A polished floor of checks under a banded sun, on a worn tape and through a wide
+  // lens, the music heaving the floor up into hills, with busts on granite plinths to
+  // either side, cubes of glass afloat over it, and chrome balls and teapots dropped on
+  // the beat.
+  vapor: {
+    ...IMMERSIVE, scene: 'vapor', line: 'tiles', backdrop: 'retrosun', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
+    filter: 'vhs', fov: 47, tilt: 17, balls: 3, teapots: 2, prisms: 2, busts: 2,
+  },
   // A tower of lit windows, the history climbing its sides.
   highrise: { ...IMMERSIVE, shape: 'totem', line: 'skyline', filter: 'glowup' },
   // A spreadsheet of the spectrum's figures, with the ridge as an area chart floating over it.
@@ -302,6 +310,7 @@ export const PRESET_COLOURS = {
   bathtime: { palette: 'catppuccin', colours: 'latte mauve-peach' },
   bliss: { palette: 'solarized', colours: 'light blue-green' },
   dunes: { palette: 'rose-pine', colours: 'moon gold-love' },
+  vapor: { palette: 'solarized', colours: 'light blue-magenta' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
@@ -328,6 +337,7 @@ export const LAYOUTS = {
   bathtime: { sleeve: false, framing: 12.7 },
   bliss: { sleeve: false, framing: 12.7 },
   dunes: { sleeve: false, framing: 12.7 },
+  vapor: { sleeve: false, framing: 12.7 },
 };
 
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));

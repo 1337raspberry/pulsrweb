@@ -37,17 +37,21 @@ const CENTRE = [0, 2.5, -5];
 const BESIDE = 1.5;
 const NEAR_WALL = 8;
 const FAR_WALL = -150;
-// What lies on the level ground is drawn gently back in among the ridge's peaks, towards
-// the middle of the ridge this share of the way from its near end to its far, where they
-// are fresh and tall: this hard, in world units a second squared, easing to nothing within
-// this many world units of the place. Without it things roll off the peaks, come to rest
-// on the level ground beside or behind them, and lie there.
+// What is dropped is drawn gently back in among the ridge's peaks, in the air as on the
+// ground, towards the middle of the ridge this share of the way from its near end to its
+// far, where they are fresh and tall: this hard, in world units a second squared, easing
+// to nothing within this many world units of the place. Without it things slide down the
+// faces of the peaks as they travel back, and end up behind the ridge or beside it.
 const PULL_AT = 0.2;
 const PULL = 7;
 const PULL_EASES = 6;
 // Things are dropped over the front of the ridge, among its freshest peaks: from this
 // share of its depth back from its near end, over this share more.
 const DROP = { from: 0.05, depth: 0.15 };
+// What gets away all the same has strayed, once it has been further back than this share
+// of the ridge's depth, or further from its middle than this share of its half-width, for
+// this many seconds: it shrinks out of the scene and is dropped again at the front.
+const STRAYS = { back: 0.45, side: 0.85, after: 3 };
 // The land's mesh: rings round its middle, each further out than the last by this share
 // more, so that it is fine near the ridge and coarse at the horizon, and how many points
 // are on a ring.
@@ -98,7 +102,8 @@ export const landRules = (ground) => ({
   ground,
   bounds: ({ left, right }) => ({ minX: left - BESIDE, maxX: right + BESIDE, minZ: FAR_WALL, maxZ: NEAR_WALL }),
   drop: DROP,
-  pull: ({ left, right, near, far }) => ({ x: (left + right) / 2, z: near + (far - near) * PULL_AT, by: PULL, within: PULL_EASES }),
+  strays: STRAYS,
+  pull: ({ left, right, near, far }) => ({ x: (left + right) / 2, z: near + (far - near) * PULL_AT, by: PULL, within: PULL_EASES, aloft: true }),
 });
 
 // The land as one mesh, its heights (`heightAt(x, z)`) and slopes worked out once.

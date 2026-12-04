@@ -8,8 +8,8 @@ import { findEntry } from '../src/looks/index.js';
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
 
-test('the table has the 56 settings', () => {
-  expect(SETTINGS.length).toBe(56);
+test('the table has the 59 settings', () => {
+  expect(SETTINGS.length).toBe(59);
   expect(byName.peak).toMatchObject({ default: 0.25, min: 0.05, max: 1.5, step: 0.01, label: 'height', group: 'basic' });
   expect(byName.gamma).toMatchObject({ group: 'more', folder: 'music reactivity' });
   expect(byName.lineWidth).toMatchObject({ label: 'line width', group: 'more', folder: 'shape' });
@@ -110,6 +110,12 @@ test('the dunes preset is the dunes with worms in them, and its link is its name
   expect(PRESETS).toContain('dunes');
   expect(defaults('dunes')).toMatchObject({ scene: 'dunes', line: 'sand', backdrop: 'moons', balls: 4, cubes: 0, worms: 3, trees: 0, palette: 'rose-pine', colours: 'moon gold-love' });
   expect(encode(defaults('dunes'), null)).toBe('preset=dunes');
+});
+
+test('the vapor preset is the checked floor with things on it, and its link is its name alone', () => {
+  expect(PRESETS).toContain('vapor');
+  expect(defaults('vapor')).toMatchObject({ scene: 'vapor', line: 'tiles', backdrop: 'retrosun', filter: 'vhs', fov: 47, balls: 3, teapots: 2, prisms: 2, busts: 2, cubes: 0, palette: 'solarized', colours: 'light blue-magenta' });
+  expect(encode(defaults('vapor'), null)).toBe('preset=vapor');
 });
 
 test('a shelved preset is not offered, and a link to it opens the opening preset', () => {

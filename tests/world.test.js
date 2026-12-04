@@ -50,6 +50,38 @@ test('a body on the ground is drawn to the point the rules pull to, and rests th
   expect(Math.hypot(body.vx, body.vz)).toBeLessThan(0.1);
 });
 
+test('a pull that reaches into the air draws what is in the air too', () => {
+  const pull = () => ({ x: 10, z: 0, by: 4, within: 3, aloft: true });
+  const { world } = made(level(), { pull, gravity: 0 });
+  const body = world.add({ radius: 0.5 });
+  body.y = 5;
+  run(world, 2);
+  expect(body.x).toBeGreaterThan(4);
+  expect(body.z).toBe(0);
+  expect(body.y).toBe(5);
+});
+
+test('a slope coming up under a body throws it straight up, and does not carry it along', () => {
+  // Solid ground leaning at 45 degrees, rising 5 a second, as the face of a peak that
+  // travels through a ridge's sheet rises under what lies in its way.
+  const slope = { seconds: 0, reach: () => ({ near: 10, far: -10 }) };
+  slope.touch = ([, y, z], radius) => {
+    const height = z + 5 * slope.seconds;
+    const depth = (height + radius - y) / Math.SQRT2;
+    return depth > 0 ? { depth, normal: [0, 1, -1], height, calm: false } : null;
+  };
+  const { world } = made(slope, { gravity: 0 });
+  const body = world.add({ radius: 0.5 });
+  body.y = 0.5;
+  for (let t = 0; t < 1; t += 1 / 60) {
+    slope.seconds += 1 / 60;
+    world.step(1 / 60);
+  }
+  expect(body.y).toBeGreaterThan(4);
+  expect(body.vy).toBeCloseTo(5, 0);
+  expect([body.x, body.z, body.vx, body.vz]).toEqual([0, 0, 0, 0]);
+});
+
 test('the pull leaves alone what is in the air, and a world without one draws nothing', () => {
   const pull = () => ({ x: 10, z: 0, by: 4, within: 3 });
   const { world } = made(level(), { pull, gravity: 0 });

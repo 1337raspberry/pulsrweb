@@ -739,7 +739,7 @@ function makeThing(name, set) {
       world: { ...world, add: (body) => { const b = world.add(body); if (b) added.push(b); return b; } },
       rules: set.rules ?? null, light: set.ridge?.light ?? null, sky: set.ridge?.sky ?? null, air: set.ridge?.air ?? null,
       apron: set.ridge?.apron ?? 0,
-      reflect: surroundings.reflect, reader: surroundings.reader,
+      reflect: surroundings.reflect, look: surroundings.look, reader: surroundings.reader,
     };
     return findEntry('object', name).build(o);
   } catch (error) {

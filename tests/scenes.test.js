@@ -6,8 +6,8 @@ import { duneAt } from '../src/looks/scene/dunes.js';
 
 test('the registries', () => {
   expect(SLOTS.scene[0].name).toBe('none');
-  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills', 'dunes']);
-  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'sparks']);
+  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills', 'dunes', 'vapor']);
+  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'sparks']);
   // An object is a setting of its own name, so the names must not meet.
   const names = SETTINGS.map((s) => s.name);
   expect(new Set(names).size).toBe(names.length);
@@ -34,6 +34,9 @@ test('what a scene takes', () => {
   expect(allowed({ scene: 'dunes' }, 'line')).toEqual(['sand']);
   const dunes = fitted({ ...defaults('bliss'), scene: 'dunes' });
   expect([dunes.shape, dunes.line, dunes.backdrop]).toEqual(['flat', 'sand', 'summer']);
+  expect(allowed({ scene: 'vapor' }, 'line')).toEqual(['tiles']);
+  const vapor = fitted({ ...defaults('immersive'), scene: 'vapor', shape: 'galaxy', line: 'zap', backdrop: 'studio' });
+  expect([vapor.shape, vapor.line, vapor.backdrop]).toEqual(['flat', 'tiles', 'retrosun']);
 });
 test('what is in use', () => {
   const base = defaults('immersive');
@@ -51,6 +54,10 @@ test('what is in use', () => {
   expect(inUse({ ...base, scene: 'dunes', shape: 'flat' }, 'worms')).toBe(true);
   expect(inUse({ ...base, scene: 'hills', shape: 'flat' }, 'worms')).toBe(false);
   expect(inUse({ ...base, scene: 'dunes', shape: 'flat' }, 'trees')).toBe(false);
+  for (const name of ['teapots', 'prisms', 'busts']) {
+    expect(inUse({ ...base, scene: 'vapor', shape: 'flat' }, name)).toBe(true);
+    expect(inUse({ ...base, scene: 'sea', shape: 'flat' }, name)).toBe(false);
+  }
   expect(inUse({ ...base, scene: 'hills', shape: 'flat' }, 'ducks')).toBe(false);
   expect(inUse({ ...base, scene: 'none' }, 'backdrop')).toBe(true);
   expect(inUse({ ...base, scene: 'sea', shape: 'flat' }, 'backdrop')).toBe(true);
@@ -148,6 +155,32 @@ test('the dropper sends back up what is lost, and shrinks out what has rested lo
   expect(items[1].shown).toBe(0);
 });
 
+test('the dropper shrinks out what has strayed to the back or the side, where the scene says', () => {
+  const o = { ...handed(), surface: { reach: () => ({ near: 0, far: -20, left: -8, right: 8 }), heightOn: () => 0 }, rules: { ground: 0, drop: { from: 0.1, depth: 0.1 }, strays: { back: 0.5, side: 0.75, after: 2 } } };
+  const items = [{ body: bodyOf() }, { body: bodyOf() }, { body: bodyOf() }];
+  const frame = dropper(o, items, { every: 1, gap: 0.5, stay: 60 });
+  run(frame, 3.2);
+  expect(items.every((item) => !item.body.sunk)).toBe(true);
+  // All three keep moving, so none is at rest: one in among the peaks, one carried to the
+  // back and one thrown out to the side.
+  const hold = () => {
+    Object.assign(items[0].body, { x: 0, y: 0.5, z: -4, vx: 5 });
+    Object.assign(items[1].body, { x: 0, y: 0.5, z: -15, vx: 5 });
+    Object.assign(items[2].body, { x: 7, y: 0.5, z: -4, vx: 5 });
+  };
+  const left = new Set();
+  for (let t = 0; t < 8; t += 0.05) {
+    hold();
+    frame({ dt: 0.05 });
+    // Not before it has strayed for long enough.
+    if (t < 1.9) expect(items.every((item) => item.shown === 1)).toBe(true);
+    for (const item of items) if (item.shown < 1) left.add(item);
+  }
+  expect(left.has(items[0])).toBe(false);
+  expect(left.has(items[1])).toBe(true);
+  expect(left.has(items[2])).toBe(true);
+});
+
 test('the dropper leaves alone what is not shown', () => {
   const items = [{ body: bodyOf() }];
   const frame = dropper(handed(), items);
@@ -181,4 +214,15 @@ test('the dunes are level where the ridge stands and rise beyond it, and keep th
   }
   expect(dunes.rules.liquid).toBe(false);
   expect(dunes.rules.pull({ left: -8, right: 8, near: 2, far: -70 }).by).toBeGreaterThan(0);
+});
+
+test('the floor of vapor is solid and level, and keeps the land\'s rules', () => {
+  const vapor = SLOTS.scene.find((e) => e.name === 'vapor');
+  expect(vapor.rules.liquid).toBe(false);
+  expect(vapor.rules.ground).toBe(0);
+  expect(vapor.rules.pull({ left: -8, right: 8, near: 2, far: -70 }).by).toBeGreaterThan(0);
+  // The pull reaches what is in the air, and what strays to the back or the side is dropped again.
+  expect(vapor.rules.pull({ left: -8, right: 8, near: 2, far: -70 }).aloft).toBe(true);
+  expect(vapor.rules.strays).toMatchObject({ back: expect.any(Number), side: expect.any(Number), after: expect.any(Number) });
+  expect(vapor.objects).toEqual(expect.arrayContaining(['balls', 'teapots', 'prisms', 'busts']));
 });

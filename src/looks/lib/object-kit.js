@@ -189,13 +189,21 @@ const BEAT = 0.8;
 // last, the body that has waited longest is dropped from above the loudest band; with none
 // waiting, the one longest at rest for `stay` seconds or more shrinks out of the scene to
 // wait its turn again. Anything gone under the liquid or lost below the ground waits too.
-// Each item's `shown` says how much of its size is drawn, 0 to 1. Gives back a function
-// of the frame's tick.
+// A scene's rules may say when a thing has strayed (`strays: { back, side, after }`):
+// when it has been further back than the share `back` of the ridge's depth from its near
+// end, or further from its middle than the share `side` of its half-width, for `after`
+// seconds. What has strayed shrinks out as what has rested does, whichever is most overdue
+// first. Each item's `shown` says how much of its size is drawn, 0 to 1. Gives back a
+// function of the frame's tick.
 export function dropper(o, bodies, { every = 2.4, gap = 0.6, stay = 7 } = {}) {
   const band = loudest(o);
   let since = 0;
   let clock = 0;
-  for (const item of bodies) Object.assign(item, { shown: 0, waited: 0, rested: 0, leaving: 0 });
+  for (const item of bodies) Object.assign(item, { shown: 0, waited: 0, rested: 0, strayed: 0, leaving: 0 });
+  const strays = o.rules?.strays ?? null;
+  const astray = (body, { near, far, left, right }) => (body.z - near) / (far - near) > strays.back || Math.abs(body.x - (left + right) / 2) > ((right - left) / 2) * strays.side;
+  // How overdue a thing is to leave: 1 or more once it has rested or strayed for long enough.
+  const due = (item) => Math.max(item.rested / stay, strays ? item.strayed / strays.after : 0);
   const wait = (item) => {
     item.body.sunk = true;
     item.waited = clock;
@@ -216,6 +224,7 @@ export function dropper(o, bodies, { every = 2.4, gap = 0.6, stay = 7 } = {}) {
     new Quaternion().random().toArray(body.q);
     body.sunk = false;
     item.rested = 0;
+    item.strayed = 0;
     item.leaving = 0;
   }
 
@@ -226,6 +235,7 @@ export function dropper(o, bodies, { every = 2.4, gap = 0.6, stay = 7 } = {}) {
     since += dt;
     const x = band(dt);
     const ground = o.rules?.ground ?? 0;
+    const reach = strays ? o.surface.reach() : null;
     for (const item of bodies) {
       const { body } = item;
       if (!body.live) {
@@ -235,8 +245,10 @@ export function dropper(o, bodies, { every = 2.4, gap = 0.6, stay = 7 } = {}) {
         else if (item.leaving > 0) {
           item.leaving += dt / SHRINK;
           if (item.leaving >= 1) wait(item);
-        } else if (Math.hypot(body.vx, body.vy, body.vz) < RESTING) item.rested += dt;
-        else item.rested = 0;
+        } else {
+          item.rested = Math.hypot(body.vx, body.vy, body.vz) < RESTING ? item.rested + dt : 0;
+          item.strayed = strays && astray(body, reach) ? item.strayed + dt : 0;
+        }
       }
       item.shown = body.live && !body.sunk ? 1 - Math.min(item.leaving, 1) : 0;
     }
@@ -248,8 +260,8 @@ export function dropper(o, bodies, { every = 2.4, gap = 0.6, stay = 7 } = {}) {
       drop(waiting, x);
       return;
     }
-    const oldest = live.filter((item) => !item.leaving && item.rested >= stay).sort((a, b) => b.rested - a.rested)[0];
-    if (oldest) oldest.leaving = 1e-3;
+    const overdue = live.filter((item) => !item.leaving && due(item) >= 1).sort((a, b) => due(b) - due(a))[0];
+    if (overdue) overdue.leaving = 1e-3;
   };
 }
 

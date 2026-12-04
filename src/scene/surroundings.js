@@ -126,15 +126,26 @@ export function createSurroundings({ renderer, scene }) {
   // point `from` (by default, the pixel's own), as the all-round capture has it; `room`
   // where the capture holds nothing that way.
   function reflect({ n, from = positionWorld, room }) {
-    const { target } = cubeOn();
     const eye = normalize(cameraPosition.sub(from));
-    const bounce = bounceOff(eye.negate(), n);
+    return look({ d: bounceOff(eye.negate(), n), from, room });
+  }
+
+  // What the world shows along the direction `d` from the world point `from` (by default,
+  // the pixel's own), as the all-round capture has it; `room` where the capture holds
+  // nothing that way. For whatever bends the eye's ray some other way than a mirror does.
+  // With `passing`, a ray from outside the ball the capture is laid on shows the capture
+  // only if it passes through the ball, and `room` if it misses: for things that stand
+  // well away from the capture's place.
+  function look({ d, from = positionWorld, room, passing = false }) {
+    const { target } = cubeOn();
     // Where the ray leaving `from` meets the ball round the capture's place.
     const off = from.sub(centre);
-    const b = dot(off, bounce);
-    const reach = b.negate().add(sqrt(max(b.mul(b).sub(dot(off, off).sub(CUBE_ROOM ** 2)), 0)));
-    const shot = cubeTexture(target.texture, off.add(bounce.mul(reach)));
-    return mix(room, shot.rgb, shot.a);
+    const b = dot(off, d);
+    const inside = b.mul(b).sub(dot(off, off).sub(CUBE_ROOM ** 2));
+    const reach = b.negate().add(sqrt(max(inside, 0)));
+    const shot = cubeTexture(target.texture, off.add(d.mul(reach)));
+    const held = passing ? shot.a.mul(smoothstep(0, 4, inside)).mul(smoothstep(0, 0.5, reach)) : shot.a;
+    return mix(room, shot.rgb, held);
   }
 
   // What a level surface at the mirror's height shows at this pixel, bent a little by how
@@ -346,5 +357,5 @@ export function createSurroundings({ renderer, scene }) {
     held = false;
   }
 
-  return { reflect, mirror, sky, skyOr, skyBelow, reader, leaveOut, place, unplace, placed, frame, busy: () => drew, dispose };
+  return { reflect, look, mirror, sky, skyOr, skyBelow, reader, leaveOut, place, unplace, placed, frame, busy: () => drew, dispose };
 }
