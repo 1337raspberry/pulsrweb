@@ -56,6 +56,7 @@ export const BARK = { thick: rgb('#33241a'), thin: rgb('#6a5038') };
 export const SAND = { thick: rgb('#b9792f'), thin: rgb('#e8b76a') };
 export const HIDE = { thick: rgb('#4a3526'), thin: rgb('#8a6a4c') };
 export const COATING = { thick: rgb('#cfcabf'), thin: rgb('#f4f1ea') };
+export const DIRT = { thick: rgb('#5b3a20'), thin: rgb('#a06f3e') };
 
 // The colour of the flock `fibre` (one of the flocks above) at the world point `world`,
 // before any light: uneven in patches. `tint` and `tinted`, if given, are a colour the

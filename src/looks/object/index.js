@@ -23,6 +23,7 @@ import landers from './landers.js';
 // import sticks from './sticks.js';
 import plectrums from './plectrums.js';
 import drumkey from './drumkey.js';
+import riders from './riders.js';
 import sparks from './sparks.js';
 
-export default [ducks, balls, cubes, torus, tubecube, cones, columns, palms, islands, trees, worms, teapots, prisms, busts, ships, landers, /* sticks, */ plectrums, drumkey, sparks];
+export default [ducks, balls, cubes, torus, tubecube, cones, columns, palms, islands, trees, worms, teapots, prisms, busts, ships, landers, /* sticks, */ plectrums, drumkey, riders, sparks];

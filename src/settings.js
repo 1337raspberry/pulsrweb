@@ -14,7 +14,7 @@ export const PRESETS = [
   'division', 'immersive', 'closeup',
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
   'lido', 'nightcall', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'plasmaball', 'slinky',
-  'bathtime', 'bliss', 'dunes', 'vapor', 'moon', 'snare',
+  'bathtime', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross',
 ];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -282,6 +282,12 @@ const PRESET_VALUES = {
     ...IMMERSIVE, scene: 'snare', line: 'skin', backdrop: 'plain', peak: 0.7, rows: 200, spacing: 0.21, speed: 60, span: 2, spread: 0, edgeTaper: 0.26,
     fov: 33, grain: 0, plectrums: 4, drumkey: 1,
   },
+  // A motocross track through green hills, the music raising jumps in its dirt, and
+  // riders coming up it over them, each in a lane of its own.
+  motocross: {
+    ...IMMERSIVE, scene: 'motocross', line: 'dirt', backdrop: 'summer', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
+    grain: 0, riders: 4,
+  },
   // A tower of lit windows, the history climbing its sides.
   highrise: { ...IMMERSIVE, shape: 'totem', line: 'skyline', filter: 'glowup' },
   // A spreadsheet of the spectrum's figures, with the ridge as an area chart floating over it.
@@ -327,6 +333,7 @@ export const PRESET_COLOURS = {
   vapor: { palette: 'solarized', colours: 'light blue-magenta' },
   moon: { palette: 'greyscale', colours: 'grey-white' },
   snare: { palette: 'tokyo-night', colours: 'teal-blue' },
+  motocross: { palette: 'solarized', colours: 'light blue-magenta' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
@@ -356,6 +363,7 @@ export const LAYOUTS = {
   vapor: { sleeve: false, framing: 12.7 },
   moon: { sleeve: false, framing: 12.7 },
   snare: { sleeve: false, framing: 12.7 },
+  motocross: { sleeve: false, framing: 12.7 },
 };
 
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));

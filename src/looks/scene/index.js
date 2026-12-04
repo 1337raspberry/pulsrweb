@@ -8,5 +8,6 @@ import dunes from './dunes.js';
 import vapor from './vapor.js';
 import moon from './moon.js';
 import snare from './snare.js';
+import motocross from './motocross.js';
 
-export default [none, sea, hills, dunes, vapor, moon, snare];
+export default [none, sea, hills, dunes, vapor, moon, snare, motocross];

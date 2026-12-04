@@ -6,12 +6,13 @@ import { dropper, laid } from '../src/looks/lib/object-kit.js';
 import { duneAt } from '../src/looks/scene/dunes.js';
 import { moonAt } from '../src/looks/scene/moon.js';
 import { APRON, HELD, headOf, heldAt, offHead, onHead } from '../src/looks/scene/snare.js';
+import { middleAt, trackAt } from '../src/looks/scene/motocross.js';
 import { RING_FADE, RING_SPEED } from '../src/scene/ripples.js';
 
 test('the registries', () => {
   expect(SLOTS.scene[0].name).toBe('none');
-  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills', 'dunes', 'vapor', 'moon', 'snare']);
-  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'sparks']);
+  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills', 'dunes', 'vapor', 'moon', 'snare', 'motocross']);
+  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'riders', 'sparks']);
   // An object is a setting of its own name, so the names must not meet.
   const names = SETTINGS.map((s) => s.name);
   expect(new Set(names).size).toBe(names.length);
@@ -405,3 +406,30 @@ test('the snare\'s rows are bent to its hoop, the live row standing at full heig
   expect(rim.keep(1, 0)).toBe(0);
 });
 
+
+test('the motocross track is level where the ridge stands, fenced in by banks, and winds on over jumps', () => {
+  const track = SLOTS.scene.find((e) => e.name === 'motocross');
+  expect(allowed({ scene: 'motocross' }, 'line')).toEqual(['dirt']);
+  const put = fitted({ ...defaults('bathtime'), scene: 'motocross' });
+  expect([put.shape, put.line, put.backdrop]).toEqual(['flat', 'dirt', 'dusk']);
+  expect(track.objects[0]).toBe('riders');
+  expect(inUse({ ...defaults('immersive'), scene: 'motocross', shape: 'flat' }, 'riders')).toBe(true);
+  expect(inUse({ ...defaults('immersive'), scene: 'dunes', shape: 'flat' }, 'riders')).toBe(false);
+  // Level between the fences, wherever the ridge can reach and in front of it.
+  for (const [x, z] of [[0, 0], [0, -150], [-18, -70], [18, 10], [0, 120]]) expect(trackAt(x, z)).toBe(track.rules.ground);
+  // The banks rise outside them, and the land is never below the track.
+  expect(trackAt(45, -40)).toBeGreaterThan(track.rules.ground + 3);
+  expect(trackAt(-45, -40)).toBeGreaterThan(track.rules.ground + 3);
+  for (let x = -900; x <= 900; x += 90) for (let z = -1200; z <= 300; z += 75) expect(trackAt(x, z)).toBeGreaterThanOrEqual(track.rules.ground);
+  // Straight where the ridge can be, then winding, with jumps along its middle line.
+  for (const z of [200, 0, -150, -190]) expect(middleAt(z)).toBe(0);
+  expect(Math.abs(middleAt(-400))).toBeGreaterThan(20);
+  expect(trackAt(middleAt(-292), -292)).toBeCloseTo(track.rules.ground + 8, 5);
+  expect(trackAt(middleAt(-292) + 12, -292)).toBeCloseTo(track.rules.ground + 8, 5);
+  expect(trackAt(middleAt(-350), -350)).toBe(track.rules.ground);
+  // What is dropped there is kept in by the land's walls, inside the fences.
+  const walls = track.rules.bounds({ left: -16, right: 16, near: 2, far: -70 });
+  expect(walls.minX).toBeGreaterThan(-19);
+  expect(walls.maxX).toBeLessThan(19);
+  expect(track.rules.liquid).toBe(false);
+});

@@ -109,11 +109,18 @@ export function createWorld({ surface, ripples }) {
   // Each body's place and radius, for the shade; the live ones first.
   const spots = uniformArray(Array.from({ length: MOST_BODIES }, () => new Vector4(...NOWHERE)), 'vec4');
   const count = uniform(0, 'int');
+  // What has no body and shades the ground all the same: each `{ x, y, z, radius }`, a
+  // ball's place and size, of which one of no size shades nothing.
+  const shades = new Set();
   const feed = () => {
     let n = 0;
     for (const b of bodies) {
       if (!b.live || b.sunk) continue;
       spots.array[n++].set(b.x, b.y, b.z, b.radius);
+    }
+    for (const shade of shades) {
+      if (n >= MOST_BODIES) break;
+      if (shade.radius > 0) spots.array[n++].set(shade.x, shade.y, shade.z, shade.radius);
     }
     for (let i = n; i < MOST_BODIES; i++) spots.array[i].set(...NOWHERE);
     count.value = n;
@@ -146,6 +153,20 @@ export function createWorld({ surface, ripples }) {
   function clear() {
     bodies.length = 0;
     kept.clear();
+    feed();
+  }
+
+  // A ball with no body, at the origin and of no size, that shades the ground under it as
+  // a body's does once it is given a place and a radius. It is taken out again with
+  // `unshadow`.
+  function shadow() {
+    const shade = { x: 0, y: 0, z: 0, radius: 0 };
+    shades.add(shade);
+    return shade;
+  }
+
+  function unshadow(shade) {
+    shades.delete(shade);
     feed();
   }
 
@@ -423,6 +444,8 @@ export function createWorld({ surface, ripples }) {
     add,
     remove,
     clear,
+    shadow,
+    unshadow,
     bodies,
     step,
     shade: (position) => darkness(position),

@@ -8,8 +8,8 @@ import { findEntry } from '../src/looks/index.js';
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
 
-test('the table has the 63 settings', () => {
-  expect(SETTINGS.length).toBe(63);
+test('the table has the 64 settings', () => {
+  expect(SETTINGS.length).toBe(64);
   expect(byName.peak).toMatchObject({ default: 0.25, min: 0.05, max: 1.5, step: 0.01, label: 'height', group: 'basic' });
   expect(byName.gamma).toMatchObject({ group: 'more', folder: 'music reactivity' });
   expect(byName.lineWidth).toMatchObject({ label: 'line width', group: 'more', folder: 'shape' });
@@ -122,6 +122,14 @@ test('the moon preset is the moon with a lander on it and ships over it, and its
   expect(PRESETS).toContain('moon');
   expect(defaults('moon')).toMatchObject({ scene: 'moon', line: 'dust', backdrop: 'earthrise', filter: 'arcade', fov: 38, grain: 0, balls: 3, ships: 3, landers: 1, cubes: 0, palette: 'greyscale', colours: 'grey-white' });
   expect(encode(defaults('moon'), null)).toBe('preset=moon');
+});
+
+test('the motocross preset is the track with riders on it, and its link is its name alone', () => {
+  expect(PRESETS).toContain('motocross');
+  expect(defaults('motocross')).toMatchObject({ scene: 'motocross', line: 'dirt', backdrop: 'summer', peak: 0.7, grain: 0, riders: 4, balls: 0, cubes: 0, spread: 0, palette: 'solarized', colours: 'light blue-magenta' });
+  expect(encode(defaults('motocross'), null)).toBe('preset=motocross');
+  expect(decode('preset=motocross&riders=5').values.riders).toBe(5);
+  expect(LAYOUTS.motocross).toEqual({ sleeve: false, framing: 12.7 });
 });
 
 test('the snare preset is the drum with plectrums and a key on it, and its link is its name alone', () => {

@@ -287,6 +287,20 @@ test('the shade is a node over the bodies', () => {
   expect(shade.isNode).toBe(true);
 });
 
+test('a shade with no body is a ball of no size until it is placed, and the world steps with any number of them', () => {
+  const { world } = made(level());
+  const shade = world.shadow();
+  expect(shade).toEqual({ x: 0, y: 0, z: 0, radius: 0 });
+  expect(world.bodies.length).toBe(0);
+  // More shades than the shade has room for, with every body there can be.
+  const shades = Array.from({ length: MOST_BODIES + 4 }, () => Object.assign(world.shadow(), { x: 1, y: 2, z: 3, radius: 0.5 }));
+  for (let n = 0; n < MOST_BODIES; n++) Object.assign(world.add({ radius: 0.3 }), { y: 3 + n });
+  expect(() => run(world, 0.5)).not.toThrow();
+  for (const one of [shade, ...shades]) world.unshadow(one);
+  expect(() => run(world, 0.2)).not.toThrow();
+  expect(world.shade(vec3(0, 0, 0)).isNode).toBe(true);
+});
+
 // The same rings, worked out from the uniforms the node reads.
 const fromUniforms = (node, x, z) => {
   const found = new Set();

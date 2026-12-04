@@ -175,7 +175,9 @@ function landGeometry(heightAt, side = 0) {
 // which stands square to the ridge's rows on the side `side` of world x (-1 or 1), and
 // `shadow(brow)`, how much of the light is kept off a point with that brow (see
 // lib/dust.js). The land and the things on it then throw clean shadows along the light.
-export function land(s, { heightAt, ground, fibre, haze = null, clouds = false, finish = flock, hard = null }) {
+// `colour(world)`, if given, is the land's own colour at a world point, before any light,
+// where it is not all of the one flock.
+export function land(s, { heightAt, ground, fibre, haze = null, clouds = false, finish = flock, hard = null, colour = null }) {
   const { surroundings, world } = s.more;
 
   // The sky over the land is the backdrop's, a dome, where it has a picture.
@@ -221,7 +223,7 @@ export function land(s, { heightAt, ground, fibre, haze = null, clouds = false, 
   // the sky behind a pixel of the screen means nothing there.
   const distant = smoothstep(s.camera.far.mul(FADE_FROM), s.camera.far.mul(FADE_TO), positionView.z.negate());
   const shadow = hard ? max(shade(positionWorld), hard.shadow(attribute('brow', 'float'))) : shade(positionWorld);
-  const lit = air(finish({ world: positionWorld, normal: normalWorld, colour: flockColour(fibre, positionWorld), sky: skyOver, shadow, stir: stir ? stir(positionWorld) : null }));
+  const lit = air(finish({ world: positionWorld, normal: normalWorld, colour: colour ? colour(positionWorld) : flockColour(fibre, positionWorld), sky: skyOver, shadow, stir: stir ? stir(positionWorld) : null }));
   const material = new MeshBasicNodeMaterial();
   material.colorNode = mix(lit, behind, distant);
   const plain = new MeshBasicNodeMaterial();
