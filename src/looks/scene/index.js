@@ -9,5 +9,6 @@ import vapor from './vapor.js';
 import moon from './moon.js';
 import snare from './snare.js';
 import motocross from './motocross.js';
+import northpole from './northpole.js';
 
-export default [none, sea, hills, dunes, vapor, moon, snare, motocross];
+export default [none, sea, hills, dunes, vapor, moon, snare, motocross, northpole];

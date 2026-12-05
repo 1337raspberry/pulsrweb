@@ -57,6 +57,8 @@ export const SAND = { thick: rgb('#b9792f'), thin: rgb('#e8b76a') };
 export const HIDE = { thick: rgb('#4a3526'), thin: rgb('#8a6a4c') };
 export const COATING = { thick: rgb('#cfcabf'), thin: rgb('#f4f1ea') };
 export const DIRT = { thick: rgb('#5b3a20'), thin: rgb('#a06f3e') };
+export const SNOW = { thick: rgb('#c3d0e2'), thin: rgb('#fbfcff') };
+export const FIR = { thick: rgb('#0f3a1c'), thin: rgb('#2c6a34') };
 
 // The colour of the flock `fibre` (one of the flocks above) at the world point `world`,
 // before any light: uneven in patches. `tint` and `tinted`, if given, are a colour the

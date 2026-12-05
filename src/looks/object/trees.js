@@ -1,10 +1,11 @@
 // Trees as a model landscape has them: a short trunk under a crown of lumps of flock,
 // standing beside the lawn and out on the downs. They have no weight and touch nothing.
-import { BufferAttribute, BufferGeometry, Group, MeshBasicNodeMaterial, Quaternion, SphereGeometry, Vector3 } from 'three/webgpu';
-import { attribute, cameraPosition, exp, float, length, mix, normalWorld, positionWorld, smoothstep, vec3 } from 'three/tsl';
-import { BARK, KEY, LEAF, flock, flockColour } from '../lib/flock.js';
+import { BufferAttribute, BufferGeometry, Group, MeshBasicNodeMaterial, SphereGeometry } from 'three/webgpu';
+import { attribute, mix, normalWorld, positionWorld } from 'three/tsl';
+import { BARK, LEAF, flock, flockColour } from '../lib/flock.js';
 import { standing } from '../lib/object-kit.js';
 import { randomFrom } from '../lib/random.js';
+import { shadeOvals } from '../lib/shade-oval.js';
 import { landAt } from '../scene/hills.js';
 
 // A tree 1 tall: how high its trunk reaches into the crown, and the trunk's radius at the
@@ -57,25 +58,9 @@ const PLACES = [
 // A tree stands this share of its height into the land, so that its foot never shows on a slope.
 const SUNK = 0.02;
 // The shadow a tree lays on the land, as shares of its height: how high in the tree what
-// casts it is, its half-length away from the light and its half-width, and how far it is
-// lifted clear of the land. It is this dark at its middle, soft from this share of the way
-// out to its edge, and is lost in the air over this many world units.
+// casts it is, and its half-length away from the light and its half-width.
 const CAST_FROM = 0.66;
 const SHADOW = [0.5, 0.4];
-const SHADOW_LIFT = 0.012;
-const SHADOW_DARK = 0.6;
-const SHADOW_SOFT = 0.25;
-const SHADOW_LOST = 700;
-const SHADOW_SIDES = 28;
-// A shadow is laid along the land under it, whose heights are read round rings at these
-// shares of the way out from its middle to its rim.
-const SHADOW_READ = [0.5, 1];
-// Which way a shadow falls over level ground, away from the key light, and how far from
-// the tree's foot its middle lies, as a share of the tree's height.
-const AWAY = Math.hypot(KEY[0], KEY[2]);
-const FALLS = [-KEY[0] / AWAY, -KEY[2] / AWAY];
-const FALLS_FAR = (CAST_FROM * AWAY) / KEY[1];
-const UPRIGHT = new Vector3(0, 1, 0);
 
 // The tree's shape, standing on the origin, with `part` at each point: 0 on the trunk, 1 on
 // the crown.
@@ -143,57 +128,6 @@ function tree() {
   return geometry;
 }
 
-// A point of a shadow's oval for a tree 1 tall, `turn` round it and `share` of the way out
-// to its rim: its x and z from the oval's middle, then how far that is along the way
-// shadows fall and across it.
-const ovalAt = (turn, share = 1) => {
-  const [along, across] = [Math.cos(turn) * SHADOW[0] * share, Math.sin(turn) * SHADOW[1] * share];
-  return [FALLS[0] * along - FALLS[1] * across, FALLS[1] * along + FALLS[0] * across, along, across];
-};
-
-// Where the shadow of a tree `size` tall at x, z lies: its middle, and the turn that tips
-// it from level onto the land there. The land under an oval is rarely flat, so the oval
-// takes the slope that fits the land's heights best over its whole reach, and is then
-// raised by as much as the land anywhere stands above that slope: it may hang a little
-// clear where the land curves, and never sinks into it.
-function lying(x, z, size) {
-  const [mx, mz] = [x + FALLS[0] * FALLS_FAR * size, z + FALLS[1] * FALLS_FAR * size];
-  const read = [{ along: 0, across: 0, high: landAt(mx, mz) }];
-  for (const share of SHADOW_READ) {
-    for (let side = 0; side < SHADOW_SIDES; side++) {
-      const [dx, dz, along, across] = ovalAt((side / SHADOW_SIDES) * Math.PI * 2, share).map((d) => d * size);
-      read.push({ along, across, high: landAt(mx + dx, mz + dz) });
-    }
-  }
-  // The points read lie evenly about the middle, so the best fit's height there is their
-  // mean and its slope each way is worked out on its own.
-  const sum = (of) => read.reduce((total, point) => total + of(point), 0);
-  const mean = sum((p) => p.high) / read.length;
-  const rise = [sum((p) => p.along * p.high) / sum((p) => p.along * p.along), sum((p) => p.across * p.high) / sum((p) => p.across * p.across)];
-  const over = Math.max(...read.map((p) => p.high - (mean + rise[0] * p.along + rise[1] * p.across)));
-  const slope = new Vector3(-(FALLS[0] * rise[0] - FALLS[1] * rise[1]), 1, -(FALLS[1] * rise[0] + FALLS[0] * rise[1])).normalize();
-  return { at: { x: mx, y: mean + over + SHADOW_LIFT * size, z: mz }, turn: new Quaternion().setFromUnitVectors(UPRIGHT, slope) };
-}
-
-// A tree's shadow lying level about the origin: a soft oval, longer the way shadows fall,
-// with `edge` at each point, 0 at its middle and 1 round its rim.
-function shadow() {
-  const points = [0, 0, 0];
-  const edges = [0];
-  const index = [];
-  for (let side = 0; side < SHADOW_SIDES; side++) {
-    const [x, z] = ovalAt((side / SHADOW_SIDES) * Math.PI * 2);
-    points.push(x, 0, z);
-    edges.push(1);
-    index.push(0, 1 + ((side + 1) % SHADOW_SIDES), 1 + side);
-  }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
-  geometry.setAttribute('edge', new BufferAttribute(new Float32Array(edges), 1));
-  geometry.setIndex(index);
-  return geometry;
-}
-
 export default {
   name: 'trees',
   most: PLACES.length,
@@ -208,11 +142,7 @@ export default {
     const stood = standing(o, tree(), { material, plain: material }, places);
 
     // Each tree's shadow lies along the land where it falls.
-    const dark = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-    dark.colorNode = vec3(0);
-    dark.opacityNode = float(1).sub(smoothstep(SHADOW_SOFT, 1, attribute('edge', 'float'))).mul(SHADOW_DARK).mul(exp(length(positionWorld.sub(cameraPosition)).div(-SHADOW_LOST)));
-    const lies = places.map(({ at: [x, , z], size }) => lying(x, z, size));
-    const cast = standing(o, shadow(), { material: dark, plain: dark }, places, { move: (_place, _clock, i) => lies[i] });
+    const cast = shadeOvals(o, places, landAt, { from: CAST_FROM, reach: SHADOW });
 
     const object = new Group();
     object.add(cast.object, stood.object);

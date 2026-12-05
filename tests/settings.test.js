@@ -8,8 +8,8 @@ import { SLOTS, findEntry } from '../src/looks/index.js';
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
 
-test('the table has the 64 settings', () => {
-  expect(SETTINGS.length).toBe(64);
+test('the table has the 70 settings', () => {
+  expect(SETTINGS.length).toBe(70);
   expect(byName.peak).toMatchObject({ default: 0.25, min: 0.05, max: 1.5, step: 0.01, label: 'height', group: 'basic' });
   expect(byName.gamma).toMatchObject({ group: 'more', folder: 'music reactivity' });
   expect(byName.lineWidth).toMatchObject({ label: 'line width', group: 'more', folder: 'shape' });
@@ -130,6 +130,17 @@ test('the motocross preset is the track with riders on it, and its link is its n
   expect(encode(defaults('motocross'), null)).toBe('preset=motocross');
   expect(decode('preset=motocross&riders=5').values.riders).toBe(5);
   expect(LAYOUTS.motocross).toEqual({ sleeve: false, framing: 12.7 });
+});
+
+test('the northpole preset is the pole at Christmas with snow falling, and its link is its name alone', () => {
+  expect(PRESETS).toContain('northpole');
+  expect(defaults('northpole')).toMatchObject({
+    scene: 'northpole', line: 'snow', backdrop: 'aurora', filter: 'flurry', grain: 0,
+    baubles: 5, presents: 3, candycanes: 12, firs: 10, snowmen: 3, sleigh: 1, balls: 0, cubes: 0, palette: 'nord', colours: 'frost',
+  });
+  expect(encode(defaults('northpole'), null)).toBe('preset=northpole');
+  expect(decode('preset=northpole&sleigh=0').values.sleigh).toBe(0);
+  expect(LAYOUTS.northpole).toEqual({ sleeve: false, framing: 12.7 });
 });
 
 test('the snare preset is the drum with plectrums and a key on it, and its link is its name alone', () => {
@@ -369,7 +380,7 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
   expect([...choices].sort()).toEqual([...PRESETS].sort());
   for (const preset of groups[0].choices) expect(defaults(preset).scene, preset).toBe('none');
   for (const preset of groups[1].choices) expect(defaults(preset).scene, preset).not.toBe('none');
-  expect(groups[1].choices).toEqual(['bathtime', 'bliss', 'dunes', 'moon', 'motocross', 'snare', 'vapor']);
+  expect(groups[1].choices).toEqual(['bathtime', 'bliss', 'dunes', 'moon', 'motocross', 'northpole', 'snare', 'vapor']);
   // The two lists of filters are in the filters' four kinds, every filter in one of them.
   for (const name of ['filter', 'filter2']) {
     const filters = SETTINGS.find((s) => s.name === name);

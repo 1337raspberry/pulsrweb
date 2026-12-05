@@ -7,12 +7,13 @@ import { duneAt } from '../src/looks/scene/dunes.js';
 import { moonAt } from '../src/looks/scene/moon.js';
 import { APRON, HELD, headOf, heldAt, offHead, onHead } from '../src/looks/scene/snare.js';
 import { middleAt, trackAt } from '../src/looks/scene/motocross.js';
+import { snowAt } from '../src/looks/scene/northpole.js';
 import { RING_FADE, RING_SPEED } from '../src/scene/ripples.js';
 
 test('the registries', () => {
   expect(SLOTS.scene[0].name).toBe('none');
-  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills', 'dunes', 'vapor', 'moon', 'snare', 'motocross']);
-  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'riders', 'sparks']);
+  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole']);
+  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'riders', 'baubles', 'presents', 'candycanes', 'firs', 'snowmen', 'sleigh', 'sparks']);
   // An object is a setting of its own name, so the names must not meet.
   const names = SETTINGS.map((s) => s.name);
   expect(new Set(names).size).toBe(names.length);
@@ -448,4 +449,28 @@ test('the motocross track is level where the ridge stands, fenced in by banks, a
   expect(walls.minX).toBeGreaterThan(-19);
   expect(walls.maxX).toBeLessThan(19);
   expect(track.rules.liquid).toBe(false);
+});
+
+test('the north pole is level where the ridge stands, with banks and mountains round it, and takes its own things', () => {
+  const pole = SLOTS.scene.find((e) => e.name === 'northpole');
+  expect(allowed({ scene: 'northpole' }, 'line')).toEqual(['snow']);
+  const put = fitted({ ...defaults('bathtime'), scene: 'northpole' });
+  expect([put.shape, put.line, put.backdrop]).toEqual(['flat', 'snow', 'dusk']);
+  const lit = fitted({ ...defaults('immersive'), scene: 'northpole', backdrop: 'studio' });
+  expect(lit.backdrop).toBe('aurora');
+  for (const name of ['baubles', 'presents', 'candycanes', 'firs', 'snowmen', 'sleigh']) {
+    expect(inUse({ ...defaults('immersive'), scene: 'northpole', shape: 'flat' }, name)).toBe(true);
+    expect(inUse({ ...defaults('immersive'), scene: 'hills', shape: 'flat' }, name)).toBe(false);
+  }
+  // Level wherever the ridge can reach and in front of it.
+  for (const [x, z] of [[0, 0], [0, -150], [-20, -70], [20, 10]]) expect(snowAt(x, z)).toBe(pole.rules.ground);
+  // The land is never below the field, and the mountains stand far higher than the banks.
+  for (let x = -1500; x <= 1500; x += 100) for (let z = -1700; z <= 900; z += 100) expect(snowAt(x, z)).toBeGreaterThanOrEqual(pole.rules.ground);
+  expect(snowAt(130, -1380)).toBeGreaterThan(150);
+  expect(snowAt(-190, -300)).toBeLessThan(40);
+  // What stands in the snow by hand stands outside the walls that keep dropped things in.
+  const walls = pole.rules.bounds({ left: -16, right: 16, near: 2, far: -70 });
+  expect(walls.maxX).toBeLessThan(19);
+  expect(pole.rules.liquid).toBe(false);
+  expect(pole.rules.gravity).toBe(SLOTS.scene.find((e) => e.name === 'hills').rules.gravity);
 });

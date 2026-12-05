@@ -24,6 +24,12 @@ import landers from './landers.js';
 import plectrums from './plectrums.js';
 import drumkey from './drumkey.js';
 import riders from './riders.js';
+import baubles from './baubles.js';
+import presents from './presents.js';
+import candycanes from './candycanes.js';
+import firs from './firs.js';
+import snowmen from './snowmen.js';
+import sleigh from './sleigh.js';
 import sparks from './sparks.js';
 
-export default [ducks, balls, cubes, torus, tubecube, cones, columns, palms, islands, trees, worms, teapots, prisms, busts, ships, landers, /* sticks, */ plectrums, drumkey, riders, sparks];
+export default [ducks, balls, cubes, torus, tubecube, cones, columns, palms, islands, trees, worms, teapots, prisms, busts, ships, landers, /* sticks, */ plectrums, drumkey, riders, baubles, presents, candycanes, firs, snowmen, sleigh, sparks];
