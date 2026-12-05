@@ -10,7 +10,7 @@ import { pass, rtt, screenUV, uniform, vec4 } from 'three/tsl';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { WIDTH } from './ridge-mesh.js';
 import { forgetAll } from '../looks/lib/filter-feedback.js';
-import { handOn, handedBy } from '../looks/lib/filter-ground.js';
+import { handOn, handedBy, inScene } from '../looks/lib/filter-ground.js';
 import { TARGET_MARGIN, canvasSize, fitTo, fovFor, tallBy, distanceFor, driftPose, mixPose, posterWidth, poseToPosition, positionToPose, roamedPose, safeView } from './view-math.js';
 
 const rad = (degrees) => (degrees * Math.PI) / 180;
@@ -398,7 +398,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
           handed.push(colour);
         }
         // A filter gives back its output node, or `{ output, frame?, dispose? }`.
-        const made = entry.build({ ...context, pass: scenePass, colour, depth: scenePass.getTextureNode('depth'), uv: screenUV, resolution, pixelRatio, renderer, scene, camera: context.camera, sceneCamera: camera, sceneTarget: controls.target, sceneLead: lead });
+        const made = entry.build({ ...context, ...inScene(entry, context, colour), pass: scenePass, colour, depth: scenePass.getTextureNode('depth'), uv: screenUV, resolution, pixelRatio, renderer, scene, camera: context.camera, sceneCamera: camera, sceneTarget: controls.target, sceneLead: lead });
         output = made.isNode ? made : made.output;
         if (!made.isNode) built.push(made);
       });

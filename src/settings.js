@@ -9,13 +9,17 @@
 // a preset listed in PRESET_COLOURS brings its own.
 import { PALETTES, findPalette } from './palettes.js';
 import { SLOTS, findEntry } from './looks/index.js';
+import { KINDS } from './looks/filter/index.js';
 
-export const PRESETS = [
+// The presets are of two kinds, and are offered as two groups: those that are the ridge
+// on its own, with a backdrop behind it (2D), and those that put it in a scene (3D).
+const FLAT_PRESETS = [
   'division', 'immersive', 'closeup',
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
   'lido', 'nightcall', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'plasmaball', 'slinky',
-  'bathtime', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross',
 ];
+const SCENE_PRESETS = ['bathtime', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross'];
+export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
 // line) stays in the options.
@@ -40,11 +44,19 @@ const flag = (name, def, folder, label = name) => ({ name, kind: 'boolean', defa
 const slot = (name, label = name, from = name) => ({
   name, kind: 'choice', default: SLOTS[from][0].name, label, group: 'look', choices: listed(SLOTS[from].map((entry) => entry.name)),
 });
+// The filters' kinds, each in the order it is offered in. A list of filters is none, then
+// each kind in turn under a heading of its own.
+const FILTER_KINDS = KINDS.map(({ label, entries }) => ({ label, choices: listed(entries.map((entry) => entry.name)) }));
+const filters = (name, label = name) => ({
+  ...slot(name, label, 'filter'), choices: ['none', ...FILTER_KINDS.flatMap((kind) => kind.choices)], groups: FILTER_KINDS,
+});
 
 export const SETTINGS = [
   {
     name: 'preset', kind: 'choice', default: OPENING_PRESET, label: 'visual preset', group: 'basic',
-    choices: listed(PRESETS),
+    choices: [...listed(FLAT_PRESETS), ...listed(SCENE_PRESETS)],
+    // How the options set the choices out: each group under a heading of its own.
+    groups: [{ label: '2D', choices: listed(FLAT_PRESETS) }, { label: '3D', choices: listed(SCENE_PRESETS) }],
   },
   {
     name: 'palette', kind: 'choice', default: OPENING_PALETTE, label: 'palette', group: 'basic',
@@ -54,13 +66,13 @@ export const SETTINGS = [
     name: 'colours', kind: 'choice', default: PALETTES[0].gradients[0].name, label: 'colours', group: 'basic',
     choicesFor: (paletteName) => listed(findPalette(paletteName).gradients.map((g) => g.name)),
   },
-  slot('scene'),
+  slot('scene', '3d scene'),
   slot('shape'),
   slot('line'),
   slot('tint'),
   slot('backdrop'),
-  slot('filter'),
-  slot('filter2', 'second filter', 'filter'),
+  filters('filter'),
+  filters('filter2', 'second filter'),
   // How many of each object a scene has in it: none to begin with.
   ...SLOTS.object.map(({ name, most }) => ({
     name, kind: 'number', default: 0, min: 0, max: most, step: 1, label: name, group: 'objects',
@@ -391,14 +403,20 @@ const LIMITED = {
 
 // What the scene in `values` takes for the setting `name`, in the scene's order and only
 // what there is: null where it takes anything (no scene, or no list of its own for it, or
-// a setting no scene limits). A filter can always be left off, so its list starts with none.
+// a setting no scene limits). A filter can always be left off, so its list starts with none;
+// one that needs the ridge's lines on a plain ground (`scene: false`) is taken by no scene,
+// and what is left is in the order the setting offers it in.
 export function allowed(values, name) {
   if (!Object.hasOwn(LIMITED, name)) return null;
   const scene = findEntry('scene', values.scene);
   const [slot, list] = LIMITED[name];
-  if (scene.name === 'none' || !scene[list]) return null;
-  const known = new Set(SLOTS[slot].map((entry) => entry.name));
-  const names = scene[list].filter((n) => known.has(n));
+  if (scene.name === 'none') return null;
+  const fits = SLOTS[slot].filter((entry) => entry.scene !== false).map((entry) => entry.name);
+  if (!scene[list]) {
+    if (fits.length === SLOTS[slot].length) return null;
+    return SETTINGS.find((s) => s.name === name).choices.filter((n) => fits.includes(n));
+  }
+  const names = scene[list].filter((n) => fits.includes(n));
   return slot === 'filter' ? ['none', ...names.filter((n) => n !== 'none')] : names;
 }
 

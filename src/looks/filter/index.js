@@ -54,5 +54,19 @@ import blueprint from './blueprint.js';
 // cannot be chosen or rolled.
 // import slitscan from './slitscan.js';
 import bleed from './bleed.js';
+import ps1 from './ps1.js';
+import pixelart from './pixelart.js';
 
-export default [none, glowup, windowpane, typewriter, tty, braille, telly, kaleido, vortex, echo, fluted, onebit, pocket, ledwall, pressrun, fringe, tracking, tubes, vignette, mirror, plotarea, teletext, vhs, stacker, bonfire, mosh, thermal, arcade, vector, scope, vfd, holo, nightsight, bodycam, cctv, fpv, super8, tiltshift, haze, flurry, storm, deepend, cracked, ripple, foil, mirage, solarise, xerox, spot, blueprint, /* slitscan, */ bleed];
+// The filters in the kinds the options set them out in. A modifier changes the picture's
+// light and colour and leaves it where it is; an overlay shows it as some screen, camera or
+// print would, or puts weather, water or glass over it; a text filter writes it out in characters;
+// and a distortion bends or folds it.
+export const KINDS = [
+  { label: 'modifiers', entries: [bleed, bonfire, deepend, echo, foil, fringe, glowup, haze, solarise, spot, tiltshift, tubes, vignette] },
+  { label: 'overlays', entries: [arcade, blueprint, bodycam, cctv, cracked, flurry, fpv, holo, ledwall, mirage, nightsight, onebit, pixelart, plotarea, pocket, pressrun, ps1, ripple, scope, /* slitscan, */ stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, windowpane, xerox] },
+  { label: 'text', entries: [braille, teletext, tty, typewriter] },
+  { label: 'distort', entries: [fluted, kaleido, mirror, mosh, vortex] },
+];
+
+// Every filter: none, which is the default, then each kind's.
+export default [none, ...KINDS.flatMap((kind) => kind.entries)];

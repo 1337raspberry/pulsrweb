@@ -81,6 +81,8 @@ function generationOf(g, before, still) {
 
 export default {
   name: 'xerox',
+  // It is made of the ridge's lines alone, and a scene has none to give it.
+  scene: false,
   build: (context) => {
     const { colour, uv, resolution, pixelRatio, background, stops, ink } = context;
     const ground = groundOf(context);

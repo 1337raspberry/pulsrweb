@@ -661,11 +661,15 @@ const ridgeLook = (look, set) => ({
   ...look, ground: set.behindRidge, veil: set.veil, solid: set.solid, groundAt: set.pictured ? set.groundAt : null, scene: set.ridge,
 });
 
+// What every filter is given beside the picture: `ground` is what is behind the ridge at a
+// screen point, and `scenic` says the look `of` is in a scene, where there is no such ground.
+const filterContext = (of, ground) => ({ ...shared, ground, scenic: of.scene !== 'none' });
+
 function applyFilters() {
   staleFilters = false;
   filtering = [findEntry('filter', values.filter), findEntry('filter', values.filter2)];
   if (chainAhead) stage.putFilters(chainAhead.chain);
-  else stage.setFilters(filtering, { ...shared, ground: groundAt });
+  else stage.setFilters(filtering, filterContext(values, groundAt));
   chainAhead = null;
 }
 
@@ -914,7 +918,7 @@ function makeAhead(plan, given) {
       let ridged = null;
       try {
         ridged = mesh.makeLook(ridgeLook(look, behind));
-        const chain = stage.makeFilters([findEntry('filter', after.filter), findEntry('filter', after.filter2)], { ...shared, ground: behind.groundAt });
+        const chain = stage.makeFilters([findEntry('filter', after.filter), findEntry('filter', after.filter2)], filterContext(after, behind.groundAt));
         // The objects it will have on that are not built already, kept out of the scene
         // until the look is put on. The things in use belong to the scene that is on, so
         // a look in another scene has every one of its own made.
@@ -1947,16 +1951,26 @@ function start() {
     seekBy(event.key === 'ArrowLeft' ? -SEEK_STEP_SEC : SEEK_STEP_SEC);
   });
   window.addEventListener('keydown', (event) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    // Up and down step through whichever of the options' lists was last picked: the
+    // presets, until another is. On one of those lists the keys are taken from the list
+    // itself, which would open it; a key held down steps once.
+    const vertical = key === 'arrowup' || key === 'arrowdown';
+    const onList = event.target.closest?.('select');
+    const onOurs = Boolean(onList?.closest('#controls'));
+    if (event.repeat) {
+      if (vertical && onOurs) event.preventDefault();
+      return;
+    }
     // Letters typed into a text or number field are the field's.
     if (event.target.closest?.('textarea, input:not([type="checkbox"])')) return;
-    const key = event.key.toLowerCase();
-    // Up and down step through the presets, except where the arrows belong to a list, a
-    // menu or one of the options' sliders. R puts on a look at random, and with shift goes
-    // back to the one before. Neither brings the status line back, so a look can be tried
-    // after another with nothing over the picture.
+    // The arrows belong to a list that is not the options', to a menu and to the options'
+    // sliders. R puts on a look at random, and with shift goes back to the one before.
+    // Neither that nor a step brings the status line back, so a look can be tried after
+    // another with nothing over the picture.
     const arrows = !event.target.closest?.('select, menu, .tp-sldv_t');
-    const stepping = arrows && (key === 'arrowup' || key === 'arrowdown');
+    const stepping = vertical && (arrows || onOurs);
     // Left and right go back and forward through the bank's slots, as [ and ] do.
     const banking = arrows && !event.shiftKey && (key === 'arrowleft' || key === 'arrowright');
     // The number keys are the bank's first ten slots, 0 being the tenth: a key puts its
@@ -1977,7 +1991,7 @@ function start() {
     }
     if (stepping) {
       event.preventDefault();
-      stepPreset(key === 'arrowup' ? -1 : 1);
+      panel?.step(key === 'arrowup' ? -1 : 1);
     }
     if (banking) {
       event.preventDefault();

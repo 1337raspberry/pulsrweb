@@ -10,6 +10,9 @@ import { AUTO_EVERY, AUTO_MODES, AUTO_UNITS } from '../auto.js';
 import { targets } from '../control/targets.js';
 
 const FOLDERS = ['music reactivity', 'motion', 'shape', 'depth', 'camera', 'cover'];
+// A heading in a list of choices, over the group named `label`: a choice that cannot be
+// picked. Its value is one no setting has.
+const heading = (label, n) => ({ text: `──── ${label} ────`, value: `\u0000heading ${n}` });
 // How long the copy button shows what happened, in ms.
 const COPIED_MS = 2000;
 const COLOURS = SETTINGS.find((s) => s.name === 'colours');
@@ -46,15 +49,70 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
     label.addEventListener('pointerleave', () => { bubble.hidden = true; });
   }
 
+  // The list that the up and down keys step through: the one last picked, by its name. A
+  // list is picked by a press anywhere on its row, its name included, which opens
+  // nothing, or by a choice made in it. Lists are built again as the look changes, so
+  // the one picked is known by name and not by its element.
+  let picked = 'preset';
+  const rowOf = (name) => [...container.querySelectorAll('[data-list]')].find((row) => row.dataset.list === name) ?? null;
+  function pick(name) {
+    rowOf(picked)?.classList.remove('picked');
+    picked = name;
+    rowOf(picked)?.classList.add('picked');
+  }
+  // Makes the list in `row`, if it holds one, one that can be picked, under the name
+  // `name`. The choices numbered in `headings` are headings, and cannot be chosen.
+  function pickable(row, name, headings = []) {
+    const select = row.querySelector('select');
+    if (!select) return;
+    for (const n of headings) select.options[n].disabled = true;
+    row.dataset.list = name;
+    row.classList.toggle('picked', name === picked);
+    row.addEventListener('pointerdown', () => pick(name));
+    select.addEventListener('focus', () => pick(name));
+    select.addEventListener('change', () => pick(name));
+  }
+  // Moves the picked list `by` choices on, past any heading and round at either end, as
+  // if the choice had been made in it. Gives whether there was a list to move.
+  function step(by) {
+    const select = rowOf(picked)?.querySelector('select');
+    if (!select || select.disabled) return false;
+    const { options } = select;
+    let n = select.selectedIndex;
+    for (let tried = 0; tried < options.length; tried++) {
+      n = (n + by + options.length) % options.length;
+      if (!options[n].disabled) break;
+    }
+    if (options[n].disabled || n === select.selectedIndex) return true;
+    select.selectedIndex = n;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
+
   // `only`, if given, is the choices to offer in place of the setting's own.
   function bind(parent, s, index, only = null) {
     const params = { label: s.label, index };
     if (s.kind === 'number') Object.assign(params, { min: s.min, max: s.max, step: s.step });
     const choices = only ?? s.choices ?? s.choicesFor?.(model.palette);
-    if (choices) params.options = choices.map((c) => ({ text: c, value: c }));
+    const option = (c) => ({ text: c, value: c });
+    // A setting whose choices are in groups has each group under its heading, after any
+    // choice that is in no group. A group none of whose choices are offered is left out.
+    const groups = s.groups ?? [];
+    const grouped = new Set(groups.flatMap((group) => group.choices));
+    const options = (choices ?? []).filter((c) => !grouped.has(c)).map(option);
+    // Which of the options are headings, by number.
+    const headings = [];
+    groups.forEach((group, n) => {
+      const offered = group.choices.filter((c) => choices.includes(c));
+      if (offered.length === 0) return;
+      headings.push(options.length);
+      options.push(heading(group.label, n), ...offered.map(option));
+    });
+    if (choices) params.options = options;
     const binding = parent.addBinding(model, s.name, params).on('change', (event) => {
       if (!refreshing) onChange(s.name, event.value);
     });
+    if (choices) pickable(binding.element, s.name, headings);
     explain(binding.element, s.kind === 'number' ? [s.help, 'right click the name to put it back as the look had it'].filter(Boolean).join('. ') : s.help);
     // A right click on a slider's name puts it back as the look that is on brought it.
     if (s.kind === 'number') {
@@ -113,6 +171,8 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
       // Putting a look on shows the bank again, which rebuilds this list: not from inside its own change.
       if (!refreshing && event.value) queueMicrotask(() => bank.onLoad(event.value));
     });
+    // The first choice only says what the list is for.
+    pickable(slotList.element, 'bank slot', [0]);
     explain(slotList.element, 'the looks you have kept. picking one puts it on. keys 1 to 0 put on the first ten, and shift with the key keeps the current look in that slot. the left and right arrows go back and forward through them');
   }
   listSlots();
@@ -172,6 +232,8 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
     row.on('change', () => { if (!refreshing) rolled.onAuto({ ...auto }); });
     explain(row.element, help);
   }
+  pickable(autoRows[0][0].element, 'auto mode');
+  pickable(autoRows[2][0].element, 'auto unit');
   function showAuto(next) {
     const was = refreshing;
     refreshing = true;
@@ -205,6 +267,7 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
   const all = targets();
   const tying = { target: all[0].target };
   const tied = controlFolder.addBinding(tying, 'target', { label: 'tie', options: all.map((t) => ({ text: t.label, value: t.target })) });
+  pickable(tied.element, 'tie');
   explain(tied.element, 'what to tie a pad, a key or a knob to: pick it here, press learn, then move the control');
   const learn = press('learn', 'the next pad, key or knob you move is tied to what is picked above', async () => {
     learn.title = await control.onLearn(tying.target);
@@ -299,5 +362,5 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
   };
 
   hide();
-  return { show, hide, toggle, refresh, showBank, showAuto, showMidi, showLearn, showSwitches };
+  return { show, hide, toggle, refresh, step, showBank, showAuto, showMidi, showLearn, showSwitches };
 }

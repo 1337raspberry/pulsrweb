@@ -10,7 +10,7 @@ export const KEYS = [
   ['1 to 9, 0', 'the bank’s slots one to ten'],
   ['shift + 1 to 9, 0', 'keeps the look in that slot'],
   ['left, right', 'the bank’s previous and next slot (also [ and ])'],
-  ['up, down', 'the previous and next preset'],
+  ['up, down', 'the previous and next choice in the list last picked in the options: the presets, until another is picked'],
   ['R', 'a random look; with shift, back one'],
   ['A', 'auto on and off'],
   ['T', 'the next palette'],

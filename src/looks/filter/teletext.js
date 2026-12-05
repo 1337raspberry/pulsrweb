@@ -103,6 +103,9 @@ const colourOf = (n) => vec3(mod(n, 2), mod(floor(n.div(2)), 2), floor(n.div(4))
 
 export default {
   name: 'teletext',
+  // Its page is the ridge's lines in eight colours on black, and a scene, lit all over,
+  // fills it with one of them.
+  scene: false,
   build: (context) => {
     const { colour, uv: screen, resolution, background, stops } = context;
     const ground = groundOf(context);

@@ -72,10 +72,10 @@ export function shoulder(rgb, knee = 0.8) {
   return mix(rgb, vec3(eased), step(k, rgb));
 }
 
-// The 8 by 8 Bayer matrix as a threshold in [0, 1) for the integer cell `p`: the classic
-// ordered-dither pattern, worked out with floats only.
+// The 4 by 4 and 8 by 8 Bayer matrices as a threshold in [0, 1) for the integer cell `p`:
+// the classic ordered-dither patterns, worked out with floats only.
 const bayer2 = (p) => fract(dot(floor(p), vec2(0.5, floor(p.y).mul(0.75))));
-const bayer4 = (p) => bayer2(p.mul(0.5)).mul(0.25).add(bayer2(p));
+export const bayer4 = (p) => bayer2(p.mul(0.5)).mul(0.25).add(bayer2(p));
 export const bayer8 = (p) => bayer4(p.mul(0.5)).mul(0.25).add(bayer2(p));
 
 // Luminance of a linear colour (Rec. 709 weights, as three's own `luminance`).

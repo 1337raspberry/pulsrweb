@@ -97,6 +97,8 @@ function burnSheet() {
 
 export default {
   name: 'vector',
+  // It is made of the ridge's lines alone, and a scene has none to give it.
+  scene: false,
   build: (context) => {
     const { colour, uv, resolution, pixelRatio, background, stops } = context;
     const standout = standoutOf(background, stops);

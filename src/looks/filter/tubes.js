@@ -9,6 +9,8 @@ import { fullHueOf, signal, standoutOf } from '../lib/filter-kit.js';
 
 export default {
   name: 'tubes',
+  // It is made of the ridge's lines alone, and a scene has none to give it.
+  scene: false,
   build: (context) => {
     const { colour, uv, background, stops, light, signals } = context;
     const bass = signal(signals, 'bass');

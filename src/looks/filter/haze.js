@@ -63,6 +63,8 @@ const MIST_LIT = 1.4;
 
 export default {
   name: 'haze',
+  // Its beams come off the ridge's lines, and in a scene they come off everything.
+  scene: false,
   build: (context) => {
     const { colour, uv, resolution, pixelRatio, stops, light, signals, ridge, depth } = context;
     const level = signal(signals, 'level');

@@ -19,6 +19,8 @@ const TONE = 0.6;
 
 export default {
   name: 'pressrun',
+  // Each of its inks is one of the palette's colours, and a scene is not drawn in those.
+  scene: false,
   build: (context) => {
     const { colour, uv, resolution, pixelRatio, background, stops, light, signals } = context;
     const bass = signal(signals, 'bass');

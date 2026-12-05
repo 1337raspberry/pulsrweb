@@ -283,6 +283,13 @@ body:has(#panel:not([hidden])) #controls { max-height: calc(50vh - 12px); }
    palette's text on the palette's background. */
 #controls select :is(option, optgroup) { background-color: var(--background); color: var(--text); }
 
+/* The list the up and down keys step through: its name is lit and marked. A heading in a
+   list is a choice that cannot be picked. */
+#controls [data-list] .tp-lblv_l { cursor: pointer; }
+#controls [data-list].picked .tp-lblv_l { color: var(--c1); }
+#controls [data-list].picked .tp-lblv_l::before { content: '↕ '; }
+#controls select option:disabled { color: color-mix(in srgb, var(--text) 55%, transparent); }
+
 /* What a setting does, in a bubble to the left of its label while the pointer is on it. */
 #controls .explained { cursor: help; }
 /* A button that switches something stays lit while it is on. */

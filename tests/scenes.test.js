@@ -26,7 +26,23 @@ test('every name a scene lists is in the registry', () => {
 test('what a scene takes', () => {
   expect(allowed({ scene: 'none' }, 'shape')).toBeNull();
   expect(allowed({ scene: 'sea' }, 'line')).toEqual(['mercury', 'petrol']);
-  expect(allowed({ scene: 'sea' }, 'filter')).toBeNull();
+  // A scene takes every filter but those that need the ridge's lines on a plain ground, in
+  // the order the setting offers them in; with no scene those are offered too, and a link
+  // to one in a scene gets none.
+  const filters = SETTINGS.find((s) => s.name === 'filter').choices;
+  const lines = ['haze', 'plotarea', 'pressrun', 'teletext', 'tubes', 'vector', 'xerox'];
+  expect(SLOTS.filter.filter((e) => e.scene === false).map((e) => e.name).sort()).toEqual(lines);
+  for (const scene of SLOTS.scene.slice(1)) for (const name of ['filter', 'filter2']) {
+    expect(allowed({ scene: scene.name }, name), scene.name).toEqual(filters.filter((n) => !lines.includes(n)));
+  }
+  expect(allowed({ scene: 'none' }, 'filter')).toBeNull();
+  const lined = fitted({ ...defaults('immersive'), scene: 'sea', filter: 'vector', filter2: 'vhs' });
+  expect([lined.filter, lined.filter2]).toEqual(['none', 'vhs']);
+  const linked = decode('scene=hills&filter=tubes&filter2=thermal').values;
+  expect([linked.filter ?? 'none', linked.filter2]).toEqual(['none', 'thermal']);
+  expect(decode('filter=tubes').values.filter).toBe('tubes');
+  // What a filter asks to be given as the ground of a scene is one of the kinds there are.
+  for (const e of SLOTS.filter) expect([undefined, false, 'lit', 'highlights', 'ground'], e.name).toContain(e.scene);
   expect(allowed({ scene: 'sea' }, 'tint')).toBeNull();
   const sea = fitted({ ...defaults('immersive'), scene: 'sea', shape: 'galaxy', line: 'zap', backdrop: 'studio' });
   expect([sea.shape, sea.line, sea.backdrop]).toEqual(['flat', 'mercury', 'plain']);

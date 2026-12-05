@@ -48,6 +48,8 @@ const degrees = (t) => `${t.toFixed(1)}°`;
 
 export default {
   name: 'thermal',
+  // In a scene the whole picture is ground, warm where it is bright.
+  scene: 'ground',
   build: (context) => {
     const { colour, uv: screen, resolution, pixelRatio, background, stops, time } = context;
     const standout = standoutOf(background, stops);

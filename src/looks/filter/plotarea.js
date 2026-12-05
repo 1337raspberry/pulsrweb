@@ -7,6 +7,8 @@ import { groundOf, handOn } from '../lib/filter-ground.js';
 
 export default {
   name: 'plotarea',
+  // Outside the plot area it shows the backdrop alone, and a scene has none to show.
+  scene: false,
   build: (context) => {
     const { colour, uv, resolution, pixelRatio } = context;
     const ground = groundOf(context);

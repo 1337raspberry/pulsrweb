@@ -79,6 +79,8 @@ const DIP_SECONDS = 0.07;
 
 export default {
   name: 'holo',
+  // In a scene the whole picture is taken as light on a dark ground.
+  scene: 'lit',
   build: (context) => {
     const { colour, uv: screen, resolution, pixelRatio, background, stops, light, time, signals, depth } = context;
     const still = context.still ?? float(0);

@@ -9,23 +9,26 @@ import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { luma, onsetOf, toDisplay, toLinear } from '../lib/filter-kit.js';
 
-// The threshold, in display values, on a dark palette and a light one: where it sits in
-// silence and how far loud music moves it into the picture. It follows the level (eased
+// The threshold, in display values, on a dark palette, a light one and in a scene (a
+// picture bright all over, read as light on a dark ground, where only its highlights turn
+// over): where it sits in silence and how far loud music moves it into the picture. It follows the level (eased
 // over LEVEL_EASE seconds and squared, so the swells of the music show more than its
 // steady loudness) and, for BEAT_SHARE of its reach, a swell on each beat that fades over
 // BEAT_FADE seconds.
-const THRESHOLD = [0.5, 0.76];
-const BREATH = [0.16, 0.08];
+const THRESHOLD = [0.5, 0.76, 0.8];
+const BREATH = [0.16, 0.08, 0.12];
 const LEVEL_EASE = 0.5;
 const BEAT_SHARE = 0.35;
 const BEAT_FADE = 0.45;
 // A tone past the threshold swings back so that white lands on this tone (display
-// values), on a dark palette and a light one: the fog the flash leaves on the paper.
-const FOG = [0.04, 0.14];
+// values), on a dark palette, a light one and in a scene: the fog the flash leaves on the
+// paper.
+const FOG = [0.04, 0.14, 0.14];
 // The ridge's light spreading through the paper: how much of it the paper takes (on a
-// dark palette and a light one, where it is the ink's darkness that spreads), the size of
-// one texel of the soft copy in CSS pixels, and how wide it spreads, in those texels.
-const FLARE = [2.2, 3.5];
+// dark palette and a light one, where it is the ink's darkness that spreads, and in a scene,
+// where the whole picture is that light and the paper takes it as it is), the size of one texel
+// of the soft copy in CSS pixels, and how wide it spreads, in those texels.
+const FLARE = [2.2, 3.5, 1];
 const SOFT_PX = 2;
 const FLARE_SIGMA = 7;
 // The edge lines: their half width in CSS pixels, and how bright they are.
@@ -39,14 +42,16 @@ const OWN = 0.05;
 
 export default {
   name: 'solarise',
+  // In a scene the whole picture is taken as light on a dark ground.
+  scene: 'lit',
   build: (context) => {
-    const { colour, uv, resolution, pixelRatio, light } = context;
+    const { colour, uv, resolution, pixelRatio, light, scenic } = context;
     const ground = groundOf(context);
     // The threshold, and how steeply a tone past it swings back, set each frame.
     const threshold = uniform(THRESHOLD[0]);
     const swing = uniform(1);
     const glint = uniform(0);
-    const flareGain = mix(FLARE[0], FLARE[1], light);
+    const flareGain = scenic ? float(FLARE[2]) : mix(FLARE[0], FLARE[1], light);
 
     // The marks (the picture less what is behind it) at one texel to SOFT_PX CSS pixels,
     // each texel the mean of four reads so no thin line falls between them, beside the
@@ -126,10 +131,10 @@ export default {
       const drive = Math.min(level * level * (1 - BEAT_SHARE) + swell * BEAT_SHARE, 1);
       // Louder music moves the threshold into the paper's tones, so the reversed ground
       // round the ridge's heart spreads: down on a dark palette, up on a light one.
-      const isLight = (shared.light?.value ?? 0) > 0.5 ? 1 : 0;
-      const t = THRESHOLD[isLight] + BREATH[isLight] * drive * (isLight ? 1 : -1);
+      const kind = scenic ? 2 : (light.value ?? 0) > 0.5 ? 1 : 0;
+      const t = THRESHOLD[kind] + BREATH[kind] * drive * (kind === 1 ? 1 : -1);
       threshold.value = t;
-      swing.value = (t - FOG[isLight]) / (1 - t);
+      swing.value = (t - FOG[kind]) / (1 - t);
       // The soft copy keeps its texels SOFT_PX CSS pixels across at any pixel ratio.
       const size = SOFT_PX * pixelRatio.value;
       const w = Math.max(1, Math.ceil(resolution.value.x / size));

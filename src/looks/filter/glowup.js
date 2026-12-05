@@ -7,6 +7,8 @@ import { shoulder, signal, standoutOf } from '../lib/filter-kit.js';
 
 export default {
   name: 'glowup',
+  // In a scene only the picture's highlights glow.
+  scene: 'highlights',
   build: (context) => {
     const { colour, uv, background, stops, light, signals } = context;
     const bass = signal(signals, 'bass');

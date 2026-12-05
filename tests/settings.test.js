@@ -4,7 +4,7 @@ import {
   writeLook,
 } from '../src/settings.js';
 import { PALETTES, findPalette } from '../src/palettes.js';
-import { findEntry } from '../src/looks/index.js';
+import { SLOTS, findEntry } from '../src/looks/index.js';
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
 
@@ -354,9 +354,33 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
     expect(rest).toEqual([...rest].sort((a, b) => a.localeCompare(b, 'en')));
   };
   for (const s of SETTINGS.filter((s) => s.kind === 'choice')) {
-    if (s.choices) inOrder(s.choices);
+    // A list in groups is in order group by group, and is its groups end to end, after
+    // "none" where it has one.
+    if (s.groups) {
+      for (const group of s.groups) inOrder(group.choices);
+      expect(s.choices.filter((name) => name !== 'none')).toEqual(s.groups.flatMap((group) => group.choices));
+      inOrder(s.choices.slice(0, 2));
+    } else if (s.choices) inOrder(s.choices);
     else for (const palette of SETTINGS.find((other) => other.name === 'palette').choices) inOrder(s.choicesFor(palette));
   }
+  // The presets are in two groups: the ridge on its own, then the ridge in a scene.
+  const { groups, choices } = SETTINGS.find((s) => s.name === 'preset');
+  expect(groups.map((group) => group.label)).toEqual(['2D', '3D']);
+  expect([...choices].sort()).toEqual([...PRESETS].sort());
+  for (const preset of groups[0].choices) expect(defaults(preset).scene, preset).toBe('none');
+  for (const preset of groups[1].choices) expect(defaults(preset).scene, preset).not.toBe('none');
+  expect(groups[1].choices).toEqual(['bathtime', 'bliss', 'dunes', 'moon', 'motocross', 'snare', 'vapor']);
+  // The two lists of filters are in the filters' four kinds, every filter in one of them.
+  for (const name of ['filter', 'filter2']) {
+    const filters = SETTINGS.find((s) => s.name === name);
+    expect(filters.groups.map((group) => group.label)).toEqual(['modifiers', 'overlays', 'text', 'distort']);
+    expect([...filters.choices].sort()).toEqual(SLOTS.filter.map((entry) => entry.name).sort());
+    expect(filters.choices[0]).toBe('none');
+    expect(filters.groups.find((group) => group.label === 'text').choices).toEqual(['braille', 'teletext', 'tty', 'typewriter']);
+    expect(filters.default).toBe('none');
+  }
+  // No other list is in groups.
+  expect(SETTINGS.filter((s) => s.groups).map((s) => s.name)).toEqual(['preset', 'filter', 'filter2']);
   // The order of the list is not the order things are kept in: what comes first stays the default.
   expect(SETTINGS.find((s) => s.name === 'preset').default).toBe(OPENING_PRESET);
   expect(SETTINGS.find((s) => s.name === 'shape').default).toBe('flat');

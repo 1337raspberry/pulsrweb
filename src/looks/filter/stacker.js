@@ -44,6 +44,8 @@ function squaresOf(shape, turns) {
 
 export default {
   name: 'stacker',
+  // In a scene the whole picture is taken as light on a dark ground.
+  scene: 'lit',
   build: (context) => {
     const { uv: screen, resolution, pixelRatio, background, stops, renderer } = context;
     const ground = groundOf(context);
