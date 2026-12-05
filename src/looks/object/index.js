@@ -30,6 +30,9 @@ import candycanes from './candycanes.js';
 import firs from './firs.js';
 import snowmen from './snowmen.js';
 import sleigh from './sleigh.js';
+import skulls from './skulls.js';
+import spires from './spires.js';
+import ribs from './ribs.js';
 import sparks from './sparks.js';
 
-export default [ducks, balls, cubes, torus, tubecube, cones, columns, palms, islands, trees, worms, teapots, prisms, busts, ships, landers, /* sticks, */ plectrums, drumkey, riders, baubles, presents, candycanes, firs, snowmen, sleigh, sparks];
+export default [ducks, balls, cubes, torus, tubecube, cones, columns, palms, islands, trees, worms, teapots, prisms, busts, ships, landers, /* sticks, */ plectrums, drumkey, riders, baubles, presents, candycanes, firs, snowmen, sleigh, skulls, spires, ribs, sparks];

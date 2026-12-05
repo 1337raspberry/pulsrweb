@@ -8,12 +8,13 @@ import { moonAt } from '../src/looks/scene/moon.js';
 import { APRON, HELD, headOf, heldAt, offHead, onHead } from '../src/looks/scene/snare.js';
 import { middleAt, trackAt } from '../src/looks/scene/motocross.js';
 import { snowAt } from '../src/looks/scene/northpole.js';
+import { hellAt, middleAt as riverAt, volcanoAt } from '../src/looks/scene/hellscape.js';
 import { RING_FADE, RING_SPEED } from '../src/scene/ripples.js';
 
 test('the registries', () => {
   expect(SLOTS.scene[0].name).toBe('none');
-  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole']);
-  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'riders', 'baubles', 'presents', 'candycanes', 'firs', 'snowmen', 'sleigh', 'sparks']);
+  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape']);
+  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'riders', 'baubles', 'presents', 'candycanes', 'firs', 'snowmen', 'sleigh', 'skulls', 'spires', 'ribs', 'sparks']);
   // An object is a setting of its own name, so the names must not meet.
   const names = SETTINGS.map((s) => s.name);
   expect(new Set(names).size).toBe(names.length);
@@ -473,4 +474,32 @@ test('the north pole is level where the ridge stands, with banks and mountains r
   expect(walls.maxX).toBeLessThan(19);
   expect(pole.rules.liquid).toBe(false);
   expect(pole.rules.gravity).toBe(SLOTS.scene.find((e) => e.name === 'hills').rules.gravity);
+});
+
+test('the hellscape is level along its river, with cliffs beside it, a volcano behind, and takes its own things', () => {
+  const hell = SLOTS.scene.find((e) => e.name === 'hellscape');
+  expect(allowed({ scene: 'hellscape' }, 'line')).toEqual(['lava']);
+  const put = fitted({ ...defaults('bathtime'), scene: 'hellscape' });
+  expect([put.shape, put.line, put.backdrop]).toEqual(['flat', 'lava', 'dusk']);
+  const lit = fitted({ ...defaults('immersive'), scene: 'hellscape', backdrop: 'studio' });
+  expect(lit.backdrop).toBe('cinders');
+  for (const name of ['skulls', 'spires', 'ribs']) {
+    expect(inUse({ ...defaults('immersive'), scene: 'hellscape', shape: 'flat' }, name)).toBe(true);
+    expect(inUse({ ...defaults('immersive'), scene: 'hills', shape: 'flat' }, name)).toBe(false);
+  }
+  // The river runs straight where the ridge stands, and is level wherever it can reach.
+  for (const z of [30, 0, -70, -150]) expect(riverAt(z)).toBe(0);
+  for (const [x, z] of [[0, 0], [0, -150], [-20, -70], [20, 10]]) expect(hellAt(x, z)).toBe(hell.rules.ground);
+  // Cliffs stand either side of it, and the land is never below it.
+  expect(hellAt(-30, -60)).toBeGreaterThan(hell.rules.ground + 5);
+  expect(hellAt(30, -60)).toBeGreaterThan(hell.rules.ground + 5);
+  for (let x = -1500; x <= 1500; x += 100) for (let z = -1700; z <= 900; z += 100) expect(hellAt(x, z)).toBeGreaterThanOrEqual(hell.rules.ground);
+  // The volcano's crater is lower than its rim, and its foot sinks under the land.
+  expect(volcanoAt(0, 0)).toBeLessThan(volcanoAt(30, 0));
+  expect(volcanoAt(400, 1)).toBeLessThan(hell.rules.ground);
+  // What stands beside the river by hand stands outside the walls that keep dropped things in.
+  const walls = hell.rules.bounds({ left: -16, right: 16, near: 2, far: -70 });
+  expect(walls.maxX).toBeLessThan(19);
+  expect(hell.rules.liquid).toBe(false);
+  expect(hell.rules.gravity).toBe(SLOTS.scene.find((e) => e.name === 'hills').rules.gravity);
 });

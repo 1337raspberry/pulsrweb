@@ -18,7 +18,7 @@ const FLAT_PRESETS = [
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
   'lido', 'nightcall', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'plasmaball', 'slinky',
 ];
-const SCENE_PRESETS = ['bathtime', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole'];
+const SCENE_PRESETS = ['bathtime', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -308,6 +308,12 @@ const PRESET_VALUES = {
     ...IMMERSIVE, scene: 'northpole', line: 'snow', backdrop: 'aurora', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
     filter: 'flurry', grain: 0, baubles: 5, presents: 3, candycanes: 12, firs: 10, snowmen: 3, sleigh: 1,
   },
+  // A river of lava through black cliffs, a volcano erupting behind it, and skulls dropped
+  // on the beat to bounce about.
+  hellscape: {
+    ...IMMERSIVE, scene: 'hellscape', line: 'lava', backdrop: 'cinders', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
+    grain: 0, skulls: 6, spires: 10, ribs: 2,
+  },
   // A tower of lit windows, the history climbing its sides.
   highrise: { ...IMMERSIVE, shape: 'totem', line: 'skyline', filter: 'glowup' },
   // A spreadsheet of the spectrum's figures, with the ridge as an area chart floating over it.
@@ -355,6 +361,7 @@ export const PRESET_COLOURS = {
   snare: { palette: 'tokyo-night', colours: 'teal-blue' },
   motocross: { palette: 'solarized', colours: 'light blue-magenta' },
   northpole: { palette: 'nord', colours: 'frost' },
+  hellscape: { palette: 'gruvbox', colours: 'yellow-red' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
@@ -386,6 +393,7 @@ export const LAYOUTS = {
   snare: { sleeve: false, framing: 12.7 },
   motocross: { sleeve: false, framing: 12.7 },
   northpole: { sleeve: false, framing: 12.7 },
+  hellscape: { sleeve: false, framing: 12.7 },
 };
 
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
