@@ -26,6 +26,10 @@ export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
 // line) stays in the options.
 export const SHELVED = ['milkyway', 'sheet', 'highrise'];
+// Presets that are not in the list but still open from a link: the two ways of standing
+// the ridge up that a random look is put together on. Most of the 2D presets are built on
+// them, and they stay presets so that links to them, old ones included, keep working.
+export const UNLISTED = ['immersive', 'closeup'];
 // Which way the rows travel. Away: born at the front with the sound, receding. Towards
 // live: coming at the camera, as if flying forwards, every row showing the live shape.
 export const FLOWS = ['away', 'towards live'];
@@ -62,7 +66,7 @@ const filters = (name, label = name) => ({
 
 // The 2D presets as they are offered: the opening one, where every visit starts, at the
 // top, and the rest in order after it.
-const FLAT_LISTED = [OPENING_PRESET, ...listed(FLAT_PRESETS.filter((name) => name !== OPENING_PRESET))];
+const FLAT_LISTED = [OPENING_PRESET, ...listed(FLAT_PRESETS.filter((name) => name !== OPENING_PRESET && !UNLISTED.includes(name)))];
 
 export const SETTINGS = [
   {
@@ -860,7 +864,7 @@ export function decode(fragment) {
       if (n !== null) values[name] = Math.min(s.max, Math.max(s.min, n));
     } else if (s.kind === 'boolean') {
       if (raw === 'true' || raw === 'false') values[name] = raw === 'true';
-    } else if (s.choices?.includes(raw)) {
+    } else if (s.choices?.includes(raw) || (name === 'preset' && UNLISTED.includes(raw))) {
       values[name] = raw;
     } else if (s.choicesFor) {
       values[name] = raw; // checked against the palette below

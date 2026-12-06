@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { FINISHES, ROLLED, ROLLED_WILD, ROLL_MOST, roll, rollView } from '../src/roll.js';
-import { OBJECTS, PRESET_COLOURS, SETTINGS, defaults, fitted } from '../src/settings.js';
+import { OBJECTS, PRESET_COLOURS, SETTINGS, UNLISTED, defaults, fitted } from '../src/settings.js';
 import { SLOTS } from '../src/looks/index.js';
 import { findPalette } from '../src/palettes.js';
 
@@ -208,7 +208,8 @@ test('every value of a wild roll is one the options allow', () => {
       } else if (name === 'colours') {
         expect(findPalette(look.palette).gradients.map((g) => g.name)).toContain(look.colours);
       } else {
-        expect(s.choices, `${name} ${look[name]}`).toContain(look[name]);
+        // A look put together stands on a preset that is not listed but opens from a link.
+        expect(name === 'preset' ? [...s.choices, ...UNLISTED] : s.choices, `${name} ${look[name]}`).toContain(look[name]);
       }
     }
     expect(['spreadsheet', 'channels']).not.toContain(look.backdrop);
@@ -335,7 +336,7 @@ test('some rolls are a preset as it is, a 2D one more often than a 3D one, with 
   expect(added.length / whole.length).toBeGreaterThan(0.25);
   expect(added.length / whole.length).toBeLessThan(0.5);
   // Every preset turns up.
-  expect(new Set(whole.map((look) => look.preset)).size).toBe(byName.preset.choices.length - 3);
+  expect(new Set(whole.map((look) => look.preset)).size).toBe(byName.preset.choices.length - 1);
 });
 
 test('a wild roll is always put together', () => {

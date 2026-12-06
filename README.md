@@ -121,7 +121,7 @@ Numbers can be whole or decimal. Names are sent as text.
 
 | setting | in the options | takes |
 | --- | --- | --- |
-| `preset` | visual preset | division, 3ddvd, 4am, bart, blip, bold, borealis, bside, camino, cathode, closeup, diorama, dmg, elevate, fizzy, flashy, floob, funnies, harmonics, heatgraph, helltube, immersive, lido, lighthole, lightspeed, llama, magma, mirrorhole, moshtext, nosta, obi, og, openlate, p100, polygraph, pulse, redpill, runner, saver, snowday, spacecam, spacedots, struggler, sub, sumi, tower, tspin, ttyl, ttyworld, vlookup, walldots, woims, bathtime, bliss, dunes, hellscape, moon, motocross, northpole, snare, vapor |
+| `preset` | visual preset | division, 3ddvd, 4am, bart, blip, bold, borealis, bside, camino, cathode, diorama, dmg, elevate, fizzy, flashy, floob, funnies, harmonics, heatgraph, helltube, lido, lighthole, lightspeed, llama, magma, mirrorhole, moshtext, nosta, obi, og, openlate, p100, polygraph, pulse, redpill, runner, saver, snowday, spacecam, spacedots, struggler, sub, sumi, tower, tspin, ttyl, ttyworld, vlookup, walldots, woims, bathtime, bliss, dunes, hellscape, moon, motocross, northpole, snare, vapor |
 | `palette` | palette | ayu, catppuccin, dracula, everforest, gotham, greyscale, gruvbox, kanagawa, nord, one-dark, rose-pine, solarized, tokyo-night |
 | `colours` | colours | a name from the colours list of the palette that is on |
 | `scene` | 3d scene | none, dunes, hellscape, hills, moon, motocross, northpole, sea, snare, vapor |

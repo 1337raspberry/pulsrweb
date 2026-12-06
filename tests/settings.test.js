@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import {
-  FLOWS, LAYOUTS, OPENING_PALETTE, OPENING_PRESET, PRESETS, PRESET_COLOURS, SETTINGS, SHELVED, decode, defaults, encode, readLook,
+  FLOWS, LAYOUTS, OPENING_PALETTE, OPENING_PRESET, PRESETS, PRESET_COLOURS, SETTINGS, SHELVED, UNLISTED, decode, defaults, encode, readLook,
   writeLook,
 } from '../src/settings.js';
 import { PALETTES, findPalette } from '../src/palettes.js';
@@ -181,7 +181,7 @@ test('every preset has a layout, and a setting within range for each default', (
         expect(d[s.name], `${preset} ${s.name}`).toBeGreaterThanOrEqual(s.min);
         expect(d[s.name], `${preset} ${s.name}`).toBeLessThanOrEqual(s.max);
       }
-      if (s.choices) expect(s.choices, `${preset} ${s.name}`).toContain(d[s.name]);
+      if (s.choices) expect(s.name === 'preset' ? [...s.choices, ...UNLISTED] : s.choices, `${preset} ${s.name}`).toContain(d[s.name]);
     }
   }
   expect(LAYOUTS.division).toEqual({ sleeve: true });
@@ -390,7 +390,13 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
   // The presets are in two groups: the ridge on its own, then the ridge in a scene.
   const { groups, choices } = SETTINGS.find((s) => s.name === 'preset');
   expect(groups.map((group) => group.label)).toEqual(['2D', '3D']);
-  expect([...choices].sort()).toEqual([...PRESETS].sort());
+  // Immersive and closeup are presets that are not listed, and still open from a link.
+  expect(UNLISTED).toEqual(['immersive', 'closeup']);
+  expect([...choices, ...UNLISTED].sort()).toEqual([...PRESETS].sort());
+  for (const preset of UNLISTED) {
+    expect(choices).not.toContain(preset);
+    expect(decode(`preset=${preset}`).values.preset).toBe(preset);
+  }
   // The opening preset heads the list, where every visit starts.
   expect(choices[0]).toBe('division');
   expect(groups[0].choices[0]).toBe('division');
