@@ -16,7 +16,8 @@ import { KINDS } from './looks/filter/index.js';
 export const FLAT_PRESETS = [
   'division', 'immersive', 'closeup',
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
-  'lido', 'nightcall', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'plasmaball', 'slinky', 'harmonics', 'polygraph',
+  'lido', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'harmonics', 'polygraph',
+  'nosta', 'camino', 'struggler', 'lighthole', 'dmg', 'heatgraph', 'mirrorhole', 'fizzy', 'ttyworld', 'bart', 'helltube', 'sub', 'cathode', 'pulse', 'tower', 'bold', 'moshtext', 'spacedots', '3ddvd',
 ];
 export const SCENE_PRESETS = ['bathtime', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -182,6 +183,7 @@ const IMMERSIVE = {
   peak: 0.6, speed: 30, rows: 51, lineWidth: 1.25, noise: 0, span: 1,
   spacing: 0.38, depthScale: 0.39, fadeCurve: 0.75, alpha: 0.85, tilt: 18,
 };
+const CLOSEUP = { ...IMMERSIVE, tilt: 5, fov: 75 };
 const SHEET = { ...IMMERSIVE, tilt: 2, flow: 'towards live', trench: 0.25, rows: 100, speed: 50 };
 // What each preset changes from the table. `closeup` is pulsr's own through a wide lens
 // from close in and almost level; `sheet` has rows that come at the camera, all showing
@@ -191,15 +193,13 @@ const SHEET = { ...IMMERSIVE, tilt: 2, flow: 'towards live', trench: 0.25, rows:
 const PRESET_VALUES = {
   division: {},
   immersive: IMMERSIVE,
-  closeup: { ...IMMERSIVE, tilt: 5, fov: 75 },
+  closeup: CLOSEUP,
   sheet: SHEET,
   // A city of towers, one per band, seen through a rainy window late at night.
   '4am': {
     ...IMMERSIVE, line: 'skyline', backdrop: 'cityglow', filter: 'windowpane', filter2: 'glowup',
     rows: 30, spacing: 0.5, speed: 8, peak: 0.55, attack: 0.5, decay: 0.3, fadeCurve: 1, tilt: 8, fov: 35,
   },
-  // A night drive down a winding road towards a banded sun.
-  nightcall: { ...SHEET, shape: 'joyride', tint: 'onetwo', backdrop: 'retrosun', filter: 'glowup' },
   // The ridge smeared and folded into a turning kaleidoscope, the colours drifting through
   // the palette, as the media players' visualisers did.
   llama: { ...IMMERSIVE, line: 'neon', tint: 'chameleon', filter: 'echo', filter2: 'kaleido', lineWidth: 2 },
@@ -246,14 +246,10 @@ const PRESET_VALUES = {
   blip: { ...IMMERSIVE, shape: 'radar', line: 'grid', tint: 'p7', filter: 'telly' },
   // A spiral galaxy of sound under a sky full of stars.
   milkyway: { ...IMMERSIVE, shape: 'galaxy', line: 'fairy', tint: 'prism', backdrop: 'stargazer', filter: 'glowup' },
-  // Lightning crawling over a glass ball.
-  plasmaball: { ...IMMERSIVE, shape: 'marble', line: 'zap', filter: 'glowup' },
   // Sheets of ice on a little planet in the snow.
   snowday: { ...IMMERSIVE, shape: 'smallworld', line: 'glass', filter: 'flurry', filter2: 'vignette' },
   // A record turning, its grooves cut by the music.
   bside: { ...IMMERSIVE, shape: 'vinyl', filter: 'vignette' },
-  // The ridge rolling itself up into a coil of polished metal under studio lights.
-  slinky: { ...IMMERSIVE, shape: 'rollup', line: 'chrome', backdrop: 'studio', lineWidth: 6, rows: 32, spacing: 0.6 },
   // A calm sea of metal with rubber ducks afloat on it, and chrome balls and checked cubes
   // dropped on the beat.
   bathtime: {
@@ -337,6 +333,128 @@ const PRESET_VALUES = {
     ...IMMERSIVE, line: 'traces', backdrop: 'channels', filter: 'cel',
     speed: 60, peak: 0.5, lineWidth: 2, spread: 0, smooth: 0, grain: 0, noise: 0, edgeTaper: 0, gamma: 3.7,
   },
+  // A pencil sketch mirrored in a puddle at dusk, its colours drifting, played back off a
+  // worn tape.
+  nosta: {
+    ...IMMERSIVE, shape: 'puddle', line: 'sketch', tint: 'chameleon', backdrop: 'dusk', filter: 'glowup',
+    filter2: 'vhs', peak: 0.3, speed: 35, rows: 52, rising: true, lineWidth: 3.8, spread: 2.9, grain: 0,
+    noise: 0.03, span: 0.96, edgeTaper: 0.31, depthScale: 1.34, fadeCurve: 0.5, fov: 29, tilt: 20,
+  },
+  // A little planet of scope traces under a daydream sky, with a storm blowing across it.
+  camino: {
+    ...CLOSEUP, shape: 'smallworld', line: 'scope', tint: 'sonar', backdrop: 'daydream', filter: 'storm',
+    filter2: 'glowup', peak: 0.61, rows: 33, lineWidth: 4.05, spread: 1.2, grain: 0.05, span: 0.79,
+    edgeTaper: 0.29, spacing: 0.31, depthScale: 0.65, alpha: 0.75, fov: 72,
+  },
+  // The ridge rolling itself up into veils of light under an eclipse, each beat a new
+  // colour.
+  struggler: {
+    ...IMMERSIVE, shape: 'rollup', line: 'veils', tint: 'onetwo', backdrop: 'eclipse', peak: 0.58, speed: 22,
+    rows: 33,
+  },
+  // Down a tunnel of dripping paint towards the stars, bent from neon tube on an old
+  // television.
+  lighthole: {
+    ...IMMERSIVE, shape: 'wormhole', line: 'drip', tint: 'haze', backdrop: 'stargazer', filter: 'tubes',
+    filter2: 'telly', peak: 0.62, speed: 31, rows: 61, lineWidth: 1.2, noise: 0.01, span: 0.82, spacing: 0.39,
+    fadeCurve: 1.1, alpha: 0.87, fov: 32, tilt: 28,
+  },
+  // A sketch in a puddle under a banded sun, on a pocket games console's little green
+  // screen.
+  dmg: {
+    shape: 'puddle', line: 'sketch', tint: 'glitter', backdrop: 'retrosun', filter: 'vignette',
+    filter2: 'pocket', peak: 0.45, rows: 76, lineWidth: 1.35, smooth: 0.12, grain: 0.1, noise: 0.025,
+    span: 0.68, edgeTaper: 0.1, trench: 0.02, spacing: 0.58, depthScale: 0.25, alpha: 0.99,
+  },
+  // A grid on a pocket console's screen, seen through a thermal camera, glittering on the
+  // cymbals.
+  heatgraph: {
+    ...IMMERSIVE, line: 'grid', tint: 'glitter', filter: 'pocket', filter2: 'thermal', peak: 0.82, speed: 26,
+    rows: 88, lineWidth: 3.2, spread: 2.4, smooth: 0.11, grain: 0.1, noise: 0.02, span: 0.56, edgeTaper: 0.23,
+    axisCurve: 0.78, trench: 0.22, spacing: 0.25, depthScale: 0.55, fadeCurve: 0.8, fov: 33, tilt: 24,
+  },
+  // A carved tunnel towards a glowing cloud, folded in half down the middle.
+  mirrorhole: {
+    ...IMMERSIVE, shape: 'wormhole', tint: 'relief', backdrop: 'nebula', filter: 'mirror', filter2: 'fringe',
+    peak: 0.75, speed: 33, rows: 50, rising: true, lineWidth: 1.45, spread: 3.1, smooth: 0.25, noise: 0.005,
+    span: 0.9, axisCurve: 0.82, trench: 0.15, fadeCurve: 1.05, alpha: 0.96, fov: 39, tilt: 39,
+  },
+  // Crackling arcs in oil-slick colours under a sky full of stars.
+  fizzy: {
+    ...IMMERSIVE, line: 'zap', tint: 'oilslick', backdrop: 'stargazer', filter: 'glowup', peak: 0.58, speed: 34,
+    rows: 62,
+  },
+  // A little planet of wool yarn in falling code, typed out on a typewriter.
+  ttyworld: {
+    shape: 'smallworld', line: 'yarn', tint: 'oilslick', backdrop: 'glyphfall', filter: 'glowup',
+    filter2: 'typewriter', peak: 0.61, speed: 13, rows: 73, smooth: 0.46, span: 0.72, trench: 0.05,
+    spacing: 0.25, depthScale: 0.96, fadeCurve: 0.55, alpha: 0.76, fov: 31, tilt: 45,
+  },
+  // A little planet of neon, burning hot where the sound lasts, folded in half down the
+  // middle.
+  bart: {
+    ...IMMERSIVE, shape: 'smallworld', line: 'neon', tint: 'thermal', filter: 'glowup', filter2: 'mirror',
+    peak: 0.75, speed: 22, rows: 30,
+  },
+  // A hallway brushed in ink, its rows molten, folded in half down the middle.
+  helltube: {
+    ...CLOSEUP, shape: 'hallway', line: 'nib', tint: 'embers', filter: 'mirror', filter2: 'glowup', peak: 0.72,
+    speed: 16, rows: 99, lineWidth: 0.75, spread: 2.9, smooth: 0.11, grain: 0.04, noise: 0.085, span: 0.93,
+    edgeTaper: 0.29, axisCurve: 0.62, trench: 0.03, depthScale: 0.38, fadeCurve: 1.05, alpha: 0.75, fov: 71,
+  },
+  // A spiky pipe laid towards the camera, seen on a radar tube through a body-worn camera.
+  sub: {
+    ...CLOSEUP, shape: 'plumbing', tint: 'onetwo', filter: 'scope', filter2: 'bodycam', peak: 0.64, speed: 49,
+    rows: 40, rising: true, flow: 'towards live', lineWidth: 4.45, spread: 1.1, smooth: 0.21, grain: 0.04,
+    noise: 0.005, span: 0.94, axisCurve: 0.83, trench: 0.1, spacing: 0.3, alpha: 0.91, fov: 73, tilt: 28,
+  },
+  // A hallway of cut card in the mist, through a rainy window onto an arcade monitor.
+  cathode: {
+    ...IMMERSIVE, shape: 'hallway', line: 'papercut', tint: 'prism', backdrop: 'smokies', filter: 'windowpane',
+    filter2: 'arcade', peak: 0.65, speed: 29, rising: true, lineWidth: 1.8, spread: 1.1, smooth: 0.11,
+    grain: 0.04, span: 0.98, edgeTaper: 0.26, axisCurve: 0.77, trench: 0.05, depthScale: 0.45, fov: 19,
+    tilt: 20,
+  },
+  // Panes of glass fading into a lit haze, flying for ever into the ridge among the stars.
+  pulse: {
+    line: 'glass', tint: 'recede', backdrop: 'stargazer', filter: 'vortex', filter2: 'haze', peak: 0.24,
+    speed: 13, rows: 91, lineWidth: 1.75, spread: 1.4, smooth: 0.23, grain: 0.13, noise: 0.065, span: 0.81,
+    axisCurve: 1, depthScale: 0.72, fadeCurve: 1.95, alpha: 0.68, fov: 63, tilt: 23,
+  },
+  // A column of neon in falling code, drawn in radar phosphor on an old television.
+  tower: {
+    ...CLOSEUP, shape: 'totem', line: 'neon', tint: 'p7', backdrop: 'glyphfall', filter: 'telly',
+    filter2: 'tubes', peak: 0.56, speed: 33, rows: 62, rising: true, spread: 1.1, smooth: 0.06, grain: 0.18,
+    noise: 0.005, span: 0.99, edgeTaper: 0.3, spacing: 0.37, depthScale: 0.42, fadeCurve: 0.35, alpha: 0.83,
+    tilt: 12,
+  },
+  // Veils of light between two ridges, carved by the light of a studio's strip lights.
+  bold: {
+    shape: 'sandwich', line: 'veils', tint: 'relief', backdrop: 'studio', filter: 'fringe', filter2: 'vignette',
+    peak: 0.3, rows: 79, rising: true, lineWidth: 3.2, spread: 1.5, smooth: 0.28, grain: 0.1, span: 0.79,
+    edgeTaper: 0.09, trench: 0.11, alpha: 0.98, tilt: 31,
+  },
+  // Sparks off a little planet in teletext blocks over a spreadsheet, the video stream
+  // breaking up.
+  moshtext: {
+    ...CLOSEUP, shape: 'smallworld', line: 'sparks', tint: 'teletext', backdrop: 'spreadsheet', filter: 'mosh',
+    filter2: 'telly', speed: 35, rows: 53, lineWidth: 1.6, spread: 1.2, grain: 0.21, span: 0.97,
+    edgeTaper: 0.32, spacing: 0.37, depthScale: 0.5, fadeCurve: 1.2, alpha: 0.84, fov: 68, tilt: 4,
+  },
+  // The ridge rolling up in dots of radar phosphor among the stars, in a tilted focus.
+  spacedots: {
+    ...IMMERSIVE, shape: 'rollup', line: 'dots', tint: 'p7', backdrop: 'stargazer', filter: 'fringe',
+    filter2: 'tiltshift', peak: 0.93, speed: 31, lineWidth: 2, spread: 1.1, smooth: 0.12, noise: 0.005,
+    span: 0.88, edgeTaper: 0.34, axisCurve: 0.66, trench: 0.12, alpha: 0.8, fov: 46, tilt: 20,
+  },
+  // Cut card on a slab bouncing round the screen like an old screen saver, on an arcade
+  // monitor.
+  '3ddvd': {
+    ...IMMERSIVE, shape: 'bounce', line: 'papercut', tint: 'thermal', backdrop: 'stargazer', filter: 'arcade',
+    peak: 0.92, speed: 37, rows: 58, flow: 'towards live', lineWidth: 1.3, spread: 1.3, smooth: 0.33,
+    grain: 0.09, noise: 0.01, span: 0.98, axisCurve: 0.55, trench: 0.36, spacing: 0.37, depthScale: 0.6,
+    alpha: 0.84, fov: 41, tilt: 68,
+  },
   // A teletext page on an old television: the ridge in chunky blocks of eight colours, under
   // a header with the time ticking.
   p100: {
@@ -348,7 +466,6 @@ const PRESET_VALUES = {
 // of it to use. Picking the preset picks them; they can be changed afterwards like any other.
 export const PRESET_COLOURS = {
   '4am': { palette: 'tokyo-night', colours: 'blue-red' },
-  nightcall: { palette: 'dracula', colours: 'purple-orange' },
   llama: { palette: 'dracula', colours: 'cyan-pink' },
   lightspeed: { palette: 'catppuccin', colours: 'mocha blue-pink' },
   borealis: { palette: 'nord', colours: 'aurora' },
@@ -362,15 +479,32 @@ export const PRESET_COLOURS = {
   funnies: { palette: 'solarized', colours: 'light blue-magenta' },
   blip: { palette: 'gotham', colours: 'cyan-white' },
   milkyway: { palette: 'ayu', colours: 'blue-purple' },
-  plasmaball: { palette: 'rose-pine', colours: 'iris-love' },
   snowday: { palette: 'nord', colours: 'frost' },
   bside: { palette: 'rose-pine', colours: 'moon gold-love' },
-  slinky: { palette: 'greyscale', colours: 'silver' },
   highrise: { palette: 'tokyo-night', colours: 'teal-blue' },
   vlookup: { palette: 'catppuccin', colours: 'latte blue-pink' },
   p100: { palette: 'greyscale', colours: 'white' },
   harmonics: { palette: 'greyscale', colours: 'white' },
   polygraph: { palette: 'greyscale', colours: 'white' },
+  nosta: { palette: 'ayu', colours: 'blue-purple' },
+  camino: { palette: 'ayu', colours: 'blue-purple' },
+  struggler: { palette: 'rose-pine', colours: 'moon iris-love' },
+  lighthole: { palette: 'gotham', colours: 'cyan-red' },
+  dmg: { palette: 'kanagawa', colours: 'white' },
+  heatgraph: { palette: 'everforest', colours: 'aqua-yellow' },
+  mirrorhole: { palette: 'nord', colours: 'frost-aurora' },
+  fizzy: { palette: 'nord', colours: 'frost' },
+  ttyworld: { palette: 'gruvbox', colours: 'blue-yellow' },
+  bart: { palette: 'everforest', colours: 'green-red' },
+  helltube: { palette: 'dracula', colours: 'yellow-red' },
+  sub: { palette: 'solarized', colours: 'light yellow-red' },
+  cathode: { palette: 'greyscale', colours: 'white-grey' },
+  pulse: { palette: 'everforest', colours: 'aqua-yellow' },
+  tower: { palette: 'ayu', colours: 'mirage yellow-red' },
+  bold: { palette: 'greyscale', colours: 'white-grey' },
+  moshtext: { palette: 'greyscale', colours: 'white' },
+  spacedots: { palette: 'tokyo-night', colours: 'blue-red' },
+  '3ddvd': { palette: 'one-dark', colours: 'blue-purple' },
   bathtime: { palette: 'catppuccin', colours: 'latte mauve-peach' },
   bliss: { palette: 'solarized', colours: 'light blue-green' },
   dunes: { palette: 'rose-pine', colours: 'moon gold-love' },
@@ -386,10 +520,15 @@ export const PRESET_COLOURS = {
 // A preset whose shape brings a layout of its own needs none here. `back` is for a preset
 // that may be put on over any shape: how many times as much of the scene its front view
 // shows of a shape that brings its own layout, so a wide lens stands back from those too.
+// `view` is where a preset stands the camera, whatever its layout, while its own shape is
+// on: `position` and `target` in the world, as a link's view gives them.
+const SLEEVE = { sleeve: true };
+const OPEN = { sleeve: false, framing: 12.7 };
+const CLOSE = { sleeve: false, framing: 17.7, target: [0, 2.53, -7.05] };
 export const LAYOUTS = {
-  division: { sleeve: true },
-  immersive: { sleeve: false, framing: 12.7 },
-  closeup: { sleeve: false, framing: 17.7, target: [0, 2.53, -7.05], back: 1.17 },
+  division: SLEEVE,
+  immersive: OPEN,
+  closeup: { ...CLOSE, back: 1.17 },
   sheet: { sleeve: false, framing: 15.75, target: [0, 3, -7] },
   '4am': { sleeve: false, framing: 10, target: [0, 2.5, -6] },
   llama: { sleeve: false, framing: 12.7 },
@@ -404,6 +543,25 @@ export const LAYOUTS = {
   vlookup: { sleeve: false, framing: 14.8, target: [0, 3.47, -2.5] },
   p100: { sleeve: false, framing: 9, target: [0, 2.5, -6] },
   polygraph: { sleeve: false, framing: 12.7 },
+  nosta: { ...OPEN, view: { position: [10.78, 2.64, 14.66], target: [-0.74, 0.24, -5] } },
+  camino: { ...CLOSE, view: { position: [-0.59, 2.55, 5.03], target: [0, 2, -5] } },
+  struggler: { ...OPEN, view: { position: [-0.06, 12.74, 12.35], target: [-0.01, 0.09, -8.35] } },
+  lighthole: { ...OPEN, view: { position: [-0.22, 2.28, 8.98], target: [-0.01, 2.28, -7.5] } },
+  dmg: { ...SLEEVE, view: { position: [-10.92, 3.6, 15.93], target: [1.08, 1.27, -2.8] } },
+  heatgraph: { ...OPEN, view: { position: [2.09, 4.23, 12.56], target: [-0.88, 2.57, -7.17] } },
+  mirrorhole: { ...OPEN, view: { position: [-0.56, 2.49, 12.77], target: [-0.85, 2.24, -7.5] } },
+  fizzy: { ...OPEN, view: { position: [3.57, 2.8, 12.83], target: [-0.67, 2.1, -6.8] } },
+  ttyworld: { ...SLEEVE },
+  bart: { ...OPEN, view: { position: [-9.02, 5.28, 12.12], target: [-0.29, -0.27, -4.55] } },
+  helltube: { ...CLOSE, view: { position: [3.98, 3.91, 5.12], target: [0, 4.5, -9] } },
+  sub: { ...CLOSE, view: { position: [0, 8.02, -0.78], target: [0, 4.8, -8] } },
+  cathode: { ...OPEN, view: { position: [0, 4.5, 26.19], target: [0, 4.5, -9] } },
+  pulse: { ...SLEEVE, view: { position: [-12.73, 5.13, 9.13], target: [-0.83, 1.57, -13.5] } },
+  tower: { ...CLOSE, view: { position: [-6.49, 2.02, 9.64], target: [-0.32, 3.97, -0.77] } },
+  bold: { ...SLEEVE, view: { position: [0, 4.5, 16.19], target: [0, 4.5, -9] } },
+  moshtext: { ...CLOSE, view: { position: [1.21, 3.2, 4.81], target: [0.59, 0.66, -3.8] } },
+  spacedots: { ...OPEN, view: { position: [-4.6, 2.72, 7.34], target: [2.89, 2.02, -8.41] } },
+  '3ddvd': { ...OPEN, view: { position: [13.12, -2.55, 24.91], target: [1.51, 0.02, 0] } },
   bathtime: { sleeve: false, framing: 12.7 },
   bliss: { sleeve: false, framing: 12.7 },
   dunes: { sleeve: false, framing: 12.7 },

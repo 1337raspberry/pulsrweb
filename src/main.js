@@ -276,7 +276,7 @@ function toLive(route) {
   onboarded = true;
   if (route in START) startRoute = route;
   if (resumed) return;
-  if (stage) stage.goLive({ view: linkView, drift: values.drift, delayMs: DRIFT_AFTER_MS });
+  if (stage) stage.goLive({ view: linkView ?? presetView(), drift: values.drift, delayMs: DRIFT_AFTER_MS });
   linkView = null;
 }
 
@@ -532,8 +532,10 @@ function putBack(name) {
 function set(name, value, kept = NOTHING) {
   const list = allowed(values, name);
   if (list?.length && !list.includes(value)) value = list[0];
+  let newPreset = false;
   if (name === 'preset') {
     const changed = values.preset !== value;
+    newPreset = changed;
     values.preset = value;
     if (changed) {
       // A preset brings its own defaults for everything but colour. Only what differs is
@@ -573,6 +575,10 @@ function set(name, value, kept = NOTHING) {
   if (name === 'fov' && stage) stage.setFov(values.fov);
   if (name === 'drift' && stage && onStage()) stage.setDrift(values.drift);
   if (name === 'pause') pauseKey?.setAttribute('aria-pressed', String(values.pause));
+  // A preset with a view of its own sends the camera there. Before the ridge is up, going
+  // live sends it.
+  const own = newPreset && stage && onStage() ? presetView() : null;
+  if (own) stage.setView(own);
   applyValues();
   if (panel) panel.refresh();
 }
@@ -586,6 +592,20 @@ const layout = () => {
   return own ? { ...own, framing: own.framing * (staged.back ?? 1) } : staged;
 };
 const isSleeve = () => layout().sleeve;
+
+// The view the preset that is on brings, while its own shape is on, or null.
+function presetView() {
+  const own = LAYOUTS[values.preset]?.view;
+  return own && values.shape === defaults(values.preset).shape ? own : null;
+}
+
+// Sends the camera to the front of the look: to the preset's own view where it has one,
+// and otherwise to the layout's front view.
+function toFront() {
+  const own = presetView();
+  if (own) stage.setView(own);
+  else stage.resetView();
+}
 
 // On the sleeve the line setting is the width at a poster of this many pixels; it is scaled
 // with the poster, within limits, so the ridge keeps its weight from a phone to a large screen.
@@ -1227,7 +1247,7 @@ function loadSlot(n) {
   openLook(look, STICKY);
   // A slot kept while the camera drifted has no view of its own: it opens from the front,
   // as a link to it would, rather than from wherever the last look left the camera.
-  if (!look.view) stage.resetView();
+  if (!look.view) toFront();
   slotOn = n;
   autoTimer.reset();
   panel?.showBank(bank.slots(), slotOn);
@@ -1530,7 +1550,7 @@ const DO = {
   'preset previous': () => stepPreset(-1),
   'slot next': () => stepSlot(1),
   'slot previous': () => stepSlot(-1),
-  'view reset': () => stage.resetView(),
+  'view reset': () => toFront(),
   blackout: () => switchBlackout(),
   freeze: () => switchFreeze(),
   auto: () => switchAuto(),
@@ -1911,7 +1931,7 @@ function start() {
   stage.controls.enabled = onStage();
   applyPalette();
   panel = createPanel({
-    values, onChange: set, onPutBack: putBack, onResetView: () => stage.resetView(), onCopyLook: copyLook, onWild: (on) => { wild = on; dropAhead(); },
+    values, onChange: set, onPutBack: putBack, onResetView: () => toFront(), onCopyLook: copyLook, onWild: (on) => { wild = on; dropAhead(); },
     lookText, onPasteLook: pasteLook,
     bank: { onLoad: loadSlot, onSave: saveSlot, onNew: saveNew, onRemove: removeSlot, onRename: renameSlot, onExport: exportBank, onImport: importBank },
     rolling: { locked, onLock: setLock, flat, onFlat: setFlat, auto, onAuto: setAuto },
@@ -1925,7 +1945,7 @@ function start() {
   panel.showBank(bank.slots(), slotOn);
   if (TAKES && prefs.get('portrait', false)) switchPortrait(true);
   // A start that beat the graphics is already live.
-  if (onStage()) stage.goLive({ view: linkView, drift: values.drift });
+  if (onStage()) stage.goLive({ view: linkView ?? presetView(), drift: values.drift });
 
   applyLayout();
   if (!onStage()) stage.showCover();
@@ -1942,7 +1962,7 @@ function start() {
   status.addKey('t', 'palette', nextPalette);
   status.addKey('g', 'colours', nextColours);
   status.addKey('r', 'random', rollLook).title = 'a look at random. shift+R goes back to the one before';
-  status.addKey('v', 'reset view', () => stage.resetView());
+  status.addKey('v', 'reset view', () => toFront());
   status.addKey('f', 'full screen', fullScreen);
   pauseKey = status.addKey('q', 'pause on silence', togglePause);
   pauseKey.setAttribute('aria-pressed', String(values.pause));
@@ -2027,7 +2047,7 @@ function start() {
     else if (key === 'w' && INSPECT) sheetView();
     else if (key === '[') stepSlot(-1);
     else if (key === ']') stepSlot(1);
-    else if (key === 'v') stage.resetView();
+    else if (key === 'v') toFront();
     else if (key === 'q') togglePause();
     else if (key === 'd') diagnostics.toggle();
     else if (key === 's') startOrStop();
