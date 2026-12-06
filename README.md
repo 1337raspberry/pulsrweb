@@ -121,14 +121,14 @@ Numbers can be whole or decimal. Names are sent as text.
 
 | setting | in the options | takes |
 | --- | --- | --- |
-| `preset` | visual preset | 4am, blip, borealis, bside, closeup, diorama, division, funnies, harmonics, immersive, lido, lightspeed, llama, magma, nightcall, openlate, p100, plasmaball, redpill, slinky, snowday, sumi, ttyl, vlookup, bathtime, bliss, dunes, hellscape, moon, motocross, northpole, snare, vapor |
+| `preset` | visual preset | 4am, blip, borealis, bside, closeup, diorama, division, funnies, harmonics, immersive, lido, lightspeed, llama, magma, nightcall, openlate, p100, plasmaball, polygraph, redpill, slinky, snowday, sumi, ttyl, vlookup, bathtime, bliss, dunes, hellscape, moon, motocross, northpole, snare, vapor |
 | `palette` | palette | ayu, catppuccin, dracula, everforest, gotham, greyscale, gruvbox, kanagawa, nord, one-dark, rose-pine, solarized, tokyo-night |
 | `colours` | colours | a name from the colours list of the palette that is on |
 | `scene` | 3d scene | none, dunes, hellscape, hills, moon, motocross, northpole, sea, snare, vapor |
 | `shape` | shape | barrel, bounce, bundle, canyon, drum, flat, galaxy, hallway, joyride, marble, meander, mobius, plumbing, puddle, radar, rollup, sandwich, smallworld, totem, twirl, vinyl, wormhole |
-| `line` | line | area, bricks, chrome, clay, dashed, dirt, dots, drip, dust, fairy, flames, glass, grid, lava, mercury, neon, nib, papercut, petrol, ribbon, sand, scope, sketch, skin, skyline, snow, solid, sparks, tiles, turf, veils, wireframe, yarn, zap |
+| `line` | line | area, bricks, chrome, clay, dashed, dirt, dots, drip, dust, fairy, flames, glass, grid, lava, mercury, neon, nib, papercut, petrol, ribbon, sand, scope, sketch, skin, skyline, snow, solid, sparks, tiles, traces, turf, veils, wireframe, yarn, zap |
 | `tint` | tint | none, borealis, chameleon, crest, embers, flashbulb, glitter, haze, oilslick, onetwo, p7, prism, recede, redline, redshift, relief, series, sonar, swell, teletext, thermal, tidelines, wake |
-| `backdrop` | backdrop | aurora, cinders, cityglow, daydream, dusk, earthrise, eclipse, gasgiant, glyphfall, graticule, maze, moons, nebula, pipes, plain, plasma, retrosun, ricochet, smokies, spreadsheet, stargazer, studio, summer |
+| `backdrop` | backdrop | aurora, channels, cinders, cityglow, daydream, dusk, earthrise, eclipse, gasgiant, glyphfall, graticule, maze, moons, nebula, pipes, plain, plasma, retrosun, ricochet, smokies, spreadsheet, stargazer, studio, summer |
 | `filter` | filter | none, bleed, bonfire, deepend, echo, foil, fringe, glowup, haze, solarise, spot, tiltshift, tubes, vignette, arcade, blueprint, bodycam, cctv, cel, cracked, flurry, fpv, holo, ledwall, mirage, nightsight, onebit, pixelart, plotarea, pocket, pressrun, ps1, ripple, scope, stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, windowpane, xerox, braille, teletext, tty, typewriter, fluted, kaleido, mirror, mosh, vortex |
 | `filter2` | second filter | none, bleed, bonfire, deepend, echo, foil, fringe, glowup, haze, solarise, spot, tiltshift, tubes, vignette, arcade, blueprint, bodycam, cctv, cel, cracked, flurry, fpv, holo, ledwall, mirage, nightsight, onebit, pixelart, plotarea, pocket, pressrun, ps1, ripple, scope, stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, windowpane, xerox, braille, teletext, tty, typewriter, fluted, kaleido, mirror, mosh, vortex |
 | `ducks` | ducks | 0 to 8 |

@@ -46,6 +46,7 @@ test('every value rolled is one the options offer', () => {
 test('entries that belong to one preset are never rolled', () => {
   for (const look of many(2000)) {
     expect(look.backdrop).not.toBe('spreadsheet');
+    expect(look.line).not.toBe('traces');
     for (const filter of ['plotarea', 'teletext']) {
       expect(look.filter).not.toBe(filter);
       expect(look.filter2).not.toBe(filter);
@@ -105,7 +106,7 @@ test('every entry that is not kept out turns up', () => {
   const looks = many(6000);
   for (const name of ['shape', 'line', 'tint', 'backdrop', 'filter']) {
     const seen = new Set(looks.map((look) => look[name]));
-    const out = name === 'backdrop' ? ['spreadsheet'] : name === 'filter' ? ['plotarea', 'teletext'] : [];
+    const out = { line: ['traces'], backdrop: ['spreadsheet'], filter: ['plotarea', 'teletext'] }[name] ?? [];
     const kept = byName[name].choices.filter((choice) => !out.includes(choice));
     expect([...seen].sort(), name).toEqual([...kept].sort());
   }
@@ -203,6 +204,7 @@ test('every value of a wild roll is one the options allow', () => {
       }
     }
     expect(look.backdrop).not.toBe('spreadsheet');
+    expect(look.line).not.toBe('traces');
     for (const filter of ['plotarea', 'teletext']) {
       expect(look.filter).not.toBe(filter);
       expect(look.filter2).not.toBe(filter);

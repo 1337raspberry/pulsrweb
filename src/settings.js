@@ -16,7 +16,7 @@ import { KINDS } from './looks/filter/index.js';
 const FLAT_PRESETS = [
   'division', 'immersive', 'closeup',
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
-  'lido', 'nightcall', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'plasmaball', 'slinky', 'harmonics',
+  'lido', 'nightcall', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'plasmaball', 'slinky', 'harmonics', 'polygraph',
 ];
 const SCENE_PRESETS = ['bathtime', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -330,6 +330,13 @@ const PRESET_VALUES = {
     rows: 56, speed: 51, peak: 0.34, lineWidth: 2, spread: 0, smooth: 0.2, trench: 0.2, grain: 0, noise: 0, span: 1, edgeTaper: 0.15,
     fadeCurve: 1, alpha: 1, fov: 15,
   },
+  // The same command centre's bank of scopes: four for bands of the sound, from the sub
+  // bass to the treble, and one for the whole of it, each tracing its live spectrum up a lane
+  // between bars of slowly turning colour, held to film's frame rate and worn by film and tape.
+  polygraph: {
+    ...IMMERSIVE, line: 'traces', backdrop: 'channels', filter: 'cel',
+    speed: 60, peak: 0.5, lineWidth: 2, spread: 0, smooth: 0, grain: 0, noise: 0, edgeTaper: 0, gamma: 3.7,
+  },
   // A teletext page on an old television: the ridge in chunky blocks of eight colours, under
   // a header with the time ticking.
   p100: {
@@ -363,6 +370,7 @@ export const PRESET_COLOURS = {
   vlookup: { palette: 'catppuccin', colours: 'latte blue-pink' },
   p100: { palette: 'greyscale', colours: 'white' },
   harmonics: { palette: 'greyscale', colours: 'white' },
+  polygraph: { palette: 'greyscale', colours: 'white' },
   bathtime: { palette: 'catppuccin', colours: 'latte mauve-peach' },
   bliss: { palette: 'solarized', colours: 'light blue-green' },
   dunes: { palette: 'rose-pine', colours: 'moon gold-love' },
@@ -395,6 +403,7 @@ export const LAYOUTS = {
   funnies: { sleeve: false, framing: 11, target: [0, 2, -5] },
   vlookup: { sleeve: false, framing: 14.8, target: [0, 3.47, -2.5] },
   p100: { sleeve: false, framing: 9, target: [0, 2.5, -6] },
+  polygraph: { sleeve: false, framing: 12.7 },
   bathtime: { sleeve: false, framing: 12.7 },
   bliss: { sleeve: false, framing: 12.7 },
   dunes: { sleeve: false, framing: 12.7 },

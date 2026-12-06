@@ -376,7 +376,8 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
     if (on) showRows(on);
   }
 
-  // `tick` is the frame's `{ seconds, dt, ... }`, for whatever the line style animates on its own.
+  // `tick` is the frame's `{ seconds, dt, ... }`, for whatever the line style animates on its
+  // own; an extra is also handed the ridge, for one that reads the sound's levels itself.
   function frame(ridge, tick) {
     if (history.update(ridge, shared.mark)) {
       texture.needsUpdate = true;
@@ -385,7 +386,7 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
     newest.value = history.newest;
     cuts.value = ridge.cuts % 1048576;
     phase.value = ridge.phase;
-    if (on) for (const extra of on.extras) extra.frame?.(tick);
+    if (on) for (const extra of on.extras) extra.frame?.(tick, ridge);
   }
 
   return { object, setValues, setLook, makeLook, putLook, frame };

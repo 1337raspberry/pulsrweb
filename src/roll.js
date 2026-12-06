@@ -59,7 +59,7 @@ const SCENIC_WILD = 0.5;
 const PRESENT = 0.5;
 
 // Entries made for one preset, which need the rest of that preset's look to make sense.
-const KEPT_OUT = { backdrop: ['spreadsheet'], filter: ['plotarea', 'teletext'] };
+const KEPT_OUT = { line: ['traces'], backdrop: ['spreadsheet'], filter: ['plotarea', 'teletext'] };
 // The share of rolls that leave a slot at its first, plain entry. A roll then changes a
 // few things about the picture rather than all of them at once.
 const PLAIN = { tint: 0.25, backdrop: 0.4, filter: 0.5 };
