@@ -1044,6 +1044,16 @@ const MOST_PASSED = 50;
 // the camera's own place, as well as the look. The options have a box for it.
 let wild = false;
 
+// Whether rolls keep out of the 3D scenes, which are the heaviest looks to draw. The
+// options have a box for it, kept from one visit to the next.
+let flat = prefs.get('flatRolls', false) === true;
+
+function setFlat(on) {
+  flat = on;
+  prefs.set('flatRolls', on);
+  dropAhead();
+}
+
 // What a roll is to leave as it is: names from LOCKS, kept from one visit to the next.
 let locked = prefs.get('locked', []).filter((name) => Object.hasOwn(LOCKS, name));
 
@@ -1060,23 +1070,29 @@ function remember() {
   if (passed.length > MOST_PASSED) passed.shift();
 }
 
+// What a preset rolled as it is sets: every setting a change of preset may, in the order
+// a roll sets them.
+const WHOLE = [...ROLLED, ...SETTINGS.filter((s) => !s.sticky && !ROLLED.includes(s.name)).map((s) => s.name)];
+
 // A look at random that differs from the one that is on: the settings a roll may change,
 // with what is locked left out, and what each is to be.
 function pickRoll(given = null) {
   const still = lockedNames(locked);
-  const names = (wild ? ROLLED_WILD : ROLLED).filter((name) => !still.has(name));
+  const namesOf = (next) => (next.whole ? WHOLE : wild ? ROLLED_WILD : ROLLED).filter((name) => !still.has(name));
   const held = Object.fromEntries([...still].map((name) => [name, values[name]]));
-  let next = given ?? roll(Math.random, wild, held);
-  while (names.every((name) => next[name] === values[name])) next = roll(Math.random, wild, held);
-  return { names, next, still };
+  const another = () => roll(Math.random, wild, held, { flat });
+  let next = given ?? another();
+  while (namesOf(next).every((name) => next[name] === values[name])) next = another();
+  return { names: namesOf(next), next, still };
 }
 
-// Puts on a look at random, keeping what it replaces. What is locked stays as it is.
+// Puts on a look at random, keeping what it replaces. What is locked stays as it is, and
+// so does how the ridge answers the music, unless the roll is a preset as it is.
 // `given` is a roll made earlier, to be put on now if it still can be.
 function putRoll(given = null) {
   const { names, next, still } = pickRoll(given);
   remember();
-  const kept = new Set([...UNROLLED, ...still]);
+  const kept = new Set(next.whole ? still : [...UNROLLED, ...still]);
   for (const name of names) set(name, next[name], kept);
   keepBrought();
   if (wild) stage.roam(rollView());
@@ -1898,7 +1914,7 @@ function start() {
     values, onChange: set, onPutBack: putBack, onResetView: () => stage.resetView(), onCopyLook: copyLook, onWild: (on) => { wild = on; dropAhead(); },
     lookText, onPasteLook: pasteLook,
     bank: { onLoad: loadSlot, onSave: saveSlot, onNew: saveNew, onRemove: removeSlot, onRename: renameSlot, onExport: exportBank, onImport: importBank },
-    rolling: { locked, onLock: setLock, auto, onAuto: setAuto },
+    rolling: { locked, onLock: setLock, flat, onFlat: setFlat, auto, onAuto: setAuto },
     control: {
       heard, desktop: !!desktop, osc,
       ...(TAKES && { onPortrait: () => switchPortrait(), onTake: () => switchTake() }),

@@ -9,7 +9,7 @@ import { LOCKS } from '../roll.js';
 import { AUTO_EVERY, AUTO_MODES, AUTO_UNITS } from '../auto.js';
 import { targets } from '../control/targets.js';
 
-const FOLDERS = ['music reactivity', 'motion', 'shape', 'depth', 'camera', 'cover'];
+const FOLDERS = ['music reactivity', 'motion', 'shape', 'depth', 'camera'];
 // A heading in a list of choices, over the group named `label`: a choice that cannot be
 // picked. Its value is one no setting has.
 const heading = (label, n) => ({ text: `──── ${label} ────`, value: `\u0000heading ${n}` });
@@ -132,11 +132,11 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
   const parts = SETTINGS.filter((x) => x.group === 'look');
   const offered = new Map(parts.map((s) => [s.name, allowed(model, s.name)]));
   const lookBindings = new Map(parts.map((s) => [s.name, bind(look, s, undefined, offered.get(s.name))]));
-  // How many of each thing are in the scene.
-  const objectsFolder = look.addFolder({ title: 'objects', expanded: true });
+  // How many of each thing are in the scene: only those it takes are offered.
+  const objectsFolder = look.addFolder({ title: 'objects', expanded: false });
   const objectBindings = new Map(SETTINGS.filter((x) => x.group === 'objects').map((s) => [s.name, bind(objectsFolder, s)]));
   // A list whose choices the scene has changed is built again with only those; what is out
-  // of use is greyed.
+  // of use is greyed, or for objects left out.
   function showLimits() {
     parts.forEach((s, i) => {
       const only = allowed(model, s.name);
@@ -147,13 +147,21 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
       }
     });
     lookBindings.get('backdrop').disabled = !inUse(model, 'backdrop');
-    for (const [name, binding] of objectBindings) binding.disabled = !inUse(model, name);
+    let any = false;
+    for (const [name, binding] of objectBindings) {
+      binding.hidden = !inUse(model, name);
+      any ||= !binding.hidden;
+    }
+    objectsFolder.hidden = !any;
   }
   showLimits();
-  // Not part of a look: how far the R key's roll of a random one goes.
-  const rolling = { wild: false };
+  // Not part of a look: how far the R key's roll of a random one goes, and whether it
+  // keeps out of the scenes.
+  const rolling = { wild: false, flat: rolled.flat };
   const wilder = pane.addBinding(rolling, 'wild', { label: 'even more random' }).on('change', (event) => onWild(event.value));
   explain(wilder.element, 'R rolls every shape, depth and camera slider and moves the camera: all but music reactivity');
+  const flatter = pane.addBinding(rolling, 'flat', { label: 'no 3D worlds' }).on('change', (event) => rolled.onFlat(event.value));
+  explain(flatter.element, 'random looks and auto mode keep out of the 3D scenes and the lines made for them, the heaviest to draw');
 
   // ---- the bank: the looks kept, by slot ----
   const banked = { slot: 0, name: '' };

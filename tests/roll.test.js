@@ -17,9 +17,16 @@ function seeded(seed) {
   };
 }
 
+// A look put together, passing over the rolls that are a preset as it is.
+const together = (random, ...rest) => {
+  let look = roll(random, ...rest);
+  while (look.whole) look = roll(random, ...rest);
+  return look;
+};
+
 const many = (count, seed = 1) => {
   const random = seeded(seed);
-  return Array.from({ length: count }, () => roll(random));
+  return Array.from({ length: count }, () => together(random));
 };
 
 test('a roll sets the look and the colours, and nothing else', () => {
@@ -45,7 +52,7 @@ test('every value rolled is one the options offer', () => {
 
 test('entries that belong to one preset are never rolled', () => {
   for (const look of many(2000)) {
-    expect(look.backdrop).not.toBe('spreadsheet');
+    expect(['spreadsheet', 'channels']).not.toContain(look.backdrop);
     expect(look.line).not.toBe('traces');
     for (const filter of ['plotarea', 'teletext']) {
       expect(look.filter).not.toBe(filter);
@@ -58,7 +65,7 @@ test('a second filter is a light one, and only over a first', () => {
   const looks = many(2000);
   for (const look of looks) {
     if (look.filter2 === 'none') continue;
-    expect(['glowup', 'vignette', 'fringe', 'telly', 'tiltshift', 'ripple', 'solarise', 'spot']).toContain(look.filter2);
+    expect(['glowup', 'vignette', 'fringe', 'telly', 'tiltshift', 'solarise', 'spot']).toContain(look.filter2);
     expect(look.filter).not.toBe('none');
     expect(look.filter2).not.toBe(look.filter);
   }
@@ -106,7 +113,7 @@ test('every entry that is not kept out turns up', () => {
   const looks = many(6000);
   for (const name of ['shape', 'line', 'tint', 'backdrop', 'filter']) {
     const seen = new Set(looks.map((look) => look[name]));
-    const out = { line: ['traces'], backdrop: ['spreadsheet'], filter: ['plotarea', 'teletext'] }[name] ?? [];
+    const out = { line: ['traces'], backdrop: ['spreadsheet', 'channels'], filter: ['plotarea', 'teletext'] }[name] ?? [];
     const kept = byName[name].choices.filter((choice) => !out.includes(choice));
     expect([...seen].sort(), name).toEqual([...kept].sort());
   }
@@ -118,7 +125,8 @@ test('the same run of numbers rolls the same looks, and the top of the range is 
   expect(many(20, 7)).not.toEqual(many(20, 8));
   const look = roll(() => 0.9999999999999999);
   for (const name of ROLLED.slice(0, 9)) expect(look[name], name).toEqual(expect.any(String));
-  expect(Object.keys(roll(() => 0))).toEqual(ROLLED);
+  expect(Object.keys(roll(() => 0.5))).toEqual(ROLLED);
+  expect(roll(() => 0).whole).toBe(true);
 });
 
 test('a roll starts from one of the three plain presets, the immersive one three times in four', () => {
@@ -203,7 +211,7 @@ test('every value of a wild roll is one the options allow', () => {
         expect(s.choices, `${name} ${look[name]}`).toContain(look[name]);
       }
     }
-    expect(look.backdrop).not.toBe('spreadsheet');
+    expect(['spreadsheet', 'channels']).not.toContain(look.backdrop);
     expect(look.line).not.toBe('traces');
     for (const filter of ['plotarea', 'teletext']) {
       expect(look.filter).not.toBe(filter);
@@ -249,14 +257,14 @@ test('a wild roll puts any entry in any slot, with no leaning to the plain ones'
 });
 
 test('a plain roll is as it was beside a wild one', () => {
-  expect(Object.keys(roll(seeded(5), false))).toEqual(ROLLED);
+  expect(Object.keys(together(seeded(5), false))).toEqual(ROLLED);
   expect(roll(seeded(5))).toEqual(roll(seeded(5), false));
   expect(manyWild(10, 4)).toEqual(manyWild(10, 4));
 });
 
 test('some rolls land in a scene, and stay within what it takes', () => {
   const random = seeded(7);
-  const looks = Array.from({ length: 4000 }, () => roll(random));
+  const looks = Array.from({ length: 4000 }, () => together(random));
   const scenic = looks.filter((look) => look.scene !== 'none');
   expect(scenic.length / looks.length).toBeGreaterThan(0.15);
   expect(scenic.length / looks.length).toBeLessThan(0.25);
@@ -295,4 +303,70 @@ test('the camera is sent to either side, in and out, and its target a little way
   }
   expect(views.some((view) => view.turn < -0.5) && views.some((view) => view.turn > 0.5)).toBe(true);
   expect(views.some((view) => view.zoom < 0.7) && views.some((view) => view.zoom > 1.45)).toBe(true);
+});
+
+test('some rolls are a preset as it is, a 2D one more often than a 3D one, with at most one filter added', () => {
+  const random = seeded(13);
+  const looks = Array.from({ length: 6000 }, () => roll(random));
+  const whole = looks.filter((look) => look.whole);
+  const flat = whole.filter((look) => look.scene === 'none');
+  const scenic = whole.filter((look) => look.scene !== 'none');
+  expect(flat.length / looks.length).toBeGreaterThan(0.26);
+  expect(flat.length / looks.length).toBeLessThan(0.34);
+  expect(scenic.length / looks.length).toBeGreaterThan(0.075);
+  expect(scenic.length / looks.length).toBeLessThan(0.125);
+  for (const { whole: _, ...look } of whole) {
+    // Never one of the plain presets a look is put together from.
+    expect(['immersive', 'closeup', 'division']).not.toContain(look.preset);
+    expect(Object.keys(look).sort()).toEqual(SETTINGS.map((s) => s.name).sort());
+    const base = defaults(look.preset);
+    const changed = Object.keys(look).filter((name) => look[name] !== base[name]);
+    expect(changed.length, look.preset).toBeLessThanOrEqual(1);
+    if (changed[0] === 'filter') expect(base.filter).toBe('none');
+    if (changed[0] === 'filter2') {
+      expect(base.filter).not.toBe('none');
+      expect(FINISHES).toContain(look.filter2);
+      expect(look.filter2).not.toBe(look.filter);
+    }
+    if (changed.length) expect(changed[0]).toMatch(/^filter2?$/);
+    expect(fitted(look)).toEqual(look);
+  }
+  const added = whole.filter((look) => look.filter !== defaults(look.preset).filter || look.filter2 !== defaults(look.preset).filter2);
+  expect(added.length / whole.length).toBeGreaterThan(0.25);
+  expect(added.length / whole.length).toBeLessThan(0.5);
+  // Every preset turns up.
+  expect(new Set(whole.map((look) => look.preset)).size).toBe(byName.preset.choices.length - 3);
+});
+
+test('a wild roll is always put together', () => {
+  const random = seeded(17);
+  for (let i = 0; i < 1000; i++) expect(roll(random, true).whole).toBeUndefined();
+});
+
+test('a preset as it is keeps to what is locked', () => {
+  const random = seeded(19);
+  for (let i = 0; i < 1000; i++) {
+    const look = roll(random, false, { palette: 'nord', colours: 'frost', scene: 'none' });
+    expect(look.scene).toBe('none');
+    // A look put together leaves held colours to be kept by what puts it on.
+    if (look.whole) expect([look.palette, look.colours]).toEqual(['nord', 'frost']);
+    const sea = roll(random, false, { scene: 'sea' });
+    if (sea.whole) expect(sea.preset).toBe('bathtime');
+  }
+});
+
+test('rolls that keep out of the 3D scenes never land in one', () => {
+  const random = seeded(23);
+  for (let i = 0; i < 2000; i++) {
+    for (const wild of [false, true]) {
+      const look = roll(random, wild, {}, { flat: true });
+      expect(look.scene).toBe('none');
+      // Nor the lines the scenes take, the heaviest to draw.
+      expect(['mercury', 'petrol', 'turf', 'sand', 'tiles', 'dust', 'skin', 'dirt', 'snow', 'lava'], `${wild}`).not.toContain(look.line);
+      for (const name of OBJECTS) if (name !== 'sparks') expect(look[name], name).toBe(0);
+    }
+  }
+  // A scene or line that is held is held all the same.
+  expect(roll(random, false, { scene: 'hills' }, { flat: true }).scene).toBe('hills');
+  expect(roll(random, false, { line: 'lava' }, { flat: true }).line).toBe('lava');
 });
