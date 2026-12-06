@@ -198,7 +198,7 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
     // World position of a point `along` a row (0 to 1) at `height` world units above its base.
     const place = (along, height, r = row) => {
       const placed = look.shape.place({
-        ...shared, along, height: raised(along, height, r), row: r, u, copy, phase, cuts, WIDTH, wide, fit,
+        ...shared, along, height: raised(along, height, r), row: r, u, copy, phase, cuts, WIDTH, wide, fit, resolution,
       });
       return lay ? lay(placed) : placed;
     };
@@ -231,6 +231,8 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
       ...shared,
       ...v,
       u, resolution, pixelRatio, fit, ground, copy, phase, cuts,
+      // How many copies of the ridge the shape draws, `copy` being which this is.
+      copies: look.shape.copies ?? 1,
       groundAt: look.groundAt ?? null,
       // A colour faded towards what is behind the ridge, as the row's age asks.
       faded: (colour) => mix(into, colour, v.fade),
@@ -265,10 +267,10 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
     // To a style, what is behind the ridge is what its lines fade into: over a backdrop
     // the ridge hides outright that is the veil, so nothing a style draws lets the
     // backdrop's picture through.
-    // `copies` is how many times the shape draws the ridge, for a style with meshes of its
-    // own, and `shape` the shape's name.
+    // `copies` (from the paint) is how many times the shape draws the ridge, for a style
+    // with meshes of its own, and `shape` the shape's name.
     // `scene` is what the scene hands the style, or null outside one.
-    const c = { ...paint, ground: into, tint: tintOf(), tintOf, stroke, side, geometry, count, copies: look.shape.copies ?? 1, shape: look.shape.name, scene };
+    const c = { ...paint, ground: into, tint: tintOf(), tintOf, stroke, side, geometry, count, shape: look.shape.name, scene };
     const style = look.line.build(c) ?? {};
 
     // The line traces each row's top: its level, plus whatever the style lifts or shifts

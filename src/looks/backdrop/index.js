@@ -21,5 +21,6 @@ import pipes from './pipes.js';
 import maze from './maze.js';
 import ricochet from './ricochet.js';
 import plasma from './plasma.js';
+import graticule from './graticule.js';
 
-export default [plain, dusk, daydream, summer, moons, earthrise, smokies, retrosun, cityglow, glyphfall, aurora, gasgiant, eclipse, stargazer, nebula, cinders, studio, spreadsheet, pipes, maze, ricochet, plasma];
+export default [plain, dusk, daydream, summer, moons, earthrise, smokies, retrosun, cityglow, glyphfall, aurora, gasgiant, eclipse, stargazer, nebula, cinders, studio, spreadsheet, pipes, maze, ricochet, plasma, graticule];

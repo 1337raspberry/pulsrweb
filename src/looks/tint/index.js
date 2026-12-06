@@ -22,5 +22,6 @@ import glitter from './glitter.js';
 import relief from './relief.js';
 import series from './series.js';
 import teletext from './teletext.js';
+import redshift from './redshift.js';
 
-export default [none, swell, crest, wake, recede, prism, onetwo, embers, redline, sonar, thermal, chameleon, oilslick, p7, flashbulb, tidelines, haze, borealis, glitter, relief, series, teletext];
+export default [none, swell, crest, wake, recede, prism, onetwo, embers, redline, sonar, thermal, chameleon, oilslick, p7, flashbulb, tidelines, haze, borealis, glitter, relief, series, teletext, redshift];

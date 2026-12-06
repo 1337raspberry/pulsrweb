@@ -35,6 +35,7 @@ import holo from './holo.js';
 import nightsight from './nightsight.js';
 import bodycam from './bodycam.js';
 import cctv from './cctv.js';
+import cel from './cel.js';
 import fpv from './fpv.js';
 import super8 from './super8.js';
 import tiltshift from './tiltshift.js';
@@ -63,7 +64,7 @@ import pixelart from './pixelart.js';
 // and a distortion bends or folds it.
 export const KINDS = [
   { label: 'modifiers', entries: [bleed, bonfire, deepend, echo, foil, fringe, glowup, haze, solarise, spot, tiltshift, tubes, vignette] },
-  { label: 'overlays', entries: [arcade, blueprint, bodycam, cctv, cracked, flurry, fpv, holo, ledwall, mirage, nightsight, onebit, pixelart, plotarea, pocket, pressrun, ps1, ripple, scope, /* slitscan, */ stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, windowpane, xerox] },
+  { label: 'overlays', entries: [arcade, blueprint, bodycam, cctv, cel, cracked, flurry, fpv, holo, ledwall, mirage, nightsight, onebit, pixelart, plotarea, pocket, pressrun, ps1, ripple, scope, /* slitscan, */ stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, windowpane, xerox] },
   { label: 'text', entries: [braille, teletext, tty, typewriter] },
   { label: 'distort', entries: [fluted, kaleido, mirror, mosh, vortex] },
 ];

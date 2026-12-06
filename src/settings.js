@@ -16,7 +16,7 @@ import { KINDS } from './looks/filter/index.js';
 const FLAT_PRESETS = [
   'division', 'immersive', 'closeup',
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
-  'lido', 'nightcall', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'plasmaball', 'slinky',
+  'lido', 'nightcall', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'plasmaball', 'slinky', 'harmonics',
 ];
 const SCENE_PRESETS = ['bathtime', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -321,6 +321,15 @@ const PRESET_VALUES = {
     ...IMMERSIVE, line: 'area', tint: 'series', backdrop: 'spreadsheet', filter: 'plotarea',
     rows: 10, spacing: 0.6, speed: 3, peak: 0.65, grain: 0, fadeCurve: 0.2, alpha: 1, lineWidth: 1.5, tilt: 14, fov: 30,
   },
+  // A command centre's graph in a 90s anime: the history as two bundles of waves in tubes
+  // of light, one in blues and pinks and one in oranges and reds, crawling across a plot in
+  // opposite directions between glowing rails, held to film's frame rate and worn by film
+  // and tape.
+  harmonics: {
+    ...IMMERSIVE, shape: 'bundle', line: 'wireframe', tint: 'redshift', backdrop: 'graticule', filter: 'cel',
+    rows: 56, speed: 51, peak: 0.34, lineWidth: 2, spread: 0, smooth: 0.2, trench: 0.2, grain: 0, noise: 0, span: 1, edgeTaper: 0.15,
+    fadeCurve: 1, alpha: 1, fov: 15,
+  },
   // A teletext page on an old television: the ridge in chunky blocks of eight colours, under
   // a header with the time ticking.
   p100: {
@@ -353,6 +362,7 @@ export const PRESET_COLOURS = {
   highrise: { palette: 'tokyo-night', colours: 'teal-blue' },
   vlookup: { palette: 'catppuccin', colours: 'latte blue-pink' },
   p100: { palette: 'greyscale', colours: 'white' },
+  harmonics: { palette: 'greyscale', colours: 'white' },
   bathtime: { palette: 'catppuccin', colours: 'latte mauve-peach' },
   bliss: { palette: 'solarized', colours: 'light blue-green' },
   dunes: { palette: 'rose-pine', colours: 'moon gold-love' },
