@@ -18,6 +18,7 @@ export const FLAT_PRESETS = [
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
   'lido', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'harmonics', 'polygraph',
   'nosta', 'camino', 'struggler', 'lighthole', 'dmg', 'heatgraph', 'mirrorhole', 'fizzy', 'ttyworld', 'bart', 'helltube', 'sub', 'cathode', 'pulse', 'tower', 'bold', 'moshtext', 'spacedots', '3ddvd',
+  'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy',
 ];
 export const SCENE_PRESETS = ['bathtime', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -48,16 +49,27 @@ const slot = (name, label = name, from = name) => ({
 // The filters' kinds, each in the order it is offered in. A list of filters is none, then
 // each kind in turn under a heading of its own.
 const FILTER_KINDS = KINDS.map(({ label, entries }) => ({ label, choices: listed(entries.map((entry) => entry.name)) }));
+// The lines in two groups: those for the ridge on its own (2D), and those the scenes take
+// (3D), each a whole surface with a finish of its own and the heaviest lines to draw.
+export const SCENE_LINES = [...new Set(SLOTS.scene.flatMap((entry) => entry.lines ?? []))];
+const LINE_KINDS = [
+  { label: '2D', choices: listed(SLOTS.line.map((entry) => entry.name).filter((name) => !SCENE_LINES.includes(name))) },
+  { label: '3D', choices: listed(SCENE_LINES) },
+];
 const filters = (name, label = name) => ({
   ...slot(name, label, 'filter'), choices: ['none', ...FILTER_KINDS.flatMap((kind) => kind.choices)], groups: FILTER_KINDS,
 });
 
+// The 2D presets as they are offered: the opening one, where every visit starts, at the
+// top, and the rest in order after it.
+const FLAT_LISTED = [OPENING_PRESET, ...listed(FLAT_PRESETS.filter((name) => name !== OPENING_PRESET))];
+
 export const SETTINGS = [
   {
     name: 'preset', kind: 'choice', default: OPENING_PRESET, label: 'visual preset', group: 'basic',
-    choices: [...listed(FLAT_PRESETS), ...listed(SCENE_PRESETS)],
+    choices: [...FLAT_LISTED, ...listed(SCENE_PRESETS)],
     // How the options set the choices out: each group under a heading of its own.
-    groups: [{ label: '2D', choices: listed(FLAT_PRESETS) }, { label: '3D', choices: listed(SCENE_PRESETS) }],
+    groups: [{ label: '2D', choices: FLAT_LISTED }, { label: '3D', choices: listed(SCENE_PRESETS) }],
   },
   {
     name: 'palette', kind: 'choice', default: OPENING_PALETTE, label: 'palette', group: 'basic',
@@ -69,7 +81,7 @@ export const SETTINGS = [
   },
   slot('scene', '3d scene'),
   slot('shape'),
-  slot('line'),
+  { ...slot('line'), choices: LINE_KINDS.flatMap((kind) => kind.choices), groups: LINE_KINDS },
   slot('tint'),
   slot('backdrop'),
   filters('filter'),
@@ -455,6 +467,77 @@ const PRESET_VALUES = {
     grain: 0.09, noise: 0.01, span: 0.98, axisCurve: 0.55, trench: 0.36, spacing: 0.37, depthScale: 0.6,
     alpha: 0.84, fov: 41, tilt: 68,
   },
+  // Lightning round a twisted band, with pipes laid behind it, as an early 3D console drew
+  // it.
+  saver: {
+    ...CLOSEUP, shape: 'mobius', line: 'zap', tint: 'oilslick', backdrop: 'pipes', filter: 'ps1', peak: 0.74,
+    speed: 45, rows: 79, lineWidth: 1.55, spread: 2.2, noise: 0.005, span: 0.99, axisCurve: 0.78, trench: 0.18,
+    spacing: 0.27, depthScale: 0.77, fadeCurve: 1.5, alpha: 0.37,
+  },
+  // Satin ribbons under a daydream sky, on a hi-fi's glowing display.
+  og: {
+    ...IMMERSIVE, line: 'ribbon', backdrop: 'daydream', filter: 'vfd', peak: 0.62, speed: 32, rows: 53,
+    lineWidth: 1.3, spread: 1.2, smooth: 0.31, edgeTaper: 0.25, axisCurve: 0.74, spacing: 0.34, alpha: 0.61,
+    fov: 57, tilt: 19,
+  },
+  // Lightning in a puddle under an eclipse, throwing sparks, on a stadium's screen of
+  // lamps.
+  walldots: {
+    shape: 'puddle', line: 'zap', backdrop: 'eclipse', filter: 'ledwall', sparks: 3, peak: 0.51, rows: 78,
+    lineWidth: 1.5, spread: 1.9, smooth: 0.07, grain: 0.08, span: 0.75, edgeTaper: 0.33, axisCurve: 0.77,
+    spacing: 0.31, depthScale: 0.82, fadeCurve: 1.2, alpha: 0.91, tilt: 26,
+  },
+  // The ridge rolling up into polished tubes under the Earth in a black sky, in smoke and
+  // pixel art.
+  floob: {
+    shape: 'rollup', line: 'chrome', backdrop: 'earthrise', filter: 'haze', filter2: 'pixelart', peak: 0.27,
+    rows: 102, lineWidth: 6, spread: 1.5, smooth: 0.55, grain: 0.05, span: 0.63, edgeTaper: 0.18,
+    axisCurve: 0.7, spacing: 0.26, depthScale: 1.12, alpha: 0.98, fov: 52, tilt: 37,
+  },
+  // A winding road drawn as a grid, the beats in its wake, seen from a racing drone.
+  runner: {
+    ...CLOSEUP, shape: 'joyride', line: 'grid', tint: 'wake', backdrop: 'earthrise', filter: 'fpv', peak: 0.86,
+    rows: 70, rising: true, lineWidth: 2.65, spread: 1.3, grain: 0.08, noise: 0.005, span: 0.99,
+    edgeTaper: 0.16, axisCurve: 0.57, trench: 0.04, depthScale: 0.41, fadeCurve: 0.65, alpha: 0.69, fov: 72,
+    tilt: 57,
+  },
+  // A burning log coming at the camera under a ringed planet, on a security monitor.
+  spacecam: {
+    ...CLOSEUP, shape: 'barrel', line: 'flames', tint: 'oilslick', backdrop: 'gasgiant', filter: 'cctv',
+    peak: 0.48, rows: 73, flow: 'towards live', lineWidth: 1.4, smooth: 0.12, noise: 0.005, span: 0.81,
+    edgeTaper: 0.26, axisCurve: 0.74, depthScale: 0.43, alpha: 0.86, fov: 74, tilt: 16,
+  },
+  // Stacked blocks under the northern lights, seen from high up in a tilted focus.
+  tspin: {
+    line: 'bricks', tint: 'borealis', filter: 'tiltshift', peak: 0.26, speed: 13, rows: 69, lineWidth: 4.55,
+    grain: 0.07, span: 0.77, axisCurve: 0.66, trench: 0.01, spacing: 0.33, depthScale: 1.13, alpha: 0.98,
+    fov: 26, tilt: 50,
+  },
+  // A grid coming at the camera, drawn as a cyanotype.
+  elevate: {
+    ...IMMERSIVE, line: 'grid', filter: 'blueprint', peak: 0.61, speed: 31, rows: 31, flow: 'towards live',
+    smooth: 0.18, grain: 0.04, span: 0.8, edgeTaper: 0.32, axisCurve: 0.76, spacing: 0.39, depthScale: 1.02,
+    fadeCurve: 1, alpha: 0.83, fov: 46, tilt: 19,
+  },
+  // Lightning laid along a wandering path among the stars, on a vector monitor.
+  woims: {
+    ...CLOSEUP, shape: 'meander', line: 'zap', tint: 'oilslick', backdrop: 'stargazer', filter: 'vector',
+    peak: 0.46, speed: 45, rising: true, lineWidth: 3.5, smooth: 0.21, span: 0.97, edgeTaper: 0.2,
+    axisCurve: 1.04, trench: 0.5, spacing: 0.19, depthScale: 0.66, fadeCurve: 0.55, alpha: 0.78, fov: 70,
+  },
+  // A winding road into a haze, as a hologram in a dimmed room.
+  obi: {
+    ...IMMERSIVE, shape: 'joyride', tint: 'haze', filter: 'holo', peak: 0.64, rows: 52, lineWidth: 1.6,
+    smooth: 0.09, grain: 0.12, noise: 0.015, span: 1.38, edgeTaper: 0.23, axisCurve: 0.73, fadeCurve: 0.35,
+    alpha: 0.74, fov: 34,
+  },
+  // An area chart mirrored in a puddle under drifting embers, in a club's haze, as a 90s
+  // anime reached a television.
+  flashy: {
+    ...IMMERSIVE, shape: 'puddle', line: 'area', tint: 'wake', backdrop: 'cinders', filter: 'haze',
+    filter2: 'cel', peak: 0.59, speed: 36, lineWidth: 2.8, spread: 1.9, smooth: 0.58, noise: 0.005,
+    trench: 0.02, depthScale: 0.36, fadeCurve: 0.7, alpha: 0.86, fov: 59,
+  },
   // A teletext page on an old television: the ridge in chunky blocks of eight colours, under
   // a header with the time ticking.
   p100: {
@@ -505,6 +588,17 @@ export const PRESET_COLOURS = {
   moshtext: { palette: 'greyscale', colours: 'white' },
   spacedots: { palette: 'tokyo-night', colours: 'blue-red' },
   '3ddvd': { palette: 'one-dark', colours: 'blue-purple' },
+  saver: { palette: 'one-dark', colours: 'blue-purple' },
+  og: { palette: 'ayu', colours: 'yellow-red' },
+  walldots: { palette: 'tokyo-night', colours: 'teal-blue' },
+  floob: { palette: 'solarized', colours: 'dark blue-green' },
+  runner: { palette: 'gotham', colours: 'white' },
+  spacecam: { palette: 'everforest', colours: 'blue-purple' },
+  tspin: { palette: 'one-dark', colours: 'cyan-green' },
+  elevate: { palette: 'catppuccin', colours: 'mocha blue-pink' },
+  woims: { palette: 'dracula', colours: 'cyan-pink' },
+  obi: { palette: 'tokyo-night', colours: 'white' },
+  flashy: { palette: 'gotham', colours: 'blue-green' },
   bathtime: { palette: 'catppuccin', colours: 'latte mauve-peach' },
   bliss: { palette: 'solarized', colours: 'light blue-green' },
   dunes: { palette: 'rose-pine', colours: 'moon gold-love' },
@@ -562,6 +656,17 @@ export const LAYOUTS = {
   moshtext: { ...CLOSE, view: { position: [1.21, 3.2, 4.81], target: [0.59, 0.66, -3.8] } },
   spacedots: { ...OPEN, view: { position: [-4.6, 2.72, 7.34], target: [2.89, 2.02, -8.41] } },
   '3ddvd': { ...OPEN, view: { position: [13.12, -2.55, 24.91], target: [1.51, 0.02, 0] } },
+  saver: { ...CLOSE, view: { position: [8.95, 7.88, 1.33], target: [0.05, 1.71, -0.78] } },
+  og: { ...OPEN, view: { position: [0.81, 4.33, 8.52], target: [0.4, 2.24, -7.26] } },
+  walldots: { ...SLEEVE, view: { position: [0.92, 3.49, 17.13], target: [0, 0.6, -5] } },
+  floob: { ...SLEEVE, view: { position: [3.37, 3.1, 4.55], target: [-1.01, -0.2, -6.66] } },
+  runner: { ...CLOSE, view: { position: [-0.33, 2.2, 3.81], target: [0.23, 2.55, -6.15] } },
+  spacecam: { ...CLOSE, view: { position: [5.74, 5.4, 5.92], target: [1.77, 2.8, -5.3] } },
+  tspin: { ...SLEEVE, view: { position: [13.75, 13.46, 19.1], target: [-1.54, -2.64, -6.51] } },
+  elevate: { ...OPEN, view: { position: [-0.42, 2.27, 18.3], target: [-1.11, 1.4, -6.59] } },
+  woims: { ...CLOSE, view: { position: [-8.09, 9.68, -9.24], target: [2.42, 4.86, -7] } },
+  obi: { ...OPEN },
+  flashy: { ...OPEN, view: { position: [-1.5, 0.19, 5.2], target: [2, -0.01, -5.22] } },
   bathtime: { sleeve: false, framing: 12.7 },
   bliss: { sleeve: false, framing: 12.7 },
   dunes: { sleeve: false, framing: 12.7 },

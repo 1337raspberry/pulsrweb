@@ -8,7 +8,7 @@
 // camera sent off somewhere of its own.
 import { SLOTS } from './looks/index.js';
 import { PALETTES } from './palettes.js';
-import { FLAT_PRESETS, FLOWS, OBJECTS, SCENE_PRESETS, SETTINGS, allowed, defaults } from './settings.js';
+import { FLAT_PRESETS, FLOWS, OBJECTS, SCENE_LINES, SCENE_PRESETS, SETTINGS, allowed, defaults } from './settings.js';
 
 // What a roll sets, in the order to set it: the preset comes before what is changed from
 // it, the scene before what it limits, a palette before its colours, and the objects last.
@@ -70,10 +70,6 @@ const PRESENT = 0.5;
 
 // Entries made for one preset, which need the rest of that preset's look to make sense.
 const KEPT_OUT = { line: ['traces'], backdrop: ['spreadsheet', 'channels'], filter: ['plotarea', 'teletext'] };
-// The lines the scenes take: whole surfaces with finishes of their own (metal, flock, dust,
-// lava and the rest), the heaviest lines to draw. Rolls that keep out of the scenes keep
-// out of these too.
-const SCENE_LINES = [...new Set(SLOTS.scene.flatMap((entry) => entry.lines ?? []))];
 // The share of rolls that leave a slot at its first, plain entry. A roll then changes a
 // few things about the picture rather than all of them at once.
 const PLAIN = { tint: 0.25, backdrop: 0.4, filter: 0.5 };
@@ -231,6 +227,7 @@ function assemble(random, wild, held, flat) {
   const scene = rollScene(random, wild, held, flat);
   const hold = (name, make) => (Object.hasOwn(held, name) ? held[name] : make());
   const [shape, line, tint, backdrop, filter] = ['shape', 'line', 'tint', 'backdrop', 'filter'].map((slot) => (
+    // Rolls that keep out of the scenes keep out of the lines they take too (SCENE_LINES).
     hold(slot, () => rollSlot(slot, random, wild, allowed({ scene }, slot), flat && slot === 'line' ? SCENE_LINES : []))
   ));
   const none = entries('filter').plain;

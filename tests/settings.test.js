@@ -370,7 +370,9 @@ test('text that is no look reads as nothing, rather than as the opening look', (
 });
 
 test('every list is offered in alphabetical order, with "none" ahead of the rest', () => {
+  // The presets have the opening one ahead of the rest, where "none" would be.
   const inOrder = (names) => {
+    if (names[0] === OPENING_PRESET) names = ['none', ...names.slice(1)];
     const rest = names.filter((name) => name !== 'none');
     expect(names.indexOf('none')).toBeLessThanOrEqual(0);
     expect(rest).toEqual([...rest].sort((a, b) => a.localeCompare(b, 'en')));
@@ -389,9 +391,18 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
   const { groups, choices } = SETTINGS.find((s) => s.name === 'preset');
   expect(groups.map((group) => group.label)).toEqual(['2D', '3D']);
   expect([...choices].sort()).toEqual([...PRESETS].sort());
+  // The opening preset heads the list, where every visit starts.
+  expect(choices[0]).toBe('division');
+  expect(groups[0].choices[0]).toBe('division');
   for (const preset of groups[0].choices) expect(defaults(preset).scene, preset).toBe('none');
   for (const preset of groups[1].choices) expect(defaults(preset).scene, preset).not.toBe('none');
   expect(groups[1].choices).toEqual(['bathtime', 'bliss', 'dunes', 'hellscape', 'moon', 'motocross', 'northpole', 'snare', 'vapor']);
+  // The lines are in two groups: for the ridge on its own, then those the scenes take.
+  const lines = SETTINGS.find((s) => s.name === 'line');
+  expect(lines.groups.map((group) => group.label)).toEqual(['2D', '3D']);
+  expect([...lines.choices].sort()).toEqual(SLOTS.line.map((entry) => entry.name).sort());
+  expect(lines.groups[1].choices).toEqual(['dirt', 'dust', 'lava', 'mercury', 'petrol', 'sand', 'skin', 'snow', 'tiles', 'turf']);
+  for (const scene of SLOTS.scene) for (const line of scene.lines ?? []) expect(lines.groups[1].choices, scene.name).toContain(line);
   // The two lists of filters are in the filters' four kinds, every filter in one of them.
   for (const name of ['filter', 'filter2']) {
     const filters = SETTINGS.find((s) => s.name === name);
@@ -402,16 +413,16 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
     expect(filters.default).toBe('none');
   }
   // No other list is in groups.
-  expect(SETTINGS.filter((s) => s.groups).map((s) => s.name)).toEqual(['preset', 'filter', 'filter2']);
+  expect(SETTINGS.filter((s) => s.groups).map((s) => s.name)).toEqual(['preset', 'line', 'filter', 'filter2']);
   // The order of the list is not the order things are kept in: what comes first stays the default.
   expect(SETTINGS.find((s) => s.name === 'preset').default).toBe(OPENING_PRESET);
   expect(SETTINGS.find((s) => s.name === 'shape').default).toBe('flat');
 });
 
-test('the liquid metal lines and the plasma backdrop are among the choices', () => {
+test('the liquid metal lines are among the choices, and the plasma backdrop is not', () => {
   expect(byName.line.choices).toEqual(expect.arrayContaining(['mercury', 'petrol']));
-  expect(byName.backdrop.choices).toContain('plasma');
-  for (const [slot, name] of [['line', 'mercury'], ['line', 'petrol'], ['backdrop', 'plasma']]) {
+  expect(byName.backdrop.choices).not.toContain('plasma');
+  for (const [slot, name] of [['line', 'mercury'], ['line', 'petrol']]) {
     expect(findEntry(slot, name).build, name).toEqual(expect.any(Function));
   }
 });
