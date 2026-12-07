@@ -35,6 +35,7 @@ import { createRipples } from './scene/ripples.js';
 import { createWorld } from './scene/world.js';
 import { BufferGeometry, Float32BufferAttribute, Points, PointsNodeMaterial } from 'three/webgpu';
 import { vec3 } from 'three/tsl';
+import { frozenDraw } from './output/views.js';
 
 const BANDS = 64;
 const WIDTH = BANDS * 2;
@@ -67,6 +68,10 @@ const offer = offerFor(where, { displayMedia: !!seenAs || !!(navigator.mediaDevi
 const canShare = offer.ways.includes('tab');
 // The desktop app's side of the page, where there is one: it listens on the network.
 const desktop = window.pulsrDesktop ?? null;
+// Whether this is the desktop app's hidden output page, whose picture goes to other software.
+const OUTPUT = !!desktop && desktop.mode === 'output' && query.has('output');
+// For the styles that differ on the output page.
+if (OUTPUT) document.documentElement.dataset.page = 'output';
 
 const ring = new FrameRing(WIDTH);
 const params = { ...PARAMS };
@@ -1729,6 +1734,22 @@ if (desktop) {
   if (osc.on) listenOsc();
 }
 
+// The sound to carry across a switch of mode, where it can start again by itself: this
+// computer's own, or an input by its device. Files have to be picked again.
+function soundToCarry() {
+  if (capture.kind.startsWith('computer audio')) return { route: 'system' };
+  if (capture.kind === 'microphone') return { route: 'mic', input: capture.inputId };
+  return null;
+}
+
+// Switches the desktop app to `mode` ('single' or 'output'), carrying the look and the sound.
+function switchMode(mode) {
+  desktop?.switchMode?.({ mode, fragment: encode(values, viewNow()), sound: soundToCarry() });
+}
+
+// The app asks for the look and the sound before it switches mode, from its menu or the desk.
+desktop?.onSwitchAsked?.(({ mode }) => switchMode(mode));
+
 // Where OSC messages are to be sent just now, in a line for the control list.
 async function whereToSend() {
   if (!osc.on) return 'OSC is off: switch on “osc in” in the options.';
@@ -1760,10 +1781,15 @@ function frame(stamp) {
   if (waiting.size > 0) applyWaiting();
   if (turned.size > 0) applyTurned();
   if (frozen) {
-    // A resize wipes the canvas, so the held picture is drawn again as it was when held.
-    if (stage.takeResized()) stage.render(lastStamp, placed);
+    // A resize wipes the canvas, so the held picture is drawn again as it was when held. The
+    // output page shows a held copy every frame instead, so that the same frame keeps going out.
+    const draw = frozenDraw({ output: OUTPUT, held: stage.isHeld(), resized: stage.takeResized() });
+    if (draw === 'redraw') stage.render(lastStamp, placed);
+    else if (draw === 'capture') stage.hold(lastStamp, placed);
+    else if (draw === 'show') stage.showHeld();
     return;
   }
+  stage.letGo();
   const idle = capture.kind === 'none';
   // Before anything has played the ridge moves to its made-up signal; once stopped it is silent.
   const made = idle && page.view() !== 'stopped';
@@ -1932,6 +1958,7 @@ function start() {
       ...(TAKES && { onPortrait: () => switchPortrait(), onTake: () => switchTake() }),
       onClear: () => switchClear(), onBlackout: () => switchBlackout(), onFreeze: () => switchFreeze(),
       onConnect: async () => (await connectMidi()) ?? devicesText(), onLearn: learnMidi, onForget: forgetMidi, onOsc: listenOsc, onList: () => list.toggle(),
+      ...(desktop?.outputOffered && { onOutput: () => switchMode('output') }),
     },
   });
   panel.showBank(bank.slots(), slotOn);
@@ -2064,6 +2091,9 @@ function start() {
   setInterval(showStats, 500);
   setInterval(showProgress, 250);
   stage.renderer.setAnimationLoop(frame);
+  // Why the desktop app did something other than was asked, such as opening here when it
+  // was left in output mode.
+  desktop?.onNotice?.((text) => status.hint(text));
 
   // A hook for checking the page from a console.
   window.pulsr = { ring, ridge, stats, stage, surroundings, world, surface, ripples, things, mesh, shared, values, set, panel, sheetView, lookAhead: () => ahead, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };

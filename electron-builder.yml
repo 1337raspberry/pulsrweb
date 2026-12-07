@@ -14,8 +14,12 @@ directories:
 files:
   - dist/**
   - desktop/main.js
+  - desktop/mode.js
   - desktop/osc.js
+  - desktop/output.js
+  - desktop/paint.js
   - desktop/preload.cjs
+  - desktop/sizes.js
   - desktop/takes.js
   - package.json
   - "!node_modules/**"

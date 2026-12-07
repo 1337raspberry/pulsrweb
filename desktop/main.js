@@ -4,12 +4,20 @@
 // computer is playing and no picker. It also listens on the network, when the page asks it
 // to, for the OSC messages that control surfaces and VJ software send, and hands them on,
 // and keeps the takes the page records.
+//
+// On the systems it is offered on, the app can instead open in output mode: the page draws
+// hidden, at a fixed size, and sends its picture to other software through Syphon, while a
+// desk window holds the controls and a preview. The two pages talk to each other directly,
+// over a channel this process hands them. Which mode the app is in is kept between runs.
 
-import { app, BrowserWindow, ipcMain, Menu, net, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, MessageChannelMain, net, protocol, screen, session, shell } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { offered, readMode, writeMode } from './mode.js';
+import { createOutput } from './output.js';
 import { listenOsc } from './osc.js';
+import { DEFAULT_SIZE, sizeOf } from './sizes.js';
 import { keepTake } from './takes.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -30,8 +38,36 @@ const OSC_HOST = process.argv.includes('--osc-local') ? '127.0.0.1' : undefined;
 // for controllers arrives under the name of the wider one, for system exclusive messages,
 // though the page asks for none of those.
 const ALLOWED = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write', 'midi', 'midiSysex', 'screen-wake-lock']);
+const PRELOAD = path.join(HERE, 'preload.cjs');
+// The desk's size the first time it opens, in points.
+const DESK_WIDTH = 1440;
+const DESK_HEIGHT = 900;
+// Milliseconds a page is given to answer with its look before the mode is switched anyway.
+const ASK_MS = 2000;
+// Milliseconds between the facts of the output sent to the desk and the output page.
+const FACTS_MS = 1000;
+// The longest look, in characters, carried across a switch of mode.
+const MOST_FRAGMENT = 65536;
 
-const ours = (url) => typeof url === 'string' && url.startsWith(START);
+// Which of the app's pages an address is: 'single', the page as the site has it; 'output',
+// the same page drawing hidden for output mode; 'desk' or 'projector'; or null for an
+// address that is none of them. The query and the look after `#` may be anything.
+function pageOf(url) {
+  if (typeof url !== 'string' || !url.startsWith(START)) return null;
+  let address;
+  try {
+    address = new URL(url);
+  } catch {
+    return null;
+  }
+  const { pathname } = address;
+  if (pathname === '/desk.html') return 'desk';
+  if (pathname === '/projector.html') return 'projector';
+  if (pathname !== '/' && pathname !== '/index.html') return null;
+  return address.searchParams.has('output') ? 'output' : 'single';
+}
+
+const ours = (url) => pageOf(url) !== null;
 
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
@@ -96,19 +132,69 @@ async function hearOsc(port, page) {
   return { ok: true, port };
 }
 
+// Which mode the app is in, and its windows: the single window, or the hidden output page
+// (`output`, from output.js) and the desk.
+let mode = 'single';
+let single = null;
+let output = null;
+let desk = null;
+let size = sizeOf();
+// The page the output window was opened on, to open it on again after a restart.
+let outputUrl = null;
+// Whether each of output mode's pages has finished loading, for handing them the channel.
+const loaded = { output: false, desk: false };
+// The binding, once it has been loaded, and the facts timer while output mode is on.
+let bridge = null;
+let facts = null;
+// A question put to the page that owns the state, waiting on its answer.
+let asking = null;
+let switching = false;
+let quitting = false;
+
+const dataDir = () => app.getPath('userData');
+// The page that holds the look, the sound and the bank: the single window's, or the hidden
+// output page's.
+const owner = () => (mode === 'output' ? 'output' : 'single');
+// What every one of the app's pages is told when it starts: whether it can offer output mode.
+const startArguments = () => (offered(process.platform) ? ['--pulsr-output-offered'] : []);
+
 function menu() {
   const mac = process.platform === 'darwin';
+  const outputItem = offered(process.platform)
+    ? [{ type: 'separator' }, { label: 'Output mode', type: 'checkbox', checked: mode === 'output', click: () => askSwitch(mode === 'output' ? 'single' : 'output') }]
+    : [];
   return Menu.buildFromTemplate([
     ...(mac ? [{ role: 'appMenu' }] : []),
     // Copy, paste and select all in the options' text box: on a Mac those keys work only
     // through this menu.
     { role: 'editMenu' },
-    { label: 'View', submenu: [{ role: 'togglefullscreen' }, { role: 'reload' }, { role: 'toggleDevTools' }] },
+    { label: 'View', submenu: [{ role: 'togglefullscreen' }, { role: 'reload' }, { role: 'toggleDevTools' }, ...outputItem] },
     { role: 'windowMenu' },
   ]);
 }
 
-function open() {
+// What every visible window of the app does: links leave for the visitor's browser, and the
+// window stays on the app's own pages.
+function keepOnPage(window) {
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  window.webContents.on('will-navigate', (event, url) => {
+    if (!ours(url)) event.preventDefault();
+  });
+}
+
+// Tells a page that has just been opened why something did not happen, once it has loaded.
+function tellOnLoad(window, text) {
+  if (!text) return;
+  window.webContents.once('did-finish-load', () => {
+    if (!window.isDestroyed()) window.webContents.send('notice', text);
+  });
+}
+
+// The single window, opening on `fragment`, the look as a link gives it, if there is one.
+function openSingle({ fragment = '', notice = '' } = {}) {
   const window = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -119,33 +205,289 @@ function open() {
     autoHideMenuBar: true,
     show: false,
     // The page's way of asking for what only the app can do. The page itself stays sandboxed.
-    webPreferences: { preload: path.join(HERE, 'preload.cjs') },
+    webPreferences: { preload: PRELOAD, additionalArguments: startArguments() },
   });
-  window.on('closed', closeOsc);
+  single = window;
+  window.on('closed', () => {
+    closeOsc();
+    if (single === window) single = null;
+  });
   window.once('ready-to-show', () => window.show());
-  // Links leave for the visitor's browser, and the window stays on the page.
-  window.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) shell.openExternal(url);
-    return { action: 'deny' };
-  });
-  window.webContents.on('will-navigate', (event, url) => {
-    if (!ours(url)) event.preventDefault();
-  });
-  window.loadURL(START);
+  keepOnPage(window);
+  tellOnLoad(window, notice);
+  window.loadURL(fragment ? `${START}#${fragment}` : START);
 }
 
-// One app at a time: starting it again brings the window that is open to the front.
+// The output page's address: the hidden page, the sound to start with, and the look.
+function outputAddress({ fragment = '', sound = null } = {}) {
+  let query = '?output';
+  if (sound?.route === 'system') query += '&sound=system';
+  if (sound?.route === 'mic') query += `&sound=mic${sound.input ? `&input=${encodeURIComponent(sound.input)}` : ''}`;
+  return `${START}${query}${fragment ? `#${fragment}` : ''}`;
+}
+
+// Loads the binding, the first time output mode starts. Resolves to null, or to why output
+// mode cannot start here.
+async function loadBridge() {
+  if (!offered(process.platform)) return 'Output mode is not offered on this system, so pulsr opened in its single window';
+  if (bridge) return null;
+  try {
+    bridge = await import('@napolab/texture-bridge-core');
+    return null;
+  } catch (error) {
+    return `Output mode could not start: the Syphon binding did not load (${error.message})`;
+  }
+}
+
+// Why the hidden page could not be made again, while it cannot.
+let unmade = null;
+
+// What the desk shows of the output: its size, name, frame rate, projector and failure.
+function factsNow() {
+  if (output) return output.facts();
+  return { size: { name: size.name, width: size.width, height: size.height }, name: 'pulsr', fps: 0, projector: null, failure: unmade };
+}
+
+function sendFacts() {
+  const now = factsNow();
+  for (const window of [output?.window, desk]) if (window && !window.isDestroyed()) window.webContents.send('facts', now);
+}
+
+// Once both output pages have loaded, each is handed one end of a new channel, over which
+// they talk directly. A page that loads again gets a new channel, and so does the other.
+function link() {
+  if (!output || !desk || !loaded.output || !loaded.desk) return;
+  const { port1, port2 } = new MessageChannelMain();
+  output.window.webContents.postMessage('link', null, [port1]);
+  desk.webContents.postMessage('link', null, [port2]);
+}
+
+// The hidden output page on `url`. Throws, having made nothing, if Syphon will not start.
+function makeOutput(url) {
+  const made = createOutput({
+    BrowserWindow,
+    bridge,
+    size,
+    preload: PRELOAD,
+    url,
+    additionalArguments: startArguments(),
+    report: () => sendFacts(),
+    onPreview: (frame) => {
+      if (desk && !desk.isDestroyed()) desk.webContents.send('preview', frame);
+    },
+  });
+  output = made;
+  outputUrl = url;
+  unmade = null;
+  loaded.output = false;
+  made.window.on('closed', closeOsc);
+  made.window.webContents.on('did-finish-load', () => {
+    if (output !== made) return;
+    loaded.output = true;
+    link();
+  });
+  return made;
+}
+
+function stopOutput() {
+  output?.stop();
+  output = null;
+}
+
+// The desk where it was last left, if that is still on a display, or at its first size.
+function deskPlace() {
+  const kept = readMode(dataDir()).desk;
+  const shown = kept && screen.getAllDisplays().some(({ workArea: area }) => (
+    kept.x < area.x + area.width && kept.x + kept.width > area.x && kept.y < area.y + area.height && kept.y + kept.height > area.y
+  ));
+  return shown ? kept : { width: DESK_WIDTH, height: DESK_HEIGHT };
+}
+
+function keepDeskPlace() {
+  if (desk && !desk.isDestroyed()) writeMode(dataDir(), { desk: desk.getBounds() });
+}
+
+function openDesk() {
+  const window = new BrowserWindow({
+    ...deskPlace(),
+    minWidth: 420,
+    minHeight: 320,
+    title: 'pulsr desk',
+    backgroundColor: '#000000',
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: { preload: PRELOAD, additionalArguments: startArguments() },
+  });
+  desk = window;
+  loaded.desk = false;
+  window.once('ready-to-show', () => window.show());
+  keepOnPage(window);
+  window.on('moved', keepDeskPlace);
+  window.on('resized', keepDeskPlace);
+  // Closing the desk goes back to the single window, with the look; quitting quits.
+  window.on('close', (event) => {
+    keepDeskPlace();
+    if (quitting || switching) return;
+    event.preventDefault();
+    askSwitch('single');
+  });
+  // A desk that went without asking, as a page's own `window.close()` does, still leaves
+  // output mode: the app is never left with a hidden picture and no window.
+  window.on('closed', () => {
+    if (desk !== window) return;
+    desk = null;
+    if (!quitting && !switching && mode === 'output') askSwitch('single');
+  });
+  window.webContents.on('did-finish-load', () => {
+    if (desk !== window) return;
+    loaded.desk = true;
+    link();
+  });
+  window.loadURL(`${START}desk.html`);
+}
+
+// Opens output mode's windows, the binding loaded. Resolves to null, or to why it could not
+// start, in which case nothing has been opened.
+async function openOutput(look) {
+  const why = await loadBridge();
+  if (why) return why;
+  const url = outputAddress(look);
+  // A size kept from before that Syphon now refuses gives way to the default.
+  let notice = '';
+  try {
+    makeOutput(url);
+  } catch (error) {
+    if (size.name === DEFAULT_SIZE.name) return `Output mode could not start: Syphon would not take the picture (${error.message})`;
+    const refused = size.name;
+    size = DEFAULT_SIZE;
+    try {
+      makeOutput(url);
+    } catch (again) {
+      return `Output mode could not start: Syphon would not take the picture (${again.message})`;
+    }
+    writeMode(dataDir(), { size: size.name });
+    notice = `Syphon would not take the picture at ${refused} (${error.message}), so it goes out at ${size.name}`;
+  }
+  openDesk();
+  tellOnLoad(desk, notice);
+  facts = setInterval(sendFacts, FACTS_MS);
+  facts.unref?.();
+  return null;
+}
+
+function closeOutput() {
+  clearInterval(facts);
+  facts = null;
+  keepDeskPlace();
+  stopOutput();
+  if (desk && !desk.isDestroyed()) desk.destroy();
+  desk = null;
+}
+
+// Opens the windows of `to`, closing those of the mode the app is in. `look` is what the
+// page that owned the state answered: the look as a link's fragment and the sound to carry
+// on with. Output mode is started before the single window closes, so a start that fails
+// leaves the single window as it was, told why.
+async function switchTo(to, look = {}) {
+  if (switching) return { ok: false, why: 'already switching' };
+  clearTimeout(asking?.timer);
+  asking = null;
+  if (to === mode) return { ok: true };
+  switching = true;
+  try {
+    if (to === 'output') {
+      const why = await openOutput(look);
+      if (why) {
+        if (single && !single.isDestroyed()) single.webContents.send('notice', why);
+        else openSingle({ fragment: look.fragment, notice: why });
+        return { ok: false, why };
+      }
+      const was = single;
+      mode = 'output';
+      if (was && !was.isDestroyed()) was.destroy();
+    } else {
+      closeOutput();
+      mode = 'single';
+      openSingle({ fragment: look.fragment });
+    }
+    writeMode(dataDir(), { mode, size: size.name });
+    return { ok: true };
+  } finally {
+    switching = false;
+    // The menu's tick follows the mode the app is in, whether or not the switch happened.
+    Menu.setApplicationMenu(menu());
+  }
+}
+
+// Asks the page that owns the state for its look and sound, to switch to `to` with them. A
+// page that does not answer within ASK_MS is switched anyway, with neither.
+function askSwitch(to) {
+  if (switching || to === mode || asking) return;
+  const page = owner() === 'output' ? output?.window : single;
+  if (!page || page.isDestroyed()) {
+    switchTo(to);
+    return;
+  }
+  asking = { to, timer: setTimeout(() => switchTo(to), ASK_MS) };
+  page.webContents.send('mode:ask', { mode: to });
+}
+
+// A page's answer, if it is one: the mode to switch to, the look and the sound.
+function readSwitch(answer) {
+  if (!answer || typeof answer !== 'object' || !['single', 'output'].includes(answer.mode)) return null;
+  const fragment = typeof answer.fragment === 'string' && answer.fragment.length <= MOST_FRAGMENT ? answer.fragment : '';
+  const { sound } = answer;
+  let carried = null;
+  if (sound?.route === 'system') carried = { route: 'system' };
+  else if (sound?.route === 'mic') carried = { route: 'mic', input: typeof sound.input === 'string' ? sound.input : '' };
+  return { mode: answer.mode, fragment, sound: carried };
+}
+
+// Opens the app in the mode it was left in. Output mode that cannot start here opens the
+// single window instead, keeps that, and tells the page why.
+async function begin() {
+  const kept = readMode(dataDir());
+  size = sizeOf(kept.size);
+  if (kept.mode === 'output') {
+    const why = await openOutput();
+    if (!why) {
+      mode = 'output';
+      Menu.setApplicationMenu(menu());
+      return;
+    }
+    writeMode(dataDir(), { mode: 'single' });
+    mode = 'single';
+    Menu.setApplicationMenu(menu());
+    openSingle({ notice: why });
+    return;
+  }
+  mode = 'single';
+  Menu.setApplicationMenu(menu());
+  openSingle();
+}
+
+// One app at a time: starting it again brings the window that is open to the front: the
+// desk in output mode.
 const first = app.requestSingleInstanceLock();
 if (!first) app.quit();
 
 app.on('second-instance', () => {
-  const [window] = BrowserWindow.getAllWindows();
+  const window = BrowserWindow.getAllWindows().find((shown) => shown === (mode === 'output' ? desk : single)) ?? BrowserWindow.getAllWindows()[0];
   if (!window) {
-    open();
+    begin();
     return;
   }
   if (window.isMinimized()) window.restore();
   window.focus();
+});
+
+app.on('before-quit', () => {
+  quitting = true;
+  keepDeskPlace();
+});
+app.on('will-quit', () => {
+  clearInterval(facts);
+  stopOutput();
 });
 
 if (first) app.whenReady().then(() => {
@@ -154,9 +496,11 @@ if (first) app.whenReady().then(() => {
   ipcMain.handle('osc:addresses', (event) => (ours(event.senderFrame?.url)
     ? Object.values(os.networkInterfaces()).flat().filter((at) => at && at.family === 'IPv4' && !at.internal).map((at) => at.address)
     : []));
-  ipcMain.handle('osc:listen', (event, port) => (ours(event.senderFrame?.url) ? hearOsc(port, event.sender) : { ok: false, why: 'not allowed' }));
+  // OSC is heard by the page that owns the state, and handed only to it.
+  const owns = (event) => pageOf(event.senderFrame?.url) === owner();
+  ipcMain.handle('osc:listen', (event, port) => (owns(event) ? hearOsc(port, event.sender) : { ok: false, why: 'not allowed' }));
   ipcMain.handle('osc:close', (event) => {
-    if (!ours(event.senderFrame?.url)) return { ok: false, why: 'not allowed' };
+    if (!owns(event)) return { ok: false, why: 'not allowed' };
     closeOsc();
     return { ok: true };
   });
@@ -169,11 +513,68 @@ if (first) app.whenReady().then(() => {
       return { ok: false, why: error.message };
     }
   });
-  Menu.setApplicationMenu(menu());
-  open();
+
+  // A switch of mode. From the page that owns the state it is that page's answer, with its
+  // look and sound; from the desk it is a request, put to the output page as a question.
+  ipcMain.handle('mode:switch', (event, answer) => {
+    const asked = readSwitch(answer);
+    const page = pageOf(event.senderFrame?.url);
+    if (!asked) return { ok: false, why: 'not understood' };
+    if (page === owner()) return switchTo(asked.mode, asked);
+    if (page === 'desk') {
+      askSwitch(asked.mode);
+      return { ok: true };
+    }
+    return { ok: false, why: 'not allowed' };
+  });
+
+  // What only the desk asks of output mode.
+  const fromDesk = (event) => mode === 'output' && pageOf(event.senderFrame?.url) === 'desk';
+  // The desk's pointer on its preview, replayed on the hidden page.
+  ipcMain.on('output:drag', (event, pointer) => {
+    if (fromDesk(event) && pointer && typeof pointer === 'object') output?.drag(pointer);
+  });
+  // A new output size. The projector is chosen here too, once there is one.
+  ipcMain.handle('output:set', (event, change) => {
+    if (!fromDesk(event)) return { ok: false, why: 'not allowed' };
+    if (typeof change?.size === 'string' && sizeOf(change.size).name === change.size) {
+      const next = sizeOf(change.size);
+      // Only a size Syphon has taken is kept; a refused one leaves the last that worked.
+      const result = output ? output.resize(next) : { ok: true };
+      if (!result.ok) {
+        const why = `Syphon would not take the picture at ${next.name} (${result.why}), so it stays at ${size.name}`;
+        if (desk && !desk.isDestroyed()) desk.webContents.send('notice', why);
+        sendFacts();
+        return { ok: false, why };
+      }
+      size = next;
+      writeMode(dataDir(), { size: size.name });
+      sendFacts();
+    }
+    return { ok: true };
+  });
+  // The displays this computer has, for the desk to offer the projector on.
+  ipcMain.handle('output:displays', (event) => (fromDesk(event) ? screen.getAllDisplays().map(({ id, label }) => ({ id, label })) : []));
+  // The hidden page made again, on the page it was opened on, after a crash or a stall.
+  ipcMain.handle('output:restart', (event) => {
+    if (!fromDesk(event)) return { ok: false, why: 'not allowed' };
+    stopOutput();
+    let result = { ok: true };
+    try {
+      makeOutput(outputUrl);
+    } catch (error) {
+      // The desk stays, says why, and can try again.
+      unmade = { kind: 'sender', detail: error.message };
+      result = { ok: false, why: error.message };
+    }
+    sendFacts();
+    return result;
+  });
+
+  begin();
   // A Mac's apps stay open without a window, and get one back from the dock.
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) open();
+    if (BrowserWindow.getAllWindows().length === 0) begin();
   });
 });
 

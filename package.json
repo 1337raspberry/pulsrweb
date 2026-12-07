@@ -25,6 +25,7 @@
     "list:pdf": "electron scripts/control-list.mjs"
   },
   "dependencies": {
+    "@napolab/texture-bridge-core": "0.18.1",
     "mediabunny": "^1.66.5",
     "three": "^0.187.0",
     "tweakpane": "^4.0.5"

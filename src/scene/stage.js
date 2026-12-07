@@ -5,8 +5,8 @@
 // the ridge into a drawing; everything else through the `fov` setting. Moving between
 // them keeps the framing, so the ridge holds its size while its depth opens up.
 
-import { Color, Group, PerspectiveCamera, RTTNode, RenderPipeline, Scene, Vector2, Vector3, WebGPURenderer } from 'three/webgpu';
-import { pass, rtt, screenUV, uniform, vec4 } from 'three/tsl';
+import { Color, Group, HalfFloatType, NearestFilter, PerspectiveCamera, RTTNode, RenderPipeline, RenderTarget, Scene, UnsignedByteType, Vector2, Vector3, WebGPURenderer } from 'three/webgpu';
+import { pass, rtt, screenUV, texture, uniform, vec4 } from 'three/tsl';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { WIDTH } from './ridge-mesh.js';
 import { forgetAll } from '../looks/lib/filter-feedback.js';
@@ -651,9 +651,50 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     dragging = false;
   });
 
+  // A frame held as it was drawn, for a page that must go on painting it while frozen: the
+  // look drawn once into a target of its own, and a pipeline that puts that on the canvas.
+  let held = null;
+
+  // Draws the look once more, into the held copy, and shows it. With filters, the chain's
+  // last step already gives the finished colours, which are kept as they are; without, the
+  // scene is kept as drawn and finished on the way out, as a draw to the canvas would be.
+  function hold(now, placed) {
+    letGo();
+    const size = renderer.getDrawingBufferSize(new Vector2());
+    const finished = !!chain;
+    const target = new RenderTarget(size.x, size.y, {
+      type: finished ? UnsignedByteType : HalfFloatType,
+      samples: finished ? 0 : renderer.samples,
+      depthBuffer: !finished,
+      minFilter: NearestFilter,
+      magFilter: NearestFilter,
+      generateMipmaps: false,
+    });
+    render(now, placed, target);
+    const show = new RenderPipeline(renderer, texture(target.texture));
+    show.outputColorTransform = !finished;
+    held = { target, show };
+    showHeld();
+  }
+
+  // Puts the held copy on the canvas again, unchanged.
+  function showHeld() {
+    held?.show.render();
+  }
+
+  function letGo() {
+    if (!held) return;
+    held.show.dispose();
+    held.target.dispose();
+    held = null;
+  }
+
+  const isHeld = () => held !== null;
+
   // Moves the lens and the camera on to `now` (ms), then draws. `placed`, if given, is
-  // called once the camera is where this frame sees from, before anything is drawn.
-  function render(now = performance.now(), placed = null) {
+  // called once the camera is where this frame sees from, before anything is drawn. `into`,
+  // if given, is the target drawn into in place of the canvas.
+  function render(now = performance.now(), placed = null, into = null) {
     lastNow = now;
     // The time since the last frame, in seconds, and as much of it as a move goes forward by.
     const step = Math.min(Math.max((now - lastUpdate) / 1000, 0), 0.1);
@@ -728,8 +769,10 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     // What the rehearsal drew may have taken the place of this frame's own pictures of the
     // surroundings, which are drawn again for the frame's picture.
     if (tried?.before && placed) placed(camera);
+    if (into) renderer.setRenderTarget(into);
     if (chain) chain.pipeline.render();
     else renderer.render(scene, camera);
+    if (into) renderer.setRenderTarget(null);
     try {
       if (tried?.after && !failure) rehearse(tried.after);
     } catch (error) {
@@ -745,5 +788,6 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   return {
     renderer, scene, camera, controls, backend, resolution, pixelRatio, fit,
     resize, takeResized, setScale, setFixedSize, setBackground, setFilters, makeFilters, putFilters, dropFilters, prepare, atFullSize, frameFilters, setFov, setDrift, isDrifting, setLayout, setLead, getView, setView, roam, resetView, showCover, goLive, render,
+    hold, showHeld, letGo, isHeld,
   };
 }

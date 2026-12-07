@@ -241,6 +241,10 @@ body.portrait:is(.recording, .clearing) #safe { display: none; }
 canvas { transition: opacity 0.15s; }
 body.blackout { background: #000; }
 body.blackout canvas { opacity: 0; }
+/* The desktop app's output page sends what it paints, and a canvas that is fully transparent
+   is not painted at all: there the picture is blacked out by a filter, which keeps it painting. */
+[data-page="output"] canvas { transition: filter 0.15s; }
+[data-page="output"] body.blackout canvas { opacity: 1; filter: brightness(0); }
 /* Until the ridge has been handled the nudge has the floor, unless there is a hint to give. */
 body:not(.handled):not(.files) #status:not(.hold) { display: none; }
 /* With files the line is up from the start, for the seek bar, and the nudge sits above it. */

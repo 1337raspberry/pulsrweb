@@ -1,24 +1,80 @@
 import dgram from 'node:dgram';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
+import { MODE_FILE, offered, readMode, writeMode } from '../desktop/mode.js';
 import { listenOsc } from '../desktop/osc.js';
+import { paintStep } from '../desktop/paint.js';
+import { DEFAULT_SIZE, OUTPUT_SIZES, sizeOf } from '../desktop/sizes.js';
 
 // Electron's main-process modules, stood in for: enough for the app's main script to run
-// and for a test to see what it set up, with no window and no browser.
-function electron({ packaged = true, alone = true } = {}) {
-  const seen = { quits: 0, served: [], loaded: [], windows: [], app: {}, ipc: {}, permissions: null, displayMedia: null };
-  class BrowserWindow {
-    static getAllWindows() {
-      return seen.windows;
-    }
+// and for a test to see what it set up, with no window and no browser. `bridge` is how the
+// Syphon binding behaves: 'works', 'throws' (it cannot be loaded) or 'refuses' (it loads,
+// but a sender cannot be made).
+function electron(options = {}) {
+  const { packaged = true, alone = true, bridge = 'works' } = options;
+  const seen = {
+    quits: 0, served: [], loaded: [], windows: [], app: {}, ipc: {}, permissions: null, displayMedia: null,
+    userData: mkdtempSync(path.join(tmpdir(), 'pulsr-desktop-')), bridgeLoaded: false, senders: [], sent: [], defect: null, throwing: false, refused: options.refused ?? [], channels: [], menu: null,
+  };
+  // Events are kept by name, so that a test can fire them as Electron would.
+  class Emitter {
     constructor() {
+      this.handlers = {};
+    }
+    on(name, handler) {
+      (this.handlers[name] ??= []).push(handler);
+      return this;
+    }
+    once(name, handler) {
+      return this.on(name, handler);
+    }
+    emit(name, ...args) {
+      for (const handler of this.handlers[name] ?? []) handler(...args);
+    }
+  }
+  class WebContents extends Emitter {
+    constructor(window) {
+      super();
+      this.window = window;
+      this.sent = [];
+      this.posted = [];
+      this.inputs = [];
+      this.frameRate = null;
+    }
+    setWindowOpenHandler() {}
+    send(channel, message) {
+      this.sent.push([channel, message]);
+    }
+    postMessage(channel, message, ports) {
+      this.posted.push([channel, ports]);
+    }
+    setFrameRate(rate) {
+      this.frameRate = rate;
+    }
+    sendInputEvent(event) {
+      this.inputs.push(event);
+    }
+    isDestroyed() {
+      return this.window.destroyed;
+    }
+  }
+  class BrowserWindow extends Emitter {
+    static getAllWindows() {
+      return seen.windows.filter((window) => !window.destroyed);
+    }
+    constructor(options) {
+      super();
+      this.options = options;
+      this.bounds = { x: options.x ?? 100, y: options.y ?? 100, width: options.width, height: options.height };
+      this.destroyed = false;
       this.minimized = false;
       this.restored = 0;
       this.focused = 0;
-      this.webContents = { setWindowOpenHandler() {}, on() {} };
+      this.webContents = new WebContents(this);
       seen.windows.push(this);
     }
-    on() {}
-    once() {}
     show() {}
     loadURL(url) {
       seen.loaded.push(url);
@@ -32,7 +88,52 @@ function electron({ packaged = true, alone = true } = {}) {
     focus() {
       this.focused += 1;
     }
+    getBounds() {
+      return { ...this.bounds };
+    }
+    setSize(width, height) {
+      this.bounds = { ...this.bounds, width, height };
+    }
+    isDestroyed() {
+      return this.destroyed;
+    }
+    destroy() {
+      this.destroyed = true;
+      this.emit('closed');
+    }
   }
+  class MessageChannelMain {
+    constructor() {
+      const number = seen.channels.length + 1;
+      this.port1 = { end: 1, of: number };
+      this.port2 = { end: 2, of: number };
+      seen.channels.push(this);
+    }
+  }
+  // The binding: a sender that keeps what it was given, and a send that counts.
+  const binding = {
+    TextureSender: class {
+      constructor(name, width, height) {
+        if (bridge === 'refuses' || seen.refused.includes(`${width}x${height}`)) throw new Error('Syphon would not start');
+        Object.assign(this, { name, width, height, stopped: false, preview: null });
+        seen.senders.push(this);
+      }
+      setPreview(width, height, callback) {
+        this.preview = { width, height, callback };
+      }
+      stop() {
+        this.stopped = true;
+      }
+    },
+    // Sends, or drops the frame for the reason in `seen.defect`.
+    sendTextureFromPaintEvent: (sender, info) => {
+      if (seen.throwing) throw new Error('the sender broke');
+      if (seen.defect) return seen.defect;
+      seen.sent.push({ sender, info });
+      return undefined;
+    },
+    getPlatform: () => 'syphon-metal',
+  };
   const module = {
     app: {
       isPackaged: packaged,
@@ -45,16 +146,31 @@ function electron({ packaged = true, alone = true } = {}) {
         seen.app[name] = handler;
       },
       whenReady: () => Promise.resolve(),
+      getPath: (name) => (name === 'userData' ? seen.userData : path.join(seen.userData, name)),
     },
     BrowserWindow,
+    MessageChannelMain,
     ipcMain: {
       handle: (name, handler) => {
         seen.ipc[name] = handler;
       },
+      on: (name, handler) => {
+        seen.ipc[name] = handler;
+      },
     },
-    Menu: { buildFromTemplate: (template) => template, setApplicationMenu() {} },
+    Menu: {
+      buildFromTemplate: (template) => template,
+      setApplicationMenu: (menu) => {
+        seen.menu = menu;
+      },
+    },
     net: { fetch() {} },
+    powerSaveBlocker: { start: () => 1, stop() {} },
     protocol: { registerSchemesAsPrivileged() {}, handle: (scheme) => seen.served.push(scheme) },
+    screen: {
+      getAllDisplays: () => [{ id: 1, label: 'Built-in', bounds: { x: 0, y: 0, width: 1728, height: 1117 }, workArea: { x: 0, y: 25, width: 1728, height: 1092 } }],
+      on() {},
+    },
     session: {
       defaultSession: {
         setPermissionRequestHandler: (handler) => {
@@ -67,31 +183,50 @@ function electron({ packaged = true, alone = true } = {}) {
     },
     shell: { openExternal() {} },
   };
-  return { module, seen };
+  return { module, seen, binding };
 }
 
+// The system the tests run on, put back after each test that stood in another.
+const HOST = Object.getOwnPropertyDescriptor(process, 'platform');
+
 // Runs the app's main script against the stand-ins, with `argv` on its command line.
+// `mode` is written into the mode file first, and `platform` is the system it runs on, held
+// until the test ends, since the app reads it again at each switch of mode.
 async function start(options = {}, argv = []) {
-  const { module, seen } = electron(options);
+  const { module, seen, binding } = electron(options);
+  if (options.mode) writeFileSync(path.join(seen.userData, MODE_FILE), JSON.stringify({ mode: options.mode, size: options.size }));
   vi.resetModules();
   vi.doMock('electron', () => module);
+  vi.doMock('@napolab/texture-bridge-core', () => {
+    seen.bridgeLoaded = true;
+    if (options.bridge === 'throws') throw new Error('the binding is missing');
+    return binding;
+  });
   const before = process.argv;
   process.argv = [...before, ...argv];
+  if (options.platform) Object.defineProperty(process, 'platform', { ...HOST, value: options.platform });
   try {
     await import('../desktop/main.js');
+    // What the app does once Electron is ready, which in output mode waits on the binding.
+    await until(() => seen.loaded.length > 0 || seen.quits > 0, 1000);
   } finally {
     process.argv = before;
   }
-  // What the app does once Electron is ready.
-  await new Promise((resolve) => setTimeout(resolve, 0));
   return seen;
 }
 
 afterEach(() => {
+  Object.defineProperty(process, 'platform', HOST);
   vi.doUnmock('electron');
+  vi.doUnmock('@napolab/texture-bridge-core');
+  vi.useRealTimers();
 });
 
 const PAGE = 'app://pulsr/';
+// An IPC event from one of the app's windows, as Electron hands it to a handler.
+const from = (window, url) => ({ sender: window.webContents, senderFrame: { url } });
+// What a window's page was sent on one channel, in order.
+const sentOn = (window, channel) => window.webContents.sent.filter(([name]) => name === channel).map(([, message]) => message);
 
 test('a packaged app shows its own page whatever --dev says, and the dev server only outside one', async () => {
   const packaged = await start({ packaged: true }, ['--dev']);
@@ -167,8 +302,8 @@ const freePort = () => new Promise((resolve) => {
     socket.close(() => resolve(port));
   });
 });
-async function until(done) {
-  for (let waited = 0; !done() && waited < 2000; waited += 10) await pause(10);
+async function until(done, most = 2000) {
+  for (let waited = 0; !done() && waited < most; waited += 10) await new Promise((resolve) => setTimeout(resolve, 10));
 }
 
 test('osc: a stop while the port opens leaves nothing listening, the newest request wins, and only the page may ask', async () => {
@@ -230,4 +365,404 @@ test('osc: a port another program holds is reported, not shared', async () => {
     expect(heard.ok).toBe(true);
     heard.close();
   }
+});
+
+test('the mode file reads back what was written, and anything broken reads as single', () => {
+  const plain = { mode: 'single', size: '1920x1080', desk: null };
+  const dir = mkdtempSync(path.join(tmpdir(), 'pulsr-mode-'));
+  const file = path.join(dir, MODE_FILE);
+  expect(readMode(path.join(dir, 'missing'))).toEqual(plain);
+  writeFileSync(file, '{');
+  expect(readMode(dir)).toEqual(plain);
+  for (const text of ['null', '[]', '"output"', JSON.stringify({ mode: 'party', size: 1920, desk: { x: 'left' } })]) {
+    writeFileSync(file, text);
+    expect(readMode(dir), text).toEqual(plain);
+  }
+  writeFileSync(file, JSON.stringify({ mode: 'output', size: '7x7' }));
+  expect(readMode(dir)).toEqual({ ...plain, mode: 'output' });
+
+  const desk = { x: 10, y: 20, width: 1440, height: 900 };
+  writeMode(dir, { size: '3840x2160', desk });
+  expect(readMode(dir)).toEqual({ mode: 'output', size: '3840x2160', desk });
+  // A change keeps what it does not name.
+  writeMode(dir, { mode: 'single' });
+  expect(readMode(dir)).toEqual({ mode: 'single', size: '3840x2160', desk });
+  // A folder that cannot be written to is no reason to stop.
+  expect(() => writeMode(path.join(file, 'inside a file'), { mode: 'output' })).not.toThrow();
+});
+
+test('output mode is offered on the Mac only', () => {
+  expect(['darwin', 'win32', 'linux'].map(offered)).toEqual([true, false, false]);
+});
+
+test('the output sizes are the five listed, 1920x1080 first chosen', () => {
+  expect(OUTPUT_SIZES.map((s) => s.name)).toEqual(['1280x720', '1920x1080', '2560x1440', '3840x2160', '1080x1920']);
+  expect(OUTPUT_SIZES[4]).toEqual({ name: '1080x1920', width: 1080, height: 1920 });
+  expect(DEFAULT_SIZE.name).toBe('1920x1080');
+  expect(sizeOf('nonsense').name).toBe('1920x1080');
+  expect(sizeOf(undefined).name).toBe('1920x1080');
+  expect(sizeOf('2560x1440')).toEqual({ name: '2560x1440', width: 2560, height: 1440 });
+});
+
+test('single mode never loads the binding', async () => {
+  const seen = await start({ mode: 'single' });
+  expect(seen.bridgeLoaded).toBe(false);
+  expect(seen.loaded).toEqual([PAGE]);
+  const [window] = seen.windows;
+  expect(window.options.webPreferences.offscreen).toBeUndefined();
+  expect([window.options.width, window.options.height]).toEqual([1280, 800]);
+  // On the Mac the View menu offers output mode; elsewhere the menu is as it was.
+  const mac = await start({ mode: 'single', platform: 'darwin' });
+  const view = (menu) => menu.find((item) => item.label === 'View').submenu.map((item) => item.role ?? item.label ?? item.type);
+  expect(view(mac.menu)).toEqual(['togglefullscreen', 'reload', 'toggleDevTools', 'separator', 'Output mode']);
+  expect(mac.bridgeLoaded).toBe(false);
+  const linux = await start({ mode: 'single', platform: 'linux' });
+  expect(view(linux.menu)).toEqual(['togglefullscreen', 'reload', 'toggleDevTools']);
+});
+
+test('output mode opens a hidden output page and the desk, both answering as pulsr', async () => {
+  const seen = await start({ mode: 'output', platform: 'darwin' });
+  expect(seen.bridgeLoaded).toBe(true);
+  expect(seen.loaded).toEqual([`${PAGE}?output`, `${PAGE}desk.html`]);
+  const [output, desk] = seen.windows;
+  expect(output.options.webPreferences.offscreen).toEqual({ useSharedTexture: true, deviceScaleFactor: 1 });
+  expect(output.options.webPreferences.backgroundThrottling).toBe(false);
+  expect(output.options.show).toBe(false);
+  expect([output.options.width, output.options.height]).toEqual([1920, 1080]);
+  expect(output.webContents.frameRate).toBe(60);
+  expect([desk.options.width, desk.options.height]).toEqual([1440, 900]);
+  expect(seen.senders.map((s) => [s.name, s.width, s.height])).toEqual([['pulsr', 1920, 1080]]);
+  expect([seen.senders[0].preview.width, seen.senders[0].preview.height]).toEqual([960, 540]);
+
+  // The permission check passes the query string and the desk's own page, and nothing else.
+  const allowed = (permission, details) => new Promise((resolve) => seen.permissions(null, permission, resolve, details));
+  expect(await allowed('media', { requestingUrl: `${PAGE}?output&sound=system#preset=moon`, mediaTypes: ['audio'] })).toBe(true);
+  expect(await allowed('display-capture', { requestingUrl: `${PAGE}?output`, mediaTypes: ['video', 'audio'] })).toBe(true);
+  expect(await allowed('midi', { requestingUrl: `${PAGE}desk.html` })).toBe(true);
+  expect(await allowed('midi', { requestingUrl: `${PAGE}projector.html` })).toBe(true);
+  expect(await allowed('midi', { requestingUrl: `${PAGE}somewhere.html` })).toBe(false);
+
+  // Once both pages have loaded each gets one end of a channel, and again after a reload.
+  output.webContents.emit('did-finish-load');
+  expect(seen.channels.length).toBe(0);
+  desk.webContents.emit('did-finish-load');
+  expect(seen.channels.length).toBe(1);
+  expect(output.webContents.posted).toEqual([['link', [seen.channels[0].port1]]]);
+  expect(desk.webContents.posted).toEqual([['link', [seen.channels[0].port2]]]);
+  desk.webContents.emit('did-finish-load');
+  expect(seen.channels.length).toBe(2);
+  expect(output.webContents.posted[1]).toEqual(['link', [seen.channels[1].port1]]);
+  expect(desk.webContents.posted[1]).toEqual(['link', [seen.channels[1].port2]]);
+
+  // Each paint at the output's size goes to Syphon; the preview the sender makes goes to the desk.
+  const release = vi.fn();
+  output.webContents.emit('paint', { texture: { textureInfo: { codedSize: { width: 1920, height: 1080 } }, release } });
+  expect(seen.sent.length).toBe(1);
+  expect(release).toHaveBeenCalledOnce();
+  const data = new Uint8Array(960 * 540 * 4);
+  seen.senders[0].preview.callback({ width: 960, height: 540, data });
+  expect(sentOn(desk, 'preview')).toEqual([{ width: 960, height: 540, data }]);
+});
+
+test('reopening in output mode where it cannot start opens the single window and says why', async () => {
+  for (const options of [{ platform: 'linux' }, { platform: 'win32' }, { platform: 'darwin', bridge: 'throws' }, { platform: 'darwin', bridge: 'refuses' }]) {
+    const seen = await start({ mode: 'output', ...options });
+    const label = JSON.stringify(options);
+    expect(seen.loaded, label).toEqual([PAGE]);
+    expect(seen.windows.length, label).toBe(1);
+    expect(readMode(seen.userData).mode, label).toBe('single');
+    expect(seen.bridgeLoaded, label).toBe(options.platform === 'darwin');
+    // The page is told why once it has loaded.
+    const [window] = seen.windows;
+    expect(sentOn(window, 'notice'), label).toEqual([]);
+    window.webContents.emit('did-finish-load');
+    const [notice] = sentOn(window, 'notice');
+    expect(notice, label).toMatch(options.platform === 'darwin' ? /Syphon|binding/ : /not offered/);
+  }
+});
+
+test('a paint after stop or with the old size is released and goes nowhere', () => {
+  const calls = [];
+  const sinks = { stopped: false, size: { width: 1920, height: 1080 }, sender: { send: () => calls.push('send') }, projector: null, preview: null, onFrame: () => calls.push('frame') };
+  const paint = (w, h) => ({ texture: { textureInfo: { codedSize: { width: w, height: h } }, release: () => calls.push('release') } });
+  paintStep(sinks, paint(1920, 1080));
+  paintStep(sinks, paint(1280, 720));
+  sinks.stopped = true;
+  expect(() => paintStep(sinks, paint(1920, 1080))).not.toThrow();
+  expect(calls).toEqual(['send', 'frame', 'release', 'release', 'release']);
+  // A paint with no texture has nothing to release.
+  expect(() => paintStep(sinks, {})).not.toThrow();
+});
+
+test('a sink that throws is reported once and the texture is still released', () => {
+  const calls = [];
+  const reports = [];
+  const sinks = {
+    stopped: false,
+    size: { width: 1920, height: 1080 },
+    projector: () => {
+      calls.push('forward');
+      throw new Error('the projector is gone');
+    },
+    sender: { send: () => calls.push('send') },
+    preview: () => calls.push('preview'),
+    onFrame: () => calls.push('frame'),
+    report: (sink, error) => reports.push([sink, error.message]),
+  };
+  const paint = () => ({ texture: { textureInfo: { codedSize: { width: 1920, height: 1080 } }, release: () => calls.push('release') } });
+  paintStep(sinks, paint());
+  paintStep(sinks, paint());
+  expect(calls).toEqual(['forward', 'send', 'preview', 'frame', 'release', 'forward', 'send', 'preview', 'frame', 'release']);
+  expect(reports).toEqual([['projector', 'the projector is gone']]);
+  // Even a throw in the release itself goes no further.
+  sinks.sender = { send: () => { throw new Error('sender stopped'); } };
+  const broken = { texture: { textureInfo: { codedSize: { width: 1920, height: 1080 } }, release: () => { throw new Error('released twice'); } } };
+  expect(() => paintStep(sinks, broken)).not.toThrow();
+  expect(reports).toEqual([['projector', 'the projector is gone'], ['sender', 'sender stopped'], ['release', 'released twice']]);
+});
+
+test('the desk\'s drag reaches the hidden page at output pixels, with the wheel turned round', async () => {
+  const seen = await start({ mode: 'output', platform: 'darwin' });
+  const [output, desk] = seen.windows;
+  const drag = (event, window = desk, url = `${PAGE}desk.html`) => seen.ipc['output:drag'](from(window, url), event);
+  drag({ type: 'move', x: 0.5, y: 0.5 });
+  drag({ type: 'down', x: 0.5, y: 0.25, button: 0 });
+  drag({ type: 'move', x: 0.75, y: 0.25 });
+  drag({ type: 'up', x: 0.75, y: 0.25, button: 0 });
+  drag({ type: 'down', x: 0.1, y: 0.1, button: 2 });
+  drag({ type: 'move', x: 0.2, y: 0.1 });
+  drag({ type: 'up', x: 0.2, y: 0.1, button: 2 });
+  drag({ type: 'wheel', x: 0.5, y: 0.5, deltaX: 10, deltaY: 120 });
+  // Nonsense, and anything not from the desk, is dropped.
+  drag({ type: 'move', x: 'middle', y: 0.5 });
+  drag({ type: 'jump', x: 0.5, y: 0.5 });
+  drag({ type: 'down', x: 0.5, y: 0.5, button: 0 }, output, `${PAGE}?output`);
+  expect(output.webContents.inputs).toEqual([
+    { type: 'mouseMove', x: 960, y: 540, modifiers: [] },
+    { type: 'mouseDown', x: 960, y: 270, button: 'left', clickCount: 1 },
+    { type: 'mouseMove', x: 1440, y: 270, modifiers: ['leftButtonDown'] },
+    { type: 'mouseUp', x: 1440, y: 270, button: 'left', clickCount: 1 },
+    { type: 'mouseDown', x: 192, y: 108, button: 'right', clickCount: 1 },
+    { type: 'mouseMove', x: 384, y: 108, modifiers: ['rightButtonDown'] },
+    { type: 'mouseUp', x: 384, y: 108, button: 'right', clickCount: 1 },
+    { type: 'mouseWheel', x: 960, y: 540, deltaX: -10, deltaY: -120, canScroll: true },
+  ]);
+
+  // A new size: a new sender, the window resized, the pages told, and the size kept.
+  expect(await seen.ipc['output:set'](from(desk, `${PAGE}desk.html`), { size: '1280x720' })).toEqual({ ok: true });
+  expect(seen.senders.map((s) => [s.width, s.height, s.stopped])).toEqual([[1920, 1080, true], [1280, 720, false]]);
+  expect([output.getBounds().width, output.getBounds().height]).toEqual([1280, 720]);
+  expect(sentOn(output, 'facts').at(-1).size).toEqual({ name: '1280x720', width: 1280, height: 720 });
+  expect(sentOn(desk, 'facts').at(-1)).toMatchObject({ name: 'pulsr', projector: null, failure: null });
+  expect(readMode(seen.userData).size).toBe('1280x720');
+  // A paint still at the old size is let go, unsent.
+  output.webContents.emit('paint', { texture: { textureInfo: { codedSize: { width: 1920, height: 1080 } }, release() {} } });
+  expect(seen.sent.length).toBe(0);
+  drag({ type: 'down', x: 0.5, y: 0.5, button: 0 });
+  expect(output.webContents.inputs.at(-1)).toMatchObject({ x: 640, y: 360 });
+});
+
+test('closing the desk asks the output page for its look and opens the single window with it', async () => {
+  const seen = await start({ mode: 'output', platform: 'darwin' });
+  const [output, desk] = seen.windows;
+  const closing = { prevented: false, preventDefault() { this.prevented = true; } };
+  desk.emit('close', closing);
+  expect(closing.prevented).toBe(true);
+  expect(sentOn(output, 'mode:ask')).toEqual([{ mode: 'single' }]);
+  expect(desk.destroyed).toBe(false);
+
+  await seen.ipc['mode:switch'](from(output, `${PAGE}?output`), { mode: 'single', fragment: 'preset=moon', sound: { route: 'system' } });
+  expect(seen.loaded.at(-1)).toBe(`${PAGE}#preset=moon`);
+  expect([output.destroyed, desk.destroyed]).toEqual([true, true]);
+  expect(seen.senders[0].stopped).toBe(true);
+  expect(readMode(seen.userData)).toMatchObject({ mode: 'single', desk: desk.getBounds() });
+
+  // And back: the single window's answer opens output mode with its look and its sound.
+  const single = seen.windows.at(-1);
+  await seen.ipc['mode:switch'](from(single, `${PAGE}#preset=moon`), { mode: 'output', fragment: 'preset=hallway', sound: { route: 'mic', input: 'line 2' } });
+  expect(seen.loaded.slice(-2)).toEqual([`${PAGE}?output&sound=mic&input=line%202#preset=hallway`, `${PAGE}desk.html`]);
+  expect(single.destroyed).toBe(true);
+  expect(readMode(seen.userData).mode).toBe('output');
+  // The desk opens where it was left.
+  expect(seen.windows.at(-1).options).toMatchObject(desk.getBounds());
+  // The computer's own sound goes as `sound=system`.
+  const again = seen.windows.at(-2);
+  seen.windows.at(-1).emit('close', closing);
+  await seen.ipc['mode:switch'](from(again, `${PAGE}?output`), { mode: 'single', fragment: '', sound: null });
+  expect(seen.loaded.at(-1)).toBe(PAGE);
+  await seen.ipc['mode:switch'](from(seen.windows.at(-1), PAGE), { mode: 'output', fragment: 'preset=sea', sound: { route: 'system' } });
+  expect(seen.loaded.at(-2)).toBe(`${PAGE}?output&sound=system#preset=sea`);
+});
+
+test('a desk that goes without asking still takes the app back to the single window', async () => {
+  const seen = await start({ mode: 'output', platform: 'darwin' });
+  const [output, desk] = seen.windows;
+  desk.destroy();
+  expect(sentOn(output, 'mode:ask')).toEqual([{ mode: 'single' }]);
+  await seen.ipc['mode:switch'](from(output, `${PAGE}?output`), { mode: 'single', fragment: 'preset=moon', sound: null });
+  expect(seen.loaded.at(-1)).toBe(`${PAGE}#preset=moon`);
+  expect(output.destroyed).toBe(true);
+});
+
+test('a page that does not answer in time is switched anyway, with no fragment', async () => {
+  const seen = await start({ mode: 'output', platform: 'darwin' });
+  const [output, desk] = seen.windows;
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  desk.emit('close', { preventDefault() {} });
+  expect(sentOn(output, 'mode:ask')).toEqual([{ mode: 'single' }]);
+  vi.advanceTimersByTime(1999);
+  expect(output.destroyed).toBe(false);
+  vi.advanceTimersByTime(1);
+  vi.useRealTimers();
+  await until(() => output.destroyed);
+  expect(seen.loaded.at(-1)).toBe(PAGE);
+  // An answer that comes too late changes nothing.
+  await seen.ipc['mode:switch'](from(output, `${PAGE}?output`), { mode: 'single', fragment: 'preset=moon', sound: null });
+  expect(seen.loaded.at(-1)).toBe(PAGE);
+});
+
+test('osc in output mode reaches the output page, not the desk', async () => {
+  const seen = await start({ mode: 'output', platform: 'darwin' }, ['--osc-local']);
+  const [output, desk] = seen.windows;
+  const port = await freePort();
+  expect(await seen.ipc['osc:listen'](from(desk, `${PAGE}desk.html`), port)).toEqual({ ok: false, why: 'not allowed' });
+  expect(await seen.ipc['osc:listen'](from(output, `${PAGE}?output&sound=system`), port)).toEqual({ ok: true, port });
+  await send(port, '/pulsr/roll');
+  await until(() => sentOn(output, 'osc').length > 0);
+  expect(sentOn(output, 'osc')).toEqual([{ address: '/pulsr/roll', args: [] }]);
+  expect(sentOn(desk, 'osc')).toEqual([]);
+  expect(await seen.ipc['osc:close'](from(output, `${PAGE}?output`))).toEqual({ ok: true });
+});
+
+test('a second start of the app in output mode brings the desk to the front', async () => {
+  const seen = await start({ mode: 'output', platform: 'darwin' });
+  const [output, desk] = seen.windows;
+  seen.app['second-instance']();
+  expect([output.focused, desk.focused]).toEqual([0, 1]);
+});
+
+test('the desk hears when the picture stops going out, and again when it resumes', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+  const seen = await start({ mode: 'output', platform: 'darwin' });
+  const [output, desk] = seen.windows;
+  const failure = () => sentOn(desk, 'facts').at(-1)?.failure;
+  const paint = () => output.webContents.emit('paint', { texture: { textureInfo: { codedSize: { width: 1920, height: 1080 } }, release() {} } });
+  output.webContents.emit('did-finish-load');
+  // Frames at 60 a second: no failure, and the rate measured.
+  for (let i = 0; i < 70; i++) {
+    paint();
+    vi.advanceTimersByTime(1000 / 60);
+  }
+  vi.advanceTimersByTime(1000);
+  expect(sentOn(desk, 'facts').some((facts) => facts.fps >= 59 && facts.fps <= 61)).toBe(true);
+  expect(failure()).toBe(null);
+  // No frame for over a second is a stall.
+  vi.advanceTimersByTime(2000);
+  expect(failure()?.kind).toBe('stalled');
+  // A frame that goes out ends it.
+  paint();
+  expect(failure()).toBe(null);
+  // Frames that arrive but are all dropped are said to be, with the binding's reason.
+  seen.defect = { reason: 'no-io-surface' };
+  for (let i = 0; i < 150; i++) {
+    paint();
+    vi.advanceTimersByTime(1000 / 60);
+  }
+  expect(failure()).toEqual({ kind: 'dropping', detail: 'no-io-surface' });
+  seen.defect = null;
+  paint();
+  expect(failure()).toBe(null);
+  // A crashed page lasts until it is made again.
+  output.webContents.emit('render-process-gone', {}, { reason: 'crashed' });
+  expect(failure()).toEqual({ kind: 'crashed', detail: 'crashed' });
+  vi.advanceTimersByTime(3000);
+  expect(failure()).toEqual({ kind: 'crashed', detail: 'crashed' });
+});
+
+test('a restart makes the hidden page again on its own page, and links it to the desk', async () => {
+  const seen = await start({ mode: 'output', platform: 'darwin' });
+  const [output, desk] = seen.windows;
+  output.webContents.emit('did-finish-load');
+  desk.webContents.emit('did-finish-load');
+  expect(await seen.ipc['output:restart'](from(output, `${PAGE}?output`))).toEqual({ ok: false, why: 'not allowed' });
+  expect(await seen.ipc['output:restart'](from(desk, `${PAGE}desk.html`))).toEqual({ ok: true });
+  expect([output.destroyed, seen.senders[0].stopped, desk.destroyed]).toEqual([true, true, false]);
+  const again = seen.windows.at(-1);
+  expect(seen.loaded.at(-1)).toBe(`${PAGE}?output`);
+  expect(seen.channels.length).toBe(1);
+  again.webContents.emit('did-finish-load');
+  expect(seen.channels.length).toBe(2);
+  expect(again.webContents.posted).toEqual([['link', [seen.channels[1].port1]]]);
+  expect(desk.webContents.posted.at(-1)).toEqual(['link', [seen.channels[1].port2]]);
+  // The old page's late paint goes nowhere.
+  output.webContents.emit('paint', { texture: { textureInfo: { codedSize: { width: 1920, height: 1080 } }, release() {} } });
+  expect(seen.sent.length).toBe(0);
+});
+
+test('a sink that fails again after working again is reported again', () => {
+  const reports = [];
+  let broken = true;
+  const sinks = {
+    stopped: false,
+    size: { width: 1920, height: 1080 },
+    sender: { send: () => { if (broken) throw new Error('the sender broke'); } },
+    report: (sink) => reports.push(sink),
+  };
+  const paint = () => ({ texture: { textureInfo: { codedSize: { width: 1920, height: 1080 } }, release() {} } });
+  paintStep(sinks, paint());
+  paintStep(sinks, paint());
+  expect(reports).toEqual(['sender']);
+  broken = false;
+  paintStep(sinks, paint());
+  broken = true;
+  paintStep(sinks, paint());
+  paintStep(sinks, paint());
+  expect(reports).toEqual(['sender', 'sender']);
+});
+
+test('a sender that throws again after recovering is reported again, and its frames are not counted', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+  const seen = await start({ mode: 'output', platform: 'darwin' });
+  const [output, desk] = seen.windows;
+  const failure = () => sentOn(desk, 'facts').at(-1)?.failure;
+  const paint = () => output.webContents.emit('paint', { texture: { textureInfo: { codedSize: { width: 1920, height: 1080 } }, release() {} } });
+  output.webContents.emit('did-finish-load');
+  seen.throwing = true;
+  paint();
+  expect(failure()).toEqual({ kind: 'sender', detail: 'the sender broke' });
+  seen.throwing = false;
+  paint();
+  expect(failure()).toBe(null);
+  seen.throwing = true;
+  // Long enough for a whole measured second of throws to reach the desk.
+  for (let i = 0; i < 200; i++) {
+    paint();
+    vi.advanceTimersByTime(1000 / 60);
+  }
+  expect(failure()).toEqual({ kind: 'sender', detail: 'the sender broke' });
+  expect(sentOn(desk, 'facts').at(-1).fps).toBe(0);
+});
+
+test('a size Syphon refuses is not kept, and the desk is told', async () => {
+  const seen = await start({ mode: 'output', platform: 'darwin', refused: ['3840x2160'] });
+  const [output, desk] = seen.windows;
+  const answer = await seen.ipc['output:set'](from(desk, `${PAGE}desk.html`), { size: '3840x2160' });
+  expect(answer).toEqual({ ok: false, why: expect.stringMatching(/3840x2160/) });
+  expect(sentOn(desk, 'notice').at(-1)).toMatch(/3840x2160/);
+  expect(sentOn(desk, 'facts').at(-1).size.name).toBe('1920x1080');
+  expect(readMode(seen.userData).size).toBe('1920x1080');
+  expect([output.getBounds().width, seen.senders.at(-1).width, seen.senders.at(-1).stopped]).toEqual([1920, 1920, false]);
+  // A restart uses the size that worked.
+  await seen.ipc['output:restart'](from(desk, `${PAGE}desk.html`));
+  expect(seen.windows.at(-1).options.width).toBe(1920);
+});
+
+test('a kept size Syphon now refuses opens output mode at the default size instead', async () => {
+  const seen = await start({ mode: 'output', size: '3840x2160', platform: 'darwin', refused: ['3840x2160'] });
+  expect(seen.loaded).toEqual([`${PAGE}?output`, `${PAGE}desk.html`]);
+  const [output, desk] = seen.windows;
+  expect([output.options.width, output.options.height]).toEqual([1920, 1080]);
+  expect(readMode(seen.userData)).toMatchObject({ mode: 'output', size: '1920x1080' });
+  desk.webContents.emit('did-finish-load');
+  expect(sentOn(desk, 'notice').at(-1)).toMatch(/3840x2160/);
 });

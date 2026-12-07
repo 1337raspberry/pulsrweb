@@ -6,6 +6,12 @@ const { version } = JSON.parse(readFileSync(new URL('./package.json', import.met
 
 export default defineConfig({
   base: '/',
+  // The page, and the desktop app's output-mode desk and projector, each a page of its own.
+  input: {
+    index: 'index.html',
+    desk: 'desk.html',
+    projector: 'projector.html',
+  },
   server: { port: 8137, strictPort: true },
   preview: { port: 8138, strictPort: true },
   // The page says which pulsr it is at the foot of its control list. PULSR_TAKES=1 builds
