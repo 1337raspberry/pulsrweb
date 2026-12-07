@@ -20,7 +20,9 @@ export function createStatus({ onToggle }) {
   // Held: a line with a hint or a standing line does not fade with the pointer.
   const hold = () => $('status').classList.toggle('hold', !$('hint').hidden || !$('standing').hidden);
 
+  // Shows `text` as the hint, or with nothing given says what the hint is ('' for none).
   function hint(text) {
+    if (text === undefined) return $('hint').hidden ? '' : $('hint').textContent;
     $('hint').textContent = text;
     $('hint').hidden = !text;
     hold();
@@ -54,6 +56,7 @@ export function createStatus({ onToggle }) {
   }
 
   // Wires the key button marked `letter`, adding it to the line if it is not there yet.
+  // What it hands back shows or hides the button, marks it pressed and sets its tooltip.
   function addKey(letter, label, onPress) {
     const existing = [...$('status').querySelectorAll('button.key')].find((button) => button.firstChild.textContent === letter);
     const button = existing || document.createElement('button');
@@ -65,7 +68,17 @@ export function createStatus({ onToggle }) {
       $('status').append(button);
     }
     button.addEventListener('click', onPress);
-    return button;
+    return {
+      show(on) {
+        button.hidden = !on;
+      },
+      press(on) {
+        button.setAttribute('aria-pressed', String(on));
+      },
+      tip(text) {
+        button.title = text;
+      },
+    };
   }
 
   $('end').addEventListener('click', () => onToggle());

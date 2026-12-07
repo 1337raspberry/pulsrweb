@@ -61,8 +61,9 @@ export function createDiagnostics({
     refreshButtons();
   }
 
-  function toggle() {
-    $('panel').hidden = !$('panel').hidden;
+  // Opens or closes the panel: `open` says which, and with nothing given it changes over.
+  function toggle(open = $('panel').hidden) {
+    $('panel').hidden = !open;
   }
 
   $('share').addEventListener('click', () => onStart('screen'));

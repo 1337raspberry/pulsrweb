@@ -2,23 +2,16 @@ import { Ridge } from './ridge/ridge.js';
 import { PARAMS } from './ridge/params.js';
 import { FrameRing, MOST_HOLD_SEC } from './audio/frame-ring.js';
 import { createCapture } from './audio/capture.js';
-import { dropped, picked, title } from './audio/files.js';
+import { dropped, title } from './audio/files.js';
 import { better, currentOf, isLoopback, plain } from './audio/inputs.js';
 import { createDemo } from './audio/demo-source.js';
-import { createIntro } from './ui/intro.js';
 import { appFor, detect, named, offerFor } from './ways.js';
-import { createPoster } from './ui/poster.js';
-import { createStatus } from './ui/status.js';
-import { createInputs } from './ui/inputs.js';
-import { createTransport } from './ui/transport.js';
-import { createDiagnostics } from './ui/diagnostics.js';
+import { createControls } from './ui/controls.js';
 import { createStage } from './scene/stage.js';
 import { createPace } from './scene/pace.js';
 import { HistoryRows } from './scene/history-rows.js';
 import { posterWidth } from './scene/view-math.js';
 import { createRidgeMesh, WIDTH as ROW_WIDTH } from './scene/ridge-mesh.js';
-import { createPanel } from './ui/panel.js';
-import { createControlList } from './ui/list.js';
 import { FLOWS, LAYOUTS, OBJECTS, PRESET_COLOURS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse, readLook, writeLook } from './settings.js';
 import { findPalette, findGradient } from './palettes.js';
 import { LOCKS, ROLLED, ROLLED_WILD, lockedNames, roll, rollView } from './roll.js';
@@ -72,6 +65,8 @@ const seenAs = named(query.get('as'));
 const where = seenAs ?? detect(navigator);
 const offer = offerFor(where, { displayMedia: !!seenAs || !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) });
 const canShare = offer.ways.includes('tab');
+// The desktop app's side of the page, where there is one: it listens on the network.
+const desktop = window.pulsrDesktop ?? null;
 
 const ring = new FrameRing(WIDTH);
 const params = { ...PARAMS };
@@ -88,8 +83,6 @@ let surroundings = null;
 // The services a scene is built with, handed to its build as `more`.
 const more = {};
 let panel = null;
-// The control list, a sheet that opens beside the options.
-let list = null;
 // Set when the look's slots changed, so the ridge or the filters are rebuilt once, on the
 // next frame, however many settings a preset changed together.
 let staleLook = false;
@@ -184,7 +177,7 @@ const capture = createCapture({
   },
   onTrack(next) {
     track = next;
-    if (document.body.dataset.view === 'live' && capture.kind === 'files') status.say(listening('files'));
+    if (page.view() === 'live' && capture.kind === 'files') status.say(listening('files'));
     showSourceKeys();
   },
   onFrames({ positions, levels, peak }) {
@@ -195,28 +188,36 @@ const capture = createCapture({
     if (peak > SILENT_PEAK) heardAt = performance.now();
   },
 });
-const intro = createIntro({
+const { status, intro, inputs, transport, diagnostics, list, picker, page, makePanel } = createControls({
   where,
   offer,
   app: appFor(where),
-  // Files are picked first; the pick is what starts them.
-  onStart: (route) => (route === 'files' ? openPicker() : begin(route)),
-  onClose: () => toCover(),
+  desktop: !!desktop,
+  version: __PULSR_VERSION__,
+  on: {
+    intro: {
+      // Files are picked first; the pick is what starts them.
+      onStart: (route) => (route === 'files' ? openPicker() : begin(route)),
+      onClose: () => toCover(),
+    },
+    status: { onToggle: () => startOrStop() },
+    inputs: { onPick: (input) => switchTo(input) },
+    transport: { onSeek: (seconds) => capture.seek(seconds) },
+    poster: { onPrompt: () => openIntro() },
+    diagnostics: {
+      capture,
+      onTestSignal: () => begin('test'),
+      onStart: (route) => begin(route),
+      onStop: () => end(),
+    },
+    list: { where: whereToSend },
+    picker: { onPicked: (list) => playFiles(list) },
+  },
 });
-const status = createStatus({ onToggle: () => startOrStop() });
-const inputs = createInputs({ onPick: (input) => switchTo(input) });
-const transport = createTransport({ onSeek: (seconds) => capture.seek(seconds) });
 // The keys that belong to one kind of source, shown only while it plays.
 let nextKey = null;
 let backKey = null;
 let inputKey = null;
-createPoster({ onPrompt: () => openIntro() });
-const diagnostics = createDiagnostics({
-  capture,
-  onTestSignal: () => begin('test'),
-  onStart: (route) => begin(route),
-  onStop: () => end(),
-});
 
 // ---- the page ------------------------------------------------------------------------
 
@@ -225,8 +226,8 @@ const diagnostics = createDiagnostics({
 // live: the ridge alone, moving to what is shared, with a line of tips under it.
 // stopped: the ridge alone and silent, with the status line and its start button.
 function setView(view) {
-  const was = document.body.dataset.view;
-  document.body.dataset.view = view;
+  const was = page.view();
+  page.setView(view);
   const staged = view === 'live' || view === 'stopped';
   // Dragging is for the ridge on its own.
   if (stage) stage.controls.enabled = staged;
@@ -245,7 +246,7 @@ function setView(view) {
 }
 
 // Whether the ridge is up on its own, playing or stopped.
-const onStage = () => document.body.dataset.view === 'live' || document.body.dataset.view === 'stopped';
+const onStage = () => page.view() === 'live' || page.view() === 'stopped';
 
 function toCover() {
   setView('cover');
@@ -286,7 +287,7 @@ function toLive(route) {
 function toStopped(notice = '') {
   setView('stopped');
   // The nudge is for the first time sound plays; from here on the status line shows.
-  document.body.classList.add('handled');
+  page.flag('handled', true);
   // Files that are still in line carry on from where they stopped; with none left, the
   // start button opens the file picker.
   const paused = startRoute === 'files' && capture.queued > 0;
@@ -297,18 +298,18 @@ function toStopped(notice = '') {
 
 // Whether the visitor's own files are up: playing, or paused with some still in line.
 function filesUp() {
-  const view = document.body.dataset.view;
+  const view = page.view();
   return (view === 'live' && capture.kind === 'files') || (view === 'stopped' && startRoute === 'files' && capture.queued > 0);
 }
 
 // The keys for the next file, the one before and for choosing an input show while they
 // have something to do, and the seek bar while files are up.
 function showSourceKeys() {
-  const live = document.body.dataset.view === 'live';
-  if (nextKey) nextKey.hidden = !(live && capture.kind === 'files' && capture.queued > 1);
-  if (backKey) backKey.hidden = !(live && capture.kind === 'files');
-  if (inputKey) inputKey.hidden = !(live && capture.kind === 'microphone');
-  document.body.classList.toggle('files', filesUp());
+  const live = page.view() === 'live';
+  nextKey?.show(live && capture.kind === 'files' && capture.queued > 1);
+  backKey?.show(live && capture.kind === 'files');
+  inputKey?.show(live && capture.kind === 'microphone');
+  page.flag('files', filesUp());
   showProgress();
 }
 
@@ -325,7 +326,7 @@ function seekBy(seconds) {
 }
 
 function startOrStop() {
-  const view = document.body.dataset.view;
+  const view = page.view();
   if (view === 'live') end();
   else if (view !== 'stopped') return;
   else if (startRoute === 'files' && capture.queued === 0) openPicker();
@@ -344,14 +345,14 @@ function setOptions(open) {
       panel?.showLearn('learn');
     }
   }
-  document.body.classList.toggle('options', open);
+  page.flag('options', open);
 }
 
 // The options open over the ridge on its own, and over the cover for tuning its look.
 function toggleOptions() {
-  const view = document.body.dataset.view;
+  const view = page.view();
   if (clearing || (!onStage() && view !== 'cover')) return;
-  if (view === 'live') document.body.classList.add('handled');
+  if (view === 'live') page.flag('handled', true);
   setOptions(!optionsOpen);
 }
 
@@ -360,7 +361,7 @@ async function begin(route, payload) {
   if (starting || undrawable) return;
   starting = true;
   // A start from the introduction keeps it up, busy, while the browser asks.
-  const asked = document.body.dataset.view === 'intro';
+  const asked = page.view() === 'intro';
   if (asked) setView('asking');
   intro.setBusy(true);
   // The silence timer restarts with every new capture.
@@ -410,7 +411,7 @@ function end(notice = '') {
 // ---- files and inputs ----------------------------------------------------------------
 
 function openPicker() {
-  $('picker').click();
+  picker.open();
 }
 
 // Plays what was picked or dropped, or says that none of it was music.
@@ -457,7 +458,7 @@ async function offerInputs() {
 async function switchTo(input) {
   if (capture.kind !== 'microphone' || input.id === capture.inputId || input.label === plain(capture.label)) return;
   const result = await capture.switchInput(input.id);
-  if (document.body.dataset.view !== 'live') return;
+  if (page.view() !== 'live') return;
   stats.quietSince = null;
   status.hint(result.ok ? '' : `“${input.label}” was not allowed, so nothing changed`);
   status.say(listening('mic'));
@@ -468,17 +469,10 @@ async function chooseInput() {
     inputs.close();
     return;
   }
-  if (document.body.dataset.view !== 'live' || capture.kind !== 'microphone') return;
+  if (page.view() !== 'live' || capture.kind !== 'microphone') return;
   const list = await capture.inputs();
   if (list.length > 0) inputs.open(list, currentOf(list, capture.inputId, capture.label)?.id);
 }
-
-$('picker').addEventListener('change', (event) => {
-  const list = picked(event.target.files);
-  // Emptied, so that picking the same files again counts as a change.
-  event.target.value = '';
-  playFiles(list);
-});
 
 // Files held over the page: the page says so while they are, and plays them when let go.
 let dropTimer = null;
@@ -487,16 +481,16 @@ window.addEventListener('dragover', (event) => {
   if (!carriesFiles(event)) return;
   event.preventDefault();
   event.dataTransfer.dropEffect = 'copy';
-  document.body.classList.add('dropping');
+  page.flag('dropping', true);
   // No event says the files have left the window, so the notice goes when these stop.
   clearTimeout(dropTimer);
-  dropTimer = setTimeout(() => document.body.classList.remove('dropping'), 200);
+  dropTimer = setTimeout(() => page.flag('dropping', false), 200);
 });
 window.addEventListener('drop', async (event) => {
   if (!carriesFiles(event)) return;
   event.preventDefault();
   clearTimeout(dropTimer);
-  document.body.classList.remove('dropping');
+  page.flag('dropping', false);
   playFiles(await dropped(event.dataTransfer));
 });
 
@@ -575,7 +569,7 @@ function set(name, value, kept = NOTHING) {
   if (name === 'rows' || name === 'spacing' || name === 'tilt' || name === 'preset' || name === 'shape' || name === 'scene') applyLayout();
   if (name === 'fov' && stage) stage.setFov(values.fov);
   if (name === 'drift' && stage && onStage()) stage.setDrift(values.drift);
-  if (name === 'pause') pauseKey?.setAttribute('aria-pressed', String(values.pause));
+  if (name === 'pause') pauseKey?.press(values.pause);
   // A preset with a view of its own sends the camera there. Before the ridge is up, going
   // live sends it.
   const own = newPreset && stage && onStage() ? presetView() : null;
@@ -626,7 +620,7 @@ function applyLayout() {
   const tilt = (values.tilt * Math.PI) / 180;
   const ratio = sleeve ? (depth * Math.sin(tilt) + PEAK_ROOM * Math.cos(tilt)) / ROW_WIDTH : 1;
   document.documentElement.style.setProperty('--poster-ratio', ratio.toFixed(4));
-  document.body.classList.toggle('sleeve', sleeve);
+  page.flag('sleeve', sleeve);
   const own = layout();
   if (stage) {
     stage.setLayout({
@@ -1148,7 +1142,7 @@ function notify(notice) {
   status.stir();
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => {
-    if ($('hint').textContent === notice) status.hint('');
+    if (status.hint() === notice) status.hint('');
   }, NOTICE_MS);
 }
 
@@ -1327,7 +1321,7 @@ function setAuto(change) {
   prefs.set('auto', auto);
   autoTimer.reset();
   dropAhead();
-  autoKey?.setAttribute('aria-pressed', String(auto.mode !== 'off'));
+  autoKey?.press(auto.mode !== 'off');
   panel?.showAuto(auto);
 }
 
@@ -1380,7 +1374,7 @@ async function stayAwake(on) {
 function switchClear(on = !clearing) {
   if (on === clearing || (on && !onStage())) return;
   clearing = on;
-  document.body.classList.toggle('performing', on);
+  page.flag('clearing', on);
   stayAwake(on);
   if (on) {
     setOptions(false);
@@ -1688,8 +1682,6 @@ function forgetMidi(target) {
 // browser will hand them over without asking.
 if (prefs.get('midiOn', false)) midi.allowed().then((ok) => ok && midi.connect());
 
-// The desktop app's side of the page, where there is one: it listens on the network.
-const desktop = window.pulsrDesktop ?? null;
 // The port kept from an earlier visit, where it is one that can be listened on.
 const keptPort = prefs.get('oscPort', 9000);
 const osc = { on: prefs.get('osc', false), port: Number.isInteger(keptPort) && keptPort >= 1024 && keptPort <= 65535 ? keptPort : 9000, why: '' };
@@ -1744,7 +1736,6 @@ async function whereToSend() {
   const here = (await desktop.addresses?.()) ?? [];
   return `Listening on port ${osc.port}. Send ${here.length > 0 ? `to ${here.join(' or ')} from another device, or ` : ''}to 127.0.0.1 from this computer.`;
 }
-list = createControlList({ desktop: !!desktop, where: whereToSend, version: __PULSR_VERSION__ });
 
 // ---- frames --------------------------------------------------------------------------
 
@@ -1775,7 +1766,7 @@ function frame(stamp) {
   }
   const idle = capture.kind === 'none';
   // Before anything has played the ridge moves to its made-up signal; once stopped it is silent.
-  const made = idle && document.body.dataset.view !== 'stopped';
+  const made = idle && page.view() !== 'stopped';
   if (made && refill) fillFromDemo();
   // The made-up signal is only for show: hold it still for reduced motion. What is real
   // holds still through silence when asked to.
@@ -1803,7 +1794,7 @@ function frame(stamp) {
   const seconds = stamp / 1000;
   const sounding = made ? !held : !idle && stamp - heardAt <= PAUSE_AFTER_MS;
   const dt = shared.update(ridge, seconds, sounding);
-  if (auto.mode !== 'off' && document.body.dataset.view === 'live') {
+  if (auto.mode !== 'off' && page.view() === 'live') {
     // A change that is due waits for the look being made for it.
     if (autoTimer.tick({ ...auto, dt, beats: shared.signals.beats.value, heard: sounding, ready: !ahead || !ahead.busy })) autoStep();
     else if (!ahead && !preparing && autoTimer.soon(auto)) planAhead();
@@ -1851,11 +1842,11 @@ function showStats() {
   // A share that delivers nothing but zeros gets a line of direction.
   if (capture.stream && capture.kind !== 'none') {
     if (peak > 0) {
-      if (stats.quietSince !== null && !$('hint').hidden) status.hint('');
+      if (stats.quietSince !== null && status.hint()) status.hint('');
       stats.quietSince = null;
     } else if (stats.quietSince === null) {
       stats.quietSince = now;
-    } else if ($('hint').hidden && now - stats.quietSince > SILENT_HINT_MS) {
+    } else if (!status.hint() && now - stats.quietSince > SILENT_HINT_MS) {
       log('the capture has delivered only silence for 4 s');
       status.hint('Nothing is coming through yet. Is it playing?');
     }
@@ -1886,7 +1877,7 @@ window.addEventListener('hashchange', () => {
   openLook(decode(location.hash.slice(1)), STICKY);
 });
 toCover();
-$('panel').hidden = !query.has('debug');
+diagnostics.toggle(query.has('debug'));
 
 const supported = navigator.mediaDevices ? navigator.mediaDevices.getSupportedConstraints() : {};
 log(navigator.userAgent);
@@ -1931,7 +1922,7 @@ function start() {
   stage.setFov(values.fov);
   stage.controls.enabled = onStage();
   applyPalette();
-  panel = createPanel({
+  panel = makePanel({
     values, onChange: set, onPutBack: putBack, onResetView: () => toFront(), onCopyLook: copyLook, onWild: (on) => { wild = on; dropAhead(); },
     lookText, onPasteLook: pasteLook,
     bank: { onLoad: loadSlot, onSave: saveSlot, onNew: saveNew, onRemove: removeSlot, onRename: renameSlot, onExport: exportBank, onImport: importBank },
@@ -1956,20 +1947,20 @@ function start() {
   // The first move of the camera retires the nudge and brings in the status line.
   // It also ends the camera's drift, and the setting says so.
   stage.controls.addEventListener('start', () => {
-    document.body.classList.add('handled');
+    page.flag('handled', true);
     if (values.drift) set('drift', false);
   });
 
   status.addKey('t', 'palette', nextPalette);
   status.addKey('g', 'colours', nextColours);
-  status.addKey('r', 'random', rollLook).title = 'a look at random. shift+R goes back to the one before';
+  status.addKey('r', 'random', rollLook).tip('a look at random. shift+R goes back to the one before');
   status.addKey('v', 'reset view', () => toFront());
   status.addKey('f', 'full screen', fullScreen);
   pauseKey = status.addKey('q', 'pause on silence', togglePause);
-  pauseKey.setAttribute('aria-pressed', String(values.pause));
+  pauseKey.press(values.pause);
   autoKey = status.addKey('a', 'auto', () => switchAuto());
-  autoKey.title = 'changes the look by itself every so often. the options say how';
-  autoKey.setAttribute('aria-pressed', String(auto.mode !== 'off'));
+  autoKey.tip('changes the look by itself every so often. the options say how');
+  autoKey.press(auto.mode !== 'off');
   status.addKey('p', 'options', toggleOptions);
   status.addKey('o', 'open files', openPicker);
   backKey = status.addKey('b', 'back', () => capture.previousFile());
@@ -2049,7 +2040,7 @@ function start() {
     const banking = arrowKey && !vertical && action !== null;
     const slot = action?.startsWith('slot:') || action?.startsWith('keep:');
     if (!stepping && !banking && !slot && !QUIET_KEYS(TAKES, INSPECT).includes(key)) status.stir();
-    if (event.key === 'Escape' && document.body.dataset.view === 'intro') toCover();
+    if (event.key === 'Escape' && page.view() === 'intro') toCover();
     if (event.key === 'Escape') switchClear(false);
     if (event.key === 'Escape') list.hide();
     // While clearing, the keys that would put something over the picture do nothing.

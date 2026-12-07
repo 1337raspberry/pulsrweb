@@ -219,10 +219,10 @@ a.link { color: inherit; }
 body.resting[data-view="live"] { cursor: none; }
 /* Faded, it takes no taps: they go through to the ridge. */
 body.resting[data-view="live"] #status:not(.hold) { opacity: 0; pointer-events: none; }
-/* Performance mode: the picture and nothing else, whatever the pointer does. */
-body.performing { cursor: none; }
-body.performing :is(#status, #tips, #controls, #help, #panel, #inputs, #list) { display: none !important; }
-body.performing.dropping::after { content: none; }
+/* Clear screen: the picture and nothing else, whatever the pointer does. */
+body.clearing { cursor: none; }
+body.clearing :is(#status, #tips, #controls, #help, #panel, #inputs, #list) { display: none !important; }
+body.clearing.dropping::after { content: none; }
 /* Portrait: the picture is a phone video's shape, as large as fits the window, and the
    parts a video app covers are shaded over it while a look is being found. */
 body.portrait { --frame-h: min(100vh, calc(100vw * 16 / 9)); }
@@ -232,7 +232,7 @@ body.portrait #ridge, body.portrait #safe {
 body.portrait #ridge { outline: 1px solid rgb(255 255 255 / 0.14); }
 #safe { display: none; position: fixed; pointer-events: none; }
 body.portrait #safe { display: block; }
-body.portrait:is(.recording, .performing) #safe { display: none; }
+body.portrait:is(.recording, .clearing) #safe { display: none; }
 #safe i { position: absolute; border: 1px dashed rgb(255 255 255 / 0.3); background: repeating-linear-gradient(45deg, rgb(255 255 255 / 0.07) 0 6px, transparent 6px 12px); }
 #safe .top { left: 0; right: 0; top: 0; height: 7%; }
 #safe .rail { right: 0; width: 13%; top: 38%; bottom: 18%; }
@@ -360,7 +360,7 @@ body:has(#panel:not([hidden])) #controls { max-height: calc(50vh - 12px); }
 @media print {
   html, body { height: auto; overflow: visible; background: #fff; color: #000; }
   body > :not(#list) { display: none !important; }
-  body #list, body.performing #list {
+  body #list, body.clearing #list {
     display: block !important; position: static; width: auto; overflow: visible; padding: 0; border: 0;
     background: none; backdrop-filter: none; font-size: 9pt; line-height: 1.45;
   }
