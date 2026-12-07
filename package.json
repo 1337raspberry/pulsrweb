@@ -1,6 +1,6 @@
 {
   "name": "pulsrweb",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "interactive 3d pulsar burst visualiser",
   "homepage": "https://pulsrviz.app",
   "author": {
