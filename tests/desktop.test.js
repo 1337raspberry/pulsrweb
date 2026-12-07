@@ -139,7 +139,9 @@ function electron(options = {}) {
       setPreview(width, height, callback) {
         this.preview = { width, height, callback };
       }
+      // A sender stops, or throws as it is asked to while `seen.stopThrows` is set.
       stop() {
+        if (seen.stopThrows) throw new Error('Syphon would not stop');
         this.stopped = true;
       }
     },
@@ -841,6 +843,51 @@ test('a size Syphon refuses is not kept, and the desk is told', async () => {
   expect(seen.windows.at(-1).options.width).toBe(1920);
 });
 
+test('a sender that throws as it stops after a change of size is reported, and the new size goes out', async () => {
+  const seen = await start({ mode: 'output', platform: 'darwin' });
+  const [output, desk] = seen.windows;
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  seen.stopThrows = true;
+  try {
+    expect(await seen.ipc['output:set'](from(desk, `${PAGE}desk.html`), { size: '1280x720' })).toEqual({ ok: true });
+  } finally {
+    seen.stopThrows = false;
+    warn.mockRestore();
+  }
+  // The window and the sender are both at the new size, and its frames go out.
+  expect([output.getBounds().width, output.getBounds().height]).toEqual([1280, 720]);
+  expect(seen.senders.map((s) => s.width)).toEqual([1920, 1280]);
+  expect(readMode(seen.userData).size).toBe('1280x720');
+  expect(sentOn(desk, 'facts').some((facts) => facts.failure?.kind === 'sender' && /would not stop/.test(facts.failure.detail))).toBe(true);
+  output.webContents.emit('paint', { texture: { textureInfo: { codedSize: { width: 1280, height: 720 } }, release() {} } });
+  expect(seen.sent.map(({ sender }) => sender)).toEqual([seen.senders[1]]);
+  expect(sentOn(desk, 'facts').at(-1)).toMatchObject({ size: { name: '1280x720' }, failure: null });
+});
+
+test('a sender that throws as it stops still lets output mode close, and quitting with it does not throw', async () => {
+  const seen = await start({ mode: 'output', platform: 'darwin' });
+  const [output, desk] = seen.windows;
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  seen.stopThrows = true;
+  try {
+    await seen.ipc['mode:switch'](from(output, `${PAGE}?output`), { mode: 'single', fragment: 'preset=moon', sound: null });
+    expect([output.destroyed, desk.destroyed]).toEqual([true, true]);
+    expect(seen.loaded.at(-1)).toBe(`${PAGE}#preset=moon`);
+    expect(readMode(seen.userData).mode).toBe('single');
+    expect(sentOn(desk, 'facts').at(-1).failure).toMatchObject({ kind: 'sender', detail: expect.stringMatching(/would not stop/) });
+    // And again from output mode, at quit.
+    await seen.ipc['mode:switch'](from(seen.windows.at(-1), `${PAGE}#preset=moon`), { mode: 'output', fragment: '', sound: null });
+    const again = seen.windows.at(-2);
+    seen.app['before-quit']();
+    expect(() => seen.app['will-quit']()).not.toThrow();
+    expect(again.destroyed).toBe(true);
+    expect(warn).toHaveBeenCalledTimes(2);
+  } finally {
+    seen.stopThrows = false;
+    warn.mockRestore();
+  }
+});
+
 test('a kept size Syphon now refuses opens output mode at the default size instead', async () => {
   const seen = await start({ mode: 'output', size: '3840x2160', platform: 'darwin', refused: ['3840x2160'] });
   expect(seen.loaded).toEqual([`${PAGE}?output`, `${PAGE}desk.html`]);
@@ -979,6 +1026,56 @@ test('leaving output mode closes the projector before the sender stops', async (
   expect([projector.destroyed, output.destroyed, seen.senders[0].stopped, seen.blockers[0].stopped]).toEqual([true, true, true, true]);
 });
 
+// The preload script, run on stand-ins for Electron's renderer modules and the page's
+// window, at `url`. `contextBridge` is how the bridge behaves. Gives the window and what was
+// exposed on it the plain way, by key.
+function preload(url, contextBridge) {
+  const source = readFileSync(new URL('../desktop/preload.cjs', import.meta.url), 'utf8');
+  const exposed = {};
+  const window = { addEventListener() {}, postMessage() {} };
+  const electron = {
+    contextBridge: {
+      ...contextBridge,
+      exposeInMainWorld: (key, api) => {
+        exposed[key] = api;
+      },
+    },
+    ipcRenderer: { on() {}, invoke: (channel, ...args) => [channel, ...args], send() {} },
+    sharedTexture: { setSharedTextureReceiver() {} },
+  };
+  new Function('require', 'location', 'window', 'process', source)((name) => (name === 'electron' ? electron : null), new URL(url), window, { argv: [] });
+  return { window, exposed };
+}
+
+test('the page is given pulsrDesktop, with the output link where the bridge can build it in the page and without it where it cannot', () => {
+  // The bridge as Electron has it: the function runs in the page, and nothing is exposed apart.
+  const built = preload(PAGE, { executeInMainWorld: ({ func, args }) => func(...args) });
+  expect(built.exposed).toEqual({});
+  expect(built.window.pulsrDesktop.mode).toBe('single');
+  expect(typeof built.window.pulsrDesktop.onLink).toBe('function');
+  expect(built.window.pulsrDesktop.listenOsc(9000)).toEqual(['osc:listen', 9000]);
+  // Missing, or throwing, the same API is exposed as it was before output mode.
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const ways = {
+      missing: {},
+      throwing: { executeInMainWorld: () => { throw new Error('not supported'); } },
+    };
+    for (const [way, bridge] of Object.entries(ways)) {
+      const { window, exposed } = preload(PAGE, bridge);
+      expect(window.pulsrDesktop, way).toBe(undefined);
+      const api = exposed.pulsrDesktop;
+      expect(api.mode, way).toBe('single');
+      expect(api.onLink, way).toBe(undefined);
+      for (const name of ['listenOsc', 'closeOsc', 'onOsc', 'addresses', 'saveTake']) expect(typeof api[name], `${way} ${name}`).toBe('function');
+      expect(api.saveTake({ name: 'take' }), way).toEqual(['take:save', { name: 'take' }]);
+    }
+    expect(warn).toHaveBeenCalledTimes(2);
+  } finally {
+    warn.mockRestore();
+  }
+});
+
 test('the packaged app carries the Syphon binding and nothing else from node_modules', () => {
   const config = load(readFileSync(new URL('../electron-builder.yml', import.meta.url), 'utf8'));
   expect(config.files).toContain('node_modules/@napolab/**');
@@ -1016,14 +1113,17 @@ test('the help menu opens the third-party notices, from the app\'s resources onc
   try {
     const packed = await start({ mode: 'single', packaged: true, platform: 'win32' });
     notices(packed.menu).click();
-    expect(packed.opened).toEqual(['/Applications/pulsr.app/Contents/Resources/notices']);
+    // Joined by the system's own rules, so this holds with Windows' separators too.
+    expect(packed.opened).toEqual([path.join(process.resourcesPath, 'notices')]);
   } finally {
     if (was) Object.defineProperty(process, 'resourcesPath', was);
     else delete process.resourcesPath;
   }
 });
 
-test('packing the Mac app puts back the links of the binding\'s framework, which npm drops', async () => {
+// Making symbolic links on Windows needs a right the release runner may not have, and the
+// hook only ever runs for the Mac app, so this is checked on the other systems.
+test.skipIf(process.platform === 'win32')('packing the Mac app puts back the links of the binding\'s framework, which npm drops', async () => {
   const { default: relinkFrameworks } = createRequire(import.meta.url)('../scripts/relink-frameworks.cjs');
   // A framework as it arrives from npm: the top level and Versions/Current are plain copies.
   const appOutDir = mkdtempSync(path.join(tmpdir(), 'pulsr-pack-'));
@@ -1044,4 +1144,20 @@ test('packing the Mac app puts back the links of the binding\'s framework, which
   // Modules is not in this framework, so no link is made for it.
   expect(readdirSync(framework).sort()).toEqual(['Headers', 'Resources', 'Syphon', 'Versions']);
   expect(readFileSync(path.join(framework, 'Syphon'), 'utf8')).toBe('binary');
+});
+
+test('the framework\'s links point with forward slashes, whichever system packs the app', async () => {
+  // The hook run under Windows' path rules, on stand-ins for the files it would find.
+  const source = readFileSync(new URL('../scripts/relink-frameworks.cjs', import.meta.url), 'utf8');
+  const links = [];
+  const fs = {
+    existsSync: () => true,
+    readdirSync: (folder) => (folder.endsWith('@napolab') ? ['texture-bridge-darwin-arm64'] : ['Syphon.framework']),
+    rmSync() {},
+    symlinkSync: (target) => links.push(target),
+  };
+  const hook = { exports: {} };
+  new Function('require', 'module', 'exports', source)((name) => ({ 'node:fs': fs, 'node:path': path.win32 })[name], hook, hook.exports);
+  await hook.exports.default({ electronPlatformName: 'darwin', appOutDir: 'C:\\build\\mac-arm64', packager: { appInfo: { productFilename: 'pulsr' } } });
+  expect(links).toEqual(['A', ...['Syphon', 'Headers', 'Modules', 'Resources'].map((part) => `Versions/Current/${part}`)]);
 });

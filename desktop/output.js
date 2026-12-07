@@ -128,6 +128,17 @@ export function createOutput({
     };
   }
 
+  // Stops a sender that is no longer wanted. One that throws as it stops is reported as the
+  // sender's failure, and holds up nothing else: whatever was being taken down still is.
+  function stopSender(old) {
+    try {
+      old.native.stop();
+    } catch (error) {
+      console.warn(`pulsr: the Syphon sender would not stop: ${error.message}`);
+      fail('sender', `the sender would not stop (${error.message})`);
+    }
+  }
+
   // Hands the frame on to the projector, unless too many are already on their way. The
   // texture is imported before this returns, so it may be released straight after.
   function forward(info) {
@@ -301,8 +312,8 @@ export function createOutput({
       sender = made;
       sinks.sender = made;
       sinks.size = next;
-      old.native.stop();
       if (!window.isDestroyed()) window.setSize(next.width, next.height);
+      stopSender(old);
       return { ok: true };
     },
 
@@ -348,7 +359,7 @@ export function createOutput({
       screen?.removeListener('display-removed', removed);
       closeProjector();
       if (!window.isDestroyed()) window.destroy();
-      sender.native.stop();
+      stopSender(sender);
     },
   };
 }

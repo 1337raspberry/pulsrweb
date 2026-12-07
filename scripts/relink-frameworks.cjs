@@ -10,6 +10,10 @@ const path = require('node:path');
 // What a framework's top level links to inside `Versions/Current`, besides its binary.
 const LINKED = ['Headers', 'Modules', 'Resources'];
 
+// Where a top-level link points, relative to the framework. A link inside a Mac app always
+// uses `/`, whichever system the hook runs on.
+const linkTarget = (part) => path.posix.join('Versions', 'Current', part);
+
 function relink(framework) {
   const version = path.join(framework, 'Versions', 'A');
   if (!existsSync(version)) return;
@@ -19,7 +23,7 @@ function relink(framework) {
   for (const part of [binary, ...LINKED]) {
     if (!existsSync(path.join(version, part))) continue;
     rmSync(path.join(framework, part), { recursive: true, force: true });
-    symlinkSync(path.join('Versions', 'Current', part), path.join(framework, part));
+    symlinkSync(linkTarget(part), path.join(framework, part));
   }
 }
 

@@ -33,8 +33,13 @@ export const keyOf = (message) => `${message.kind} ${message.number}`;
 // `saved` is what entries() returned on an earlier visit.
 export function createMapping(saved = {}) {
   const learned = new Map();
+  // Each saved tie is kept under its target's present name, so that one saved under a name
+  // an action went by before is shown, and can be untied, as the action is now called.
   if (saved && typeof saved === 'object') {
-    for (const [key, target] of Object.entries(saved)) if (/^(note|cc|program) \d{1,3}$/.test(key) && readTarget(target)) learned.set(key, target);
+    for (const [key, target] of Object.entries(saved)) {
+      const to = /^(note|cc|program) \d{1,3}$/.test(key) ? readTarget(target) : null;
+      if (to) learned.set(key, `${to.kind}:${to.name}`);
+    }
   }
 
   // Ties the control that sent `message` to `target`, in place of whatever it did before.

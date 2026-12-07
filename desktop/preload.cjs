@@ -129,28 +129,38 @@ if (projector) {
 // The channel between the output page and the desk is a MessagePort, which cannot cross
 // from this world into the page's as an argument. So `pulsrDesktop` is put together in the
 // page's own world, with an `onLink` there that hears the port posted to the window.
-contextBridge.executeInMainWorld({
-  func: (bridged, message) => {
-    let port = null;
-    const handlers = [];
-    window.addEventListener('message', (event) => {
-      if (event.source !== window || event.data !== message || !event.ports?.[0]) return;
-      port = event.ports[0];
-      for (const handler of handlers) handler(port);
-    });
-    const desktop = Object.freeze({
-      ...bridged,
-      // `handler` is called with the MessagePort to the other page, now if there is one,
-      // and again with a new one whenever either page loads again.
-      onLink(handler) {
-        handlers.push(handler);
-        if (port) handler(port);
-      },
-    });
-    // Fixed in place, as an exposed API would be.
-    Object.defineProperty(window, 'pulsrDesktop', { value: desktop, enumerable: true });
-  },
-  args: [api, LINK],
-});
+//
+// `executeInMainWorld` is still experimental in Electron. Where it is missing or fails, the
+// page is given the same API the plain way, without `onLink`, which only output mode's
+// pages use: the single window works as it always has.
+try {
+  if (typeof contextBridge.executeInMainWorld !== 'function') throw new Error('contextBridge.executeInMainWorld is missing');
+  contextBridge.executeInMainWorld({
+    func: (bridged, message) => {
+      let port = null;
+      const handlers = [];
+      window.addEventListener('message', (event) => {
+        if (event.source !== window || event.data !== message || !event.ports?.[0]) return;
+        port = event.ports[0];
+        for (const handler of handlers) handler(port);
+      });
+      const desktop = Object.freeze({
+        ...bridged,
+        // `handler` is called with the MessagePort to the other page, now if there is one,
+        // and again with a new one whenever either page loads again.
+        onLink(handler) {
+          handlers.push(handler);
+          if (port) handler(port);
+        },
+      });
+      // Fixed in place, as an exposed API would be.
+      Object.defineProperty(window, 'pulsrDesktop', { value: desktop, enumerable: true });
+    },
+    args: [api, LINK],
+  });
+} catch (error) {
+  console.warn(`pulsr: the desktop API is exposed without the output link: ${error?.message ?? error}`);
+  contextBridge.exposeInMainWorld('pulsrDesktop', api);
+}
 
 ipcRenderer.on('link', (event) => window.postMessage(LINK, '*', event.ports));

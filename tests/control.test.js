@@ -389,3 +389,16 @@ test('clear screen answers to its own names and to the old ones', () => {
   expect(routeOsc('/pulsr/performance', [])).toEqual({ switch: 'clear', on: undefined });
   expect(targets().map((t) => t.target)).not.toContain('do:performance');
 });
+
+test('a MIDI tie saved to clear screen\'s old name loads under its new one, runs it, and can be untied', () => {
+  const mapping = createMapping({ 'note 40': 'do:performance', 'cc 3': 'do:roll' });
+  expect(mapping.entries()).toEqual({ 'note 40': 'do:clear', 'cc 3': 'do:roll' });
+  expect(mapping.boundTo('do:clear')).toEqual(['note 40']);
+  const pad = readMidi([0x90, 40, 90]);
+  expect(readTarget(mapping.targetOf(pad))).toEqual({ kind: 'do', name: 'clear' });
+  expect(mapping.forget('do:clear')).toBe(1);
+  expect(mapping.boundTo('do:clear')).toEqual([]);
+  // Untied, the pad goes back to its slot.
+  expect(mapping.targetOf(pad)).toBe('slot:5');
+  expect(mapping.entries()).toEqual({ 'cc 3': 'do:roll' });
+});
