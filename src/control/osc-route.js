@@ -13,7 +13,7 @@
 //   /pulsr/blackout [0|1]          on, off, or the other of the two with no argument
 //   /pulsr/freeze [0|1]
 //   /pulsr/auto [0|1]
-//   /pulsr/performance [0|1]
+//   /pulsr/clear [0|1]             clear screen (/pulsr/performance, its old name, still works)
 //   /pulsr/tap                     a tap of the tempo (also /pulsr/tap/off, back to the music's beat)
 //   /pulsr/set/<setting> <value>   a setting to a value of its own
 //   /pulsr/knob/<setting> <0..1>   a setting to a point along its range
@@ -21,11 +21,11 @@
 //
 // A button on a control surface sends 1 going down and 0 coming up; a 0 sent to an
 // address that only does something (roll, a slot) is that button being let go, and does nothing.
-import { ACTIONS } from './targets.js';
+import { ACTIONS, OLD_NAMES } from './targets.js';
 
 const ROOT = '/pulsr/';
 // The addresses that switch something on and off.
-const SWITCHES = ['blackout', 'freeze', 'auto', 'performance'];
+const SWITCHES = ['blackout', 'freeze', 'auto', 'clear'];
 // The addresses that only do something, and the action each one is.
 const PRESSES = {
   roll: 'roll', back: 'back', 'view/reset': 'view reset',
@@ -46,7 +46,8 @@ const slotOf = (value) => (isNumber(value) && Number.isInteger(value) && value >
 //   { look: text }              a whole look
 export function routeOsc(address, args = []) {
   if (typeof address !== 'string' || !address.startsWith(ROOT)) return null;
-  const path = address.slice(ROOT.length).replace(/\/+$/, '');
+  const given = address.slice(ROOT.length).replace(/\/+$/, '');
+  const path = Object.hasOwn(OLD_NAMES, given) ? OLD_NAMES[given] : given;
   const [first] = args;
   const released = isNumber(first) && first === 0;
 

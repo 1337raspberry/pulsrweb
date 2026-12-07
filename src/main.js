@@ -232,7 +232,7 @@ function setView(view) {
   if (!staged) {
     status.hide();
     setOptions(false);
-    switchPerformance(false);
+    switchClear(false);
   }
   // A picture blacked out or held belongs to the music it was held over.
   if (!staged || (was === 'live' && view !== 'live')) {
@@ -349,7 +349,7 @@ function setOptions(open) {
 // The options open over the ridge on its own, and over the cover for tuning its look.
 function toggleOptions() {
   const view = document.body.dataset.view;
-  if (performing || (!onStage() && view !== 'cover')) return;
+  if (clearing || (!onStage() && view !== 'cover')) return;
   if (view === 'live') document.body.classList.add('handled');
   setOptions(!optionsOpen);
 }
@@ -1346,13 +1346,13 @@ function autoStep() {
   else if (bank.filled().length > 0) loadSlot(bank.step(slotOn, 1));
 }
 
-// ---- performing ----------------------------------------------------------------------
+// ---- clear screen --------------------------------------------------------------------
 
-// Performance mode: the picture fills the screen and nothing else is drawn over it, not
+// Clear screen: the picture fills the screen and nothing else is drawn over it, not
 // the status line, the options or a notice, whatever the pointer does; and the screen is
 // kept from sleeping. The keys, a controller and messages still work.
-let performing = false;
-// Set when performance mode was what filled the screen, so that leaving it gives the screen back.
+let clearing = false;
+// Set when clear screen was what filled the screen, so that leaving it gives the screen back.
 let filledScreen = false;
 let awake = null;
 
@@ -1361,7 +1361,7 @@ async function stayAwake(on) {
     if (on && !awake) {
       const hold = await navigator.wakeLock.request('screen');
       // The mode may have ended, or another hold been taken, while this one was asked for.
-      if (!performing || awake) {
+      if (!clearing || awake) {
         hold.release();
         return;
       }
@@ -1376,9 +1376,9 @@ async function stayAwake(on) {
   }
 }
 
-function switchPerformance(on = !performing) {
-  if (on === performing || (on && !onStage())) return;
-  performing = on;
+function switchClear(on = !clearing) {
+  if (on === clearing || (on && !onStage())) return;
+  clearing = on;
   document.body.classList.toggle('performing', on);
   stayAwake(on);
   if (on) {
@@ -1398,14 +1398,14 @@ function switchPerformance(on = !performing) {
 // Esc takes the page off the full screen without telling it, whoever filled the screen:
 // that ends the mode too.
 document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement && performing) {
+  if (!document.fullscreenElement && clearing) {
     filledScreen = false;
-    switchPerformance(false);
+    switchClear(false);
   }
 });
 // A screen's hold is dropped while the page is out of sight, and taken up again after.
 document.addEventListener('visibilitychange', () => {
-  if (performing && document.visibilityState === 'visible') stayAwake(true);
+  if (clearing && document.visibilityState === 'visible') stayAwake(true);
 });
 
 // ---- portrait and takes --------------------------------------------------------------
@@ -1500,7 +1500,7 @@ function switchFreeze(on = !frozen) {
 }
 
 // While the picture is blacked out or held, the status line says so and how to undo it,
-// whatever else it says meanwhile. In performance mode it stays off the picture with the rest.
+// whatever else it says meanwhile. In clear screen it stays off the picture with the rest.
 function showHeld() {
   const blackout = document.body.classList.contains('blackout');
   const lines = [blackout && 'Blackout. Press X to bring the picture back.', frozen && 'Frozen. Press Z to carry on.'];
@@ -1539,7 +1539,7 @@ function hearBeats() {
 
 // ---- control from outside: a controller's pads and knobs, and messages ---------------
 
-const SWITCHES = { blackout: switchBlackout, freeze: switchFreeze, auto: switchAuto, performance: switchPerformance };
+const SWITCHES = { blackout: switchBlackout, freeze: switchFreeze, auto: switchAuto, clear: switchClear };
 // What each of the ACTIONS does.
 const DO = {
   roll: () => rollLook(),
@@ -1554,7 +1554,7 @@ const DO = {
   blackout: () => switchBlackout(),
   freeze: () => switchFreeze(),
   auto: () => switchAuto(),
-  performance: () => switchPerformance(),
+  clear: () => switchClear(),
   tap: () => tapTempo(),
   'tap off': () => hearBeats(),
 };
@@ -1938,7 +1938,7 @@ function start() {
     control: {
       heard, desktop: !!desktop, osc,
       ...(TAKES && { onPortrait: () => switchPortrait(), onTake: () => switchTake() }),
-      onPerformance: () => switchPerformance(), onBlackout: () => switchBlackout(), onFreeze: () => switchFreeze(),
+      onClear: () => switchClear(), onBlackout: () => switchBlackout(), onFreeze: () => switchFreeze(),
       onConnect: async () => (await connectMidi()) ?? devicesText(), onLearn: learnMidi, onForget: forgetMidi, onOsc: listenOsc, onList: () => list.toggle(),
     },
   });
@@ -2015,10 +2015,10 @@ function start() {
     const slot = /^Digit\d$/.test(event.code) ? Number(event.code.slice(5)) || 10 : 0;
     if (!stepping && !banking && !slot && !(TAKES ? 'rxzmcw[]' : INSPECT ? 'rxzmw[]' : 'rxzm[]').includes(key)) status.stir();
     if (event.key === 'Escape' && document.body.dataset.view === 'intro') toCover();
-    if (event.key === 'Escape') switchPerformance(false);
+    if (event.key === 'Escape') switchClear(false);
     if (event.key === 'Escape') list.hide();
-    // While performing, the keys that would put something over the picture do nothing.
-    if (performing && 'pdio'.includes(key)) return;
+    // While clearing, the keys that would put something over the picture do nothing.
+    if (clearing && 'pdio'.includes(key)) return;
     // A hotkey on a focused list replaces the list's own jump to a matching entry: a number
     // key would otherwise put on a slot and then jump the list to an entry such as 4am.
     if ((slot || (key.length === 1 && (TAKES ? 'tgrpfvdsqonibaxzmc[]' : 'tgrpfvdsqonibaxzm[]').includes(key))) && event.target instanceof HTMLSelectElement) {
@@ -2038,7 +2038,7 @@ function start() {
     else if (key === 'g') nextColours();
     else if (key === 'r') (event.shiftKey ? unrollLook : rollLook)();
     else if (key === 'p') toggleOptions();
-    else if (key === 'f') (event.shiftKey ? switchPerformance : fullScreen)();
+    else if (key === 'f') (event.shiftKey ? switchClear : fullScreen)();
     else if (key === 'a') switchAuto();
     else if (key === 'x') switchBlackout();
     else if (key === 'z') switchFreeze();

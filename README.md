@@ -22,7 +22,7 @@ pulsr turns whatever you are listening to into a ridge of lines that moves with 
 
 ## Playing it live
 
-The desktop app is the one to play a show from. It can hear everything the computer plays, or a mic or line in (I picks the input). Shift+F is performance mode, the picture and nothing else; X blacks out and Z freezes.
+The desktop app is the one to play a show from. It can hear everything the computer plays, or a mic or line in (I picks the input). Shift+F is clear screen, the picture and nothing else; X blacks out and Z freezes.
 
 MIDI and OSC are in the options' control folder. MIDI pads on notes 36 to 51 put on the bank's slots, and anything else can be tied with learn. OSC listens on port 9000 unless changed; let pulsr through the firewall the first time it asks.
 
@@ -48,7 +48,7 @@ MIDI and OSC are in the options' control folder. MIDI pads on notes 36 to 51 put
 | `Z` | freeze |
 | `M` | tap the tempo; with shift, back to the beat in the music |
 | `F` | full screen |
-| `shift + F` | performance mode; esc leaves |
+| `shift + F` | clear screen; esc leaves |
 | `P` | the options |
 | `Q` | pause on silence |
 | `S` | start or stop listening |
@@ -67,7 +67,7 @@ MIDI and OSC are in the options' control folder. MIDI pads on notes 36 to 51 put
 | any other pad, key or button | whatever it is tied to with learn: an action, a slot, or a switch or list to step through |
 | any knob or fader | the slider or list it is tied to with learn, moved through its whole range |
 
-Learn ties a pad, a key or a button to any of: random look, back one look, next palette, next colours, next preset, previous preset, next slot, previous slot, reset view, blackout, freeze, auto on/off, performance mode, tap tempo, beat from the music; to a slot; or to any setting. It ties a knob or a fader to any slider or list.
+Learn ties a pad, a key or a button to any of: random look, back one look, next palette, next colours, next preset, previous preset, next slot, previous slot, reset view, blackout, freeze, auto on/off, clear screen, tap tempo, beat from the music; to a slot; or to any setting. It ties a knob or a fader to any slider or list.
 
 **OSC**
 
@@ -89,7 +89,7 @@ Learn ties a pad, a key or a button to any of: random look, back one look, next 
 | `/pulsr/blackout [0 or 1]` | off or on; with nothing, the other of the two |
 | `/pulsr/freeze [0 or 1]` | the same, for freeze |
 | `/pulsr/auto [0 or 1]` | the same, for auto |
-| `/pulsr/performance [0 or 1]` | the same, for performance mode |
+| `/pulsr/clear [0 or 1]` | the same, for clear screen |
 | `/pulsr/tap` | a tap of the tempo: from the second, beats keep the taps’ pace |
 | `/pulsr/tap/off` | back to the beat in the music |
 | `/pulsr/set/<setting> <value>` | a setting to a value of its own, as listed below |

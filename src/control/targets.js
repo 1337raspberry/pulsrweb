@@ -18,10 +18,13 @@ export const ACTIONS = {
   blackout: 'blackout',
   freeze: 'freeze',
   auto: 'auto on/off',
-  performance: 'performance mode',
+  clear: 'clear screen',
   tap: 'tap tempo',
   'tap off': 'beat from the music',
 };
+
+// Names an action went by before, which saved ties and senders may still use.
+export const OLD_NAMES = { performance: 'clear' };
 
 // The slots a controller's pads reach.
 export const PAD_SLOTS = 16;
@@ -42,7 +45,8 @@ export function readTarget(target) {
   if (typeof target !== 'string') return null;
   const at = target.indexOf(':');
   const kind = target.slice(0, at);
-  const name = target.slice(at + 1);
+  const given = target.slice(at + 1);
+  const name = kind === 'do' && Object.hasOwn(OLD_NAMES, given) ? OLD_NAMES[given] : given;
   if (kind === 'do' && Object.hasOwn(ACTIONS, name)) return { kind, name };
   if (kind === 'slot' && /^[1-9]\d?$/.test(name)) return { kind, name: Number(name) };
   if (kind === 'set' && BY_NAME.has(name)) return { kind, name };

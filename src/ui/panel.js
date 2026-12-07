@@ -1,7 +1,7 @@
 // The control panel, top right: the basic settings and two buttons, with everything else
 // folded away under `more`. One button copies the look as text, and a box under it holds
 // that text, to copy out or to paste another look over. Three more folders are for keeping
-// and performing: the bank of kept looks, what a random look leaves alone and how often
+// and clear screen: the bank of kept looks, what a random look leaves alone and how often
 // the look changes by itself, and what a controller or a control surface is tied to.
 import { Pane } from 'tweakpane';
 import { SETTINGS, allowed, inUse } from '../settings.js';
@@ -259,7 +259,7 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
   };
   if (control.onPortrait) press('portrait', 'draws the picture at 1080 × 1920 for a phone video, and shades where a video app puts its buttons. shift+C', () => control.onPortrait());
   if (control.onTake) press('record a take', 'arms a recording: the next sound file opened or dropped is recorded from its start to its end, then saved. the C key, again to cancel', () => control.onTake());
-  press('performance mode', 'fills the screen and keeps everything else off the picture. shift+F, and esc to leave', () => control.onPerformance());
+  press('clear screen', 'fills the screen and keeps everything else off the picture. shift+F, and esc to leave', () => control.onClear());
   // The buttons that switch something show whether it is on.
   const switches = {
     blackout: press('blackout', 'fades the picture to black and back. the X key', () => control.onBlackout()),

@@ -378,3 +378,14 @@ test('changes that wait for a frame keep the newest of each kind, in the order t
   expect(waiting.size).toBe(0);
   expect(waiting.take()).toEqual([]);
 });
+
+test('clear screen answers to its own names and to the old ones', () => {
+  expect(ACTIONS.clear).toBe('clear screen');
+  expect(ACTIONS).not.toHaveProperty('performance');
+  expect(readTarget('do:clear')).toEqual({ kind: 'do', name: 'clear' });
+  expect(readTarget('do:performance')).toEqual({ kind: 'do', name: 'clear' });
+  expect(routeOsc('/pulsr/clear', [1])).toEqual({ switch: 'clear', on: true });
+  expect(routeOsc('/pulsr/performance', [0])).toEqual({ switch: 'clear', on: false });
+  expect(routeOsc('/pulsr/performance', [])).toEqual({ switch: 'clear', on: undefined });
+  expect(targets().map((t) => t.target)).not.toContain('do:performance');
+});
