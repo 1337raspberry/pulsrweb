@@ -26,6 +26,7 @@ export const KEYS = [
   ['S', 'start or stop listening'],
   ['I', 'choose the sound input'],
   ['O', 'open music files'],
+  ['shift + O', 'output mode with its control desk, and back: in the desktop app on a Mac or Windows (also cmd or ctrl + shift + O)'],
   ['B, N', 'the previous and next file'],
   ['shift + left, right', 'back and forward ten seconds in a file'],
   ...(typeof __PULSR_TAKES__ !== 'undefined' && __PULSR_TAKES__

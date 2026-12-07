@@ -28,6 +28,10 @@ test('each key gives the action it gives today', () => {
 test('flag keys and the quiet letters follow the flags', () => {
   expect(keyAction({ key: 'C', code: '', shiftKey: true }, { takes: true })).toBe('portrait');
   expect(keyAction({ key: 'w', code: '', shiftKey: false }, { inspect: true })).toBe('sheet view');
+  // Shift+O switches to and from output mode where it is offered, and otherwise opens files as O does.
+  expect(keyAction({ key: 'O', code: '', shiftKey: true }, { output: true })).toBe('output mode');
+  expect(keyAction({ key: 'o', code: '', shiftKey: false }, { output: true })).toBe('open files');
+  expect(keyAction({ key: 'O', code: '', shiftKey: true }, plain)).toBe('open files');
   expect(QUIET_KEYS(true, true)).toBe('rxzmcw[]');
   expect(QUIET_KEYS(false, true)).toBe('rxzmw[]');
   expect(QUIET_KEYS(false, false)).toBe('rxzm[]');

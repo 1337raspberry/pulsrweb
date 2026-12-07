@@ -473,12 +473,15 @@ test('single mode never loads the binding', async () => {
   const mac = await start({ mode: 'single', platform: 'darwin' });
   expect(view(mac.menu)).toEqual(['togglefullscreen', 'reload', 'toggleDevTools', 'separator', 'Output mode']);
   expect(top(mac.menu)).toEqual(['appMenu', 'editMenu', 'View', 'windowMenu', 'help']);
+  const outputItem = (menu) => menu.find((item) => item.label === 'View').submenu.find((item) => item.label === 'Output mode');
+  expect(outputItem(mac.menu).accelerator).toBe('CmdOrCtrl+Shift+O');
   expect(mac.bridgeLoaded).toBe(false);
   // Windows has no app menu to quit from, and closing the desk does not quit, so its menu
   // has a way out of its own.
   const windows = await start({ mode: 'single', platform: 'win32' });
   expect(view(windows.menu)).toEqual(['togglefullscreen', 'reload', 'toggleDevTools', 'separator', 'Output mode']);
   expect(top(windows.menu)).toEqual(['fileMenu', 'editMenu', 'View', 'windowMenu', 'help']);
+  expect(outputItem(windows.menu).accelerator).toBe('CmdOrCtrl+Shift+O');
   expect(windows.bridgeLoaded).toBe(false);
   const linux = await start({ mode: 'single', platform: 'linux' });
   expect(view(linux.menu)).toEqual(['togglefullscreen', 'reload', 'toggleDevTools']);

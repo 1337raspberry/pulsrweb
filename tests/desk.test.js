@@ -203,7 +203,7 @@ function fakeDesk() {
   const sent = [];
   const done = [];
   const desk = { sent, done, send: (...args) => sent.push(args) };
-  for (const hook of ['options', 'openFiles', 'input', 'escape', 'seekBy']) desk[hook] = (...args) => done.push([hook, ...args]);
+  for (const hook of ['options', 'openFiles', 'input', 'escape', 'seekBy', 'single']) desk[hook] = (...args) => done.push([hook, ...args]);
   return desk;
 }
 
@@ -244,7 +244,7 @@ test('each key does in the desk what it does in the single window, and clear scr
     expect(desk.sent, String(action)).toEqual([]);
     expect(desk.done, String(action)).toEqual([]);
   }
-  for (const [action, hook] of [['options', 'options'], ['open files', 'openFiles'], ['input', 'input']]) {
+  for (const [action, hook] of [['options', 'options'], ['open files', 'openFiles'], ['input', 'input'], ['output mode', 'single']]) {
     const desk = fakeDesk();
     expect(deskKey(action, desk)).toBe(true);
     expect(desk.done).toEqual([[hook]]);
@@ -271,6 +271,11 @@ test('the desk\'s keys: lists keep their arrows, and a key from elsewhere goes t
   expect(deskKeydown({ key: '!', code: 'Digit1', shiftKey: true }, desk)).toBe(true);
   expect(desk.sent).toEqual([['run', 'do:roll'], ['run', 'do:back'], ['save', 1]]);
   desk.sent.length = 0;
+  // Shift+O goes back to the single window, and O alone opens files.
+  expect(deskKeydown({ key: 'O', code: 'KeyO', shiftKey: true }, desk)).toBe(true);
+  expect(deskKeydown({ key: 'o', code: 'KeyO' }, desk)).toBe(true);
+  expect(desk.done).toEqual([['single'], ['openFiles']]);
+  desk.done.length = 0;
   // On a list the arrows move the list; other keys are the desk's.
   expect(deskKeydown({ key: 'ArrowDown', code: 'ArrowDown', target: typedIn('select') }, desk)).toBe(false);
   expect(deskKeydown({ key: 'ArrowLeft', code: 'ArrowLeft', target: typedIn('select') }, desk)).toBe(false);

@@ -169,7 +169,7 @@ const sender = () => senderName(process.platform);
 function menu() {
   const mac = process.platform === 'darwin';
   const outputItem = offered(process.platform)
-    ? [{ type: 'separator' }, { label: 'Output mode', type: 'checkbox', checked: mode === 'output', click: () => askSwitch(mode === 'output' ? 'single' : 'output') }]
+    ? [{ type: 'separator' }, { label: 'Output mode', type: 'checkbox', checked: mode === 'output', accelerator: 'CmdOrCtrl+Shift+O', click: () => askSwitch(mode === 'output' ? 'single' : 'output') }]
     : [];
   // Closing the desk goes back to the single window, so where output mode is offered the
   // menu has to hold a way to quit from it: a Mac's app menu does, and Windows gets a File

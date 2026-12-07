@@ -222,7 +222,7 @@ const { status, intro, inputs, transport, diagnostics, list, picker, page, makeP
     status: { onToggle: () => startOrStop() },
     inputs: { onPick: (input) => switchTo(input) },
     transport: { onSeek: (seconds) => capture.seek(seconds) },
-    poster: { onPrompt: () => openIntro() },
+    poster: { onPrompt: () => openIntro(), ...(desktop?.outputOffered && { onDesk: () => switchMode('output') }) },
     diagnostics: {
       capture,
       onTestSignal: () => begin('test'),
@@ -2238,6 +2238,7 @@ function listenForKeys() {
     'next file': () => capture.nextFile(),
     'previous file': () => capture.previousFile(),
     input: chooseInput,
+    'output mode': () => switchMode('output'),
     slot: loadSlot,
     keep: saveSlot,
     step: (direction) => panel?.step(direction),
@@ -2265,7 +2266,7 @@ function listenForKeys() {
     // Left and right go back and forward through the bank's slots, as [ and ] do. The
     // number keys are the bank's first ten slots, 0 being the tenth: a key puts its slot's
     // look on, and with shift keeps the current look there.
-    let action = keyAction(event, { takes: TAKES, inspect: INSPECT });
+    let action = keyAction(event, { takes: TAKES, inspect: INSPECT, output: Boolean(desktop?.outputOffered) });
     // The arrows count only where they are not a list's, a menu's or a slider's own.
     const arrowKey = key.startsWith('arrow');
     if (arrowKey && !(vertical ? arrows || onOurs : arrows)) action = null;

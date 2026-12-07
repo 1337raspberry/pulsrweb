@@ -31,7 +31,9 @@ const LETTERS = {
 // The digit keys are the first ten bank slots, the 0 key being the tenth.
 const SLOT_MOST = 10;
 
-export function keyAction({ key, code, shiftKey }, { takes = false, inspect = false } = {}) {
+// `output` is whether the desktop app offers output mode here: shift+O then switches to it
+// from the single window, and back from the desk.
+export function keyAction({ key, code, shiftKey }, { takes = false, inspect = false, output = false } = {}) {
   // Digits are read by their place on the keyboard, since shift changes what they type.
   if (/^Digit\d$/.test(code || '')) return `${shiftKey ? 'keep' : 'slot'}:${Number(code.slice(5)) || SLOT_MOST}`;
   const lower = String(key).toLowerCase();
@@ -41,6 +43,7 @@ export function keyAction({ key, code, shiftKey }, { takes = false, inspect = fa
   if (!shiftKey && lower === 'arrowright') return 'slot next';
   if (lower === 'c' && takes) return shiftKey ? 'portrait' : 'take';
   if (lower === 'w' && inspect) return 'sheet view';
+  if (lower === 'o' && shiftKey && output) return 'output mode';
   const pair = Object.hasOwn(LETTERS, lower) ? LETTERS[lower] : null;
   if (!pair) return null;
   return (shiftKey && pair[1]) || pair[0];

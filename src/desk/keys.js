@@ -5,8 +5,9 @@
 // passed on to the desk and go through `deskKeydown` too.
 import { arrowsOwned, fieldOwns, keyAction } from '../control/keys.js';
 
-// The desk records no takes and has no sheet view, so those keys mean nothing here.
-export const DESK_KEYS = { takes: false, inspect: false };
+// The desk records no takes and has no sheet view, so those keys mean nothing here. It is
+// output mode, so shift+O goes back from it.
+export const DESK_KEYS = { takes: false, inspect: false, output: true };
 // How far shift and the left or right arrow move through a file, in seconds, as in the single window.
 export const SEEK_STEP_S = 10;
 
@@ -36,12 +37,13 @@ const HOOKS = {
   options: 'options',
   'open files': 'openFiles',
   input: 'input',
+  'output mode': 'single',
 };
 
 // Does what the key action `action` (a name from keyAction) means in the desk. `desk` is
-// `{ send(name, ...args), options(), openFiles(), input() }`: `send` goes to the output page,
-// `options` brings the look's column forward, `openFiles` opens the desk's file chooser and
-// `input` its list of inputs. Returns whether the key did anything.
+// `{ send(name, ...args), options(), openFiles(), input(), single() }`: `send` goes to the
+// output page, `options` brings the look's column forward, `openFiles` opens the desk's file
+// chooser, `input` its list of inputs and `single` goes back to the single window. Returns whether the key did anything.
 export function deskKey(action, desk) {
   if (typeof action !== 'string') return false;
   const [name, number] = action.split(':');

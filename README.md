@@ -26,7 +26,7 @@ The desktop app is the one to play a show from. It can hear everything the compu
 
 ### Picture out (Syphon and Spout)
 
-The desktop app can send its picture to other software, such as Resolume, VDMX, MadMapper or OBS: through Syphon on a Mac and through Spout on Windows. Output mode is in the View menu (on Windows, Alt shows the menu) and in the options' control folder, and the app opens in it again next time. The picture is then drawn out of sight at a fixed size (1920x1080 unless changed) and offered as `pulsr` to any Syphon client or Spout receiver.
+The desktop app can send its picture to other software, such as Resolume, VDMX, MadMapper or OBS: through Syphon on a Mac and through Spout on Windows. Output mode is in the View menu (on Windows, Alt shows the menu), in the options' control folder and in the corner of the opening page; shift+O, or cmd or ctrl + shift + O, switches to it and back. The app opens in it again next time. The picture is then drawn out of sight at a fixed size (1920x1080 unless changed) and offered as `pulsr` to any Syphon client or Spout receiver.
 
 The desk takes the place of the window: a preview of what goes out, the sound, the look's settings, the bank, auto mode and MIDI and OSC, with the keys working as before. Its projector list shows the picture full screen on another display, for a show with no other software. Closing the desk, or "back to the single window", leaves output mode; to quit from it on Windows, use Exit in the File menu.
 
@@ -60,6 +60,7 @@ MIDI and OSC are in the options' control folder. MIDI pads on notes 36 to 51 put
 | `S` | start or stop listening |
 | `I` | choose the sound input |
 | `O` | open music files |
+| `shift + O` | output mode with its control desk, and back: in the desktop app on a Mac or Windows (also cmd or ctrl + shift + O) |
 | `B, N` | the previous and next file |
 | `shift + left, right` | back and forward ten seconds in a file |
 | `D` | diagnostics |

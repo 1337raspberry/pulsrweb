@@ -123,6 +123,7 @@ function deskHooks(link, list) {
       }
     },
     escape: () => list.hide(),
+    single: () => desktop.switchMode({ mode: 'single' }),
     seekBy(seconds) {
       const sound = link.state.sound;
       if (!sound?.files || !sound.progress) return;
