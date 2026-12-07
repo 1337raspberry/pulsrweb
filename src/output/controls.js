@@ -15,10 +15,11 @@
 //   its passing and standing lines, whether files are up and where the one that is up has
 //   got to ({ time, duration } in seconds, or null), the inputs on offer ({ list, current },
 //   or null), the loudest peak since the last stats and the kind of sound coming in;
-// - `control`: { keys, midi, learn, heard, osc, desktop, diagnostics }: the status line's
-//   keys by letter ({ label, shown, pressed, tip }), what the midi and learn buttons say,
-//   the last thing heard from a controller and from the network, the OSC setup
-//   ({ on, port, why }), and the diagnostics ({ open, stats, log }).
+// - `control`: { keys, midi, learn, heard, osc, desktop, diagnostics, tempo }: the status
+//   line's keys by letter ({ label, shown, pressed, tip }), what the midi and learn buttons
+//   say, the last thing heard from a controller and from the network, the OSC setup
+//   ({ on, port, why }), the diagnostics ({ open, stats, log }), and the tapped tempo in
+//   beats a minute (0 while the beat is the music's own).
 // The `output` part is the desktop app's own facts, put by the page as they arrive.
 import { explainFailure } from '../ui/intro.js';
 import { statsText } from '../ui/diagnostics.js';
@@ -46,7 +47,7 @@ function oscChange(change) {
 export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
   const parts = {
     sound: { status: null, hint: '', standing: '', files: false, progress: null, inputs: null, level: 0, source: 'none' },
-    control: { keys: {}, midi: 'connect midi', learn: 'learn', heard: null, osc: null, desktop: false, diagnostics: { open: false, stats: '', log: [] } },
+    control: { keys: {}, midi: 'connect midi', learn: 'learn', heard: null, osc: null, desktop: false, diagnostics: { open: false, stats: '', log: [] }, tempo: 0 },
   };
   // What was last put of each part, as text, so that a part is sent again only when it changes.
   const sent = {};
@@ -246,6 +247,8 @@ export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
       showAuto: (auto) => showRolling({ auto: { ...auto } }),
       showMidi: (text) => control({ midi: text }),
       showLearn: (text) => control({ learn: text }),
+      // The options have no place for the tempo; the desk shows it beside tap.
+      showTempo: (tempo) => control({ tempo: Number.isFinite(tempo) && tempo > 0 ? tempo : 0 }),
       showSwitches: (on) => publish('switches', { blackout: Boolean(on.blackout), freeze: Boolean(on.freeze) }),
     };
     // As the options show them when they are made.

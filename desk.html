@@ -54,9 +54,74 @@
     </section>
   </div>
 
-  <div id="show-column" class="column" aria-label="show, auto and control"></div>
-  <div id="bank-column" class="column" aria-label="bank"></div>
-  <div id="look-column" class="column" aria-label="the look"></div>
+  <div id="show-column" class="column" aria-label="show, auto and control">
+    <section id="show" aria-labelledby="show-title">
+      <h2 id="show-title">show</h2>
+      <div class="row">
+        <button id="show-roll" title="a random look. R">random</button>
+        <button id="show-back" title="back one look. shift+R">back</button>
+        <button id="show-blackout" aria-pressed="false" title="fades the picture to black and back. X">blackout</button>
+        <button id="show-freeze" aria-pressed="false" title="holds the picture still, and lets it go. Z">freeze</button>
+        <button id="show-auto" aria-pressed="false" title="auto on and off. A">auto</button>
+      </div>
+      <div class="row">
+        <button id="show-tap" aria-pressed="false" title="tap the tempo: from the second tap, beats keep the taps’ pace. M">tap</button>
+        <button id="show-tap-off" title="back to the beat in the music. shift+M">beat from the music</button>
+        <span id="show-tempo" class="aside">beat from the music</span>
+      </div>
+    </section>
+
+    <section id="auto" aria-labelledby="auto-title">
+      <h2 id="auto-title">auto</h2>
+      <label class="row" title="changes the look by itself: to a random one, or to the bank’s next slot. the A key turns it on and off">auto <select id="auto-mode"></select></label>
+      <label class="row" title="how long each look stays">every <input type="number" id="auto-every"></label>
+      <label class="row" title="seconds, or beats as pulsr hears them (kicks, mostly) or as they are tapped with M. nothing is counted in silence">counted in <select id="auto-unit"></select></label>
+      <div id="locks" class="ticks"></div>
+    </section>
+
+    <section id="control" aria-labelledby="control-title">
+      <h2 id="control-title">control</h2>
+      <div class="row">
+        <button id="midi-connect" title="listens to a midi controller: its pads put on the bank’s slots, and anything else can be tied below">connect midi</button>
+      </div>
+      <p id="midi-heard" class="aside">midi: not connected</p>
+      <label class="row" title="what to tie a pad, a key or a knob to: pick it here, press learn, then move the control">tie <select id="midi-tie"></select></label>
+      <div class="row">
+        <button id="midi-learn" title="the next pad, key or knob you move is tied to what is picked above">learn</button>
+        <button id="midi-forget" title="unties every control from what is picked above">forget</button>
+      </div>
+      <div class="row">
+        <label title="listens for osc messages from a control surface or other software on this network, such as /pulsr/roll or /pulsr/slot 3"><input type="checkbox" id="osc-on"> osc in</label>
+        <label title="the port to listen on: set whatever sends to the same one">port <input type="number" id="osc-port" min="1024" max="65535" step="1"></label>
+      </div>
+      <p id="osc-heard" class="aside">osc: off</p>
+      <p id="osc-where" class="aside"></p>
+      <div class="row">
+        <button id="control-list" title="every key, what a controller does untied, and every osc address">control list</button>
+        <button id="diagnostics-button" aria-pressed="false" title="what the output page is doing, and its log. D">diagnostics</button>
+      </div>
+      <div id="diagnostics" hidden>
+        <pre id="diagnostics-stats"></pre>
+        <pre id="diagnostics-log"></pre>
+      </div>
+    </section>
+  </div>
+
+  <div id="bank-column" class="column" aria-label="bank">
+    <section id="bank" aria-labelledby="bank-title">
+      <h2 id="bank-title">bank</h2>
+      <div id="pad-pages" class="row" role="group" aria-label="bank pages"></div>
+      <div id="pads"></div>
+      <div class="row">
+        <button id="keep-new" title="keeps the current look in the first empty slot">keep as new</button>
+        <button id="empty-slot" disabled>empty this slot</button>
+        <button id="export-bank" title="saves the whole bank as a file, to keep or to open in another pulsr">export</button>
+        <button id="import-bank" title="adds the looks from a bank file to this bank">import</button>
+      </div>
+      <input type="file" id="bank-picker" accept=".json,application/json" hidden>
+    </section>
+  </div>
+  <div id="look-column" class="column" aria-label="the look" tabindex="-1"></div>
   <div id="motion-column" class="column" aria-label="music and motion"></div>
   <div id="camera-column" class="column" aria-label="shape and camera"></div>
 

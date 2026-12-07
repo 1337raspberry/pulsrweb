@@ -23,7 +23,7 @@ import { createRecorder } from './record.js';
 import { readTarget, targets, valueAt } from './control/targets.js';
 import { createMapping, createMidi, createPresses, keyOf } from './control/midi.js';
 import { routeOsc } from './control/osc-route.js';
-import { QUIET_KEYS, fieldOwns, keyAction } from './control/keys.js';
+import { QUIET_KEYS, arrowsOwned, fieldOwns, keyAction } from './control/keys.js';
 import { createWaiting } from './control/waiting.js';
 import { findEntry } from './looks/index.js';
 import { SHEET_VIEWS } from './looks/lib/metal-views.js';
@@ -1596,6 +1596,8 @@ function sayTempo(text) {
 function tapTempo() {
   shared.measured.tap(taps.tap(performance.now() / 1000) ?? 0);
   const tempo = shared.measured.tempo();
+  // Only the output page's stand-in options show the tempo, for the desk.
+  panel?.showTempo?.(tempo);
   sayTempo(tempo ? `${Math.round(tempo)} beats a minute, tapped. Shift+M goes back to the beat in the music.` : 'Tap again to set the tempo.');
 }
 
@@ -1603,6 +1605,7 @@ function hearBeats() {
   taps.reset();
   if (!shared.measured.tempo()) return;
   shared.measured.listen();
+  panel?.showTempo?.(0);
   sayTempo('The beat is the music’s own again.');
 }
 
@@ -2235,7 +2238,7 @@ function listenForKeys() {
     // sliders. R puts on a look at random, and with shift goes back to the one before.
     // Neither that nor a step brings the status line back, so a look can be tried after
     // another with nothing over the picture.
-    const arrows = !event.target.closest?.('select, menu, .tp-sldv_t');
+    const arrows = !arrowsOwned(event.target);
     // Left and right go back and forward through the bank's slots, as [ and ] do. The
     // number keys are the bank's first ten slots, 0 being the tenth: a key puts its slot's
     // look on, and with shift keeps the current look there.

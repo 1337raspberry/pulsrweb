@@ -6,6 +6,10 @@ import { tagText, standingText, FACTS_SILENT_MS } from '../src/desk/preview.js';
 import { routeOf, meterShare } from '../src/desk/sound.js';
 import { sizeLabel } from '../src/desk/output.js';
 import { DESK_KEY, readDeskPrefs, writeDeskPrefs } from '../src/desk/prefs.js';
+import { PAD_PAGES, PADS_A_PAGE, padClick, padPage, padsOn } from '../src/desk/pads.js';
+import { SEEK_STEP_S, deskKey, deskKeydown } from '../src/desk/keys.js';
+import { tempoText } from '../src/desk/show.js';
+import { oscWhere } from '../src/desk/control.js';
 import { LINK_VERSION } from '../src/link/state.js';
 import { OUTPUT_SIZES } from '../desktop/sizes.js';
 
@@ -165,4 +169,148 @@ test('the desk loads no renderer, no sound and none of the page\'s own wiring', 
     for (const path of imports) expect(path, `${name} imports ${path}`).not.toMatch(/(^|\/)main\.js$|\/scene\/|\/audio\/|^\.\.\/prefs\.js$|^three/);
     expect(source, name).not.toMatch(/localStorage\.setItem\(\s*['"]pulsr['"]/);
   }
+});
+
+test('pads are laid out four pages of sixteen, the slot that is on lit', () => {
+  expect([1, 16, 17, 64].map(padPage)).toEqual([0, 0, 1, 3]);
+  expect(PAD_PAGES).toBe(4);
+  expect(PADS_A_PAGE).toBe(16);
+  // As the bank gives its slots: indexed by slot - 1, empty ones null, up to the last filled.
+  const slots = [...Array(16).fill(null), { name: 'first', look: 'preset=sumi' }];
+  expect(padsOn(1, slots, 17)[0]).toEqual({ slot: 17, name: 'first', filled: true, on: true });
+  expect(padsOn(1, slots, 17)[1]).toEqual({ slot: 18, name: '', filled: false, on: false });
+  expect(padsOn(1, slots, 17)).toHaveLength(16);
+  expect(padsOn(3, slots, 17).at(-1)).toEqual({ slot: 64, name: '', filled: false, on: false });
+  expect(padsOn(0, slots, 17).every((pad) => !pad.filled && !pad.on)).toBe(true);
+  // A slot that is on but empty, or a page out of range, or no bank yet, is never trouble.
+  expect(padsOn(0, [], 3)[2]).toEqual({ slot: 3, name: '', filled: false, on: false });
+  expect(padsOn(9, undefined, 0)[0].slot).toBe(49);
+  expect(padPage(0)).toBe(0);
+});
+
+// A stand-in for the desk, keeping what each key asked of it.
+function fakeDesk() {
+  const sent = [];
+  const done = [];
+  const desk = { sent, done, send: (...args) => sent.push(args) };
+  for (const hook of ['options', 'openFiles', 'input', 'escape', 'seekBy']) desk[hook] = (...args) => done.push([hook, ...args]);
+  return desk;
+}
+
+test('each key does in the desk what it does in the single window, and clear screen nothing', () => {
+  const sends = {
+    roll: ['run', 'do:roll'],
+    back: ['run', 'do:back'],
+    palette: ['run', 'do:palette'],
+    colours: ['run', 'do:colours'],
+    auto: ['run', 'do:auto'],
+    blackout: ['run', 'do:blackout'],
+    freeze: ['run', 'do:freeze'],
+    'view reset': ['run', 'do:view reset'],
+    'slot previous': ['run', 'do:slot previous'],
+    'slot next': ['run', 'do:slot next'],
+    'slot:3': ['run', 'slot:3'],
+    'slot:10': ['run', 'slot:10'],
+    'keep:3': ['save', 3],
+    'step:-1': ['run', 'do:preset previous'],
+    'step:1': ['run', 'do:preset next'],
+    tap: ['tap'],
+    'tap off': ['tapOff'],
+    pause: ['pause'],
+    'start or stop': ['startOrStop'],
+    'next file': ['nextFile'],
+    'previous file': ['previousFile'],
+    diagnostics: ['diagnostics'],
+  };
+  for (const [action, message] of Object.entries(sends)) {
+    const desk = fakeDesk();
+    expect(deskKey(action, desk), action).toBe(true);
+    expect(desk.sent, action).toEqual([message]);
+    expect(desk.done, action).toEqual([]);
+  }
+  for (const action of ['clear', 'full screen', 'portrait', 'take', 'sheet view', 'nonsense', null]) {
+    const desk = fakeDesk();
+    expect(deskKey(action, desk), String(action)).toBe(false);
+    expect(desk.sent, String(action)).toEqual([]);
+    expect(desk.done, String(action)).toEqual([]);
+  }
+  for (const [action, hook] of [['options', 'options'], ['open files', 'openFiles'], ['input', 'input']]) {
+    const desk = fakeDesk();
+    expect(deskKey(action, desk)).toBe(true);
+    expect(desk.done).toEqual([[hook]]);
+    expect(desk.sent).toEqual([]);
+  }
+});
+
+// A stand-in for the element a key was typed in, matching `selectors` as Element.closest does.
+const typedIn = (...selectors) => ({ closest: (wanted) => (selectors.some((s) => wanted.split(',').map((w) => w.trim()).includes(s)) ? {} : null) });
+
+test('a key typed while renaming a pad is the pad\'s', () => {
+  const desk = fakeDesk();
+  expect(deskKeydown({ key: 'r', code: 'KeyR', target: typedIn('[contenteditable]') }, desk)).toBe(false);
+  expect(deskKeydown({ key: '3', code: 'Digit3', target: typedIn('[contenteditable]') }, desk)).toBe(false);
+  expect(deskKeydown({ key: 'r', code: 'KeyR', target: typedIn('input:not([type="checkbox"])') }, desk)).toBe(false);
+  expect(desk.sent).toEqual([]);
+});
+
+test('the desk\'s keys: lists keep their arrows, and a key from elsewhere goes through the same way', () => {
+  const desk = fakeDesk();
+  // A press with no element, as the projector passes one on.
+  expect(deskKeydown({ key: 'r', code: 'KeyR' }, desk)).toBe(true);
+  expect(deskKeydown({ key: 'R', code: 'KeyR', shiftKey: true }, desk)).toBe(true);
+  expect(deskKeydown({ key: '!', code: 'Digit1', shiftKey: true }, desk)).toBe(true);
+  expect(desk.sent).toEqual([['run', 'do:roll'], ['run', 'do:back'], ['save', 1]]);
+  desk.sent.length = 0;
+  // On a list the arrows move the list; other keys are the desk's.
+  expect(deskKeydown({ key: 'ArrowDown', code: 'ArrowDown', target: typedIn('select') }, desk)).toBe(false);
+  expect(deskKeydown({ key: 'ArrowLeft', code: 'ArrowLeft', target: typedIn('select') }, desk)).toBe(false);
+  expect(deskKeydown({ key: 'ArrowDown', code: 'ArrowDown', target: typedIn('button') }, desk)).toBe(true);
+  // A menu and a slider's knob keep their arrows too, as in the single window.
+  for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
+    expect(deskKeydown({ key, code: key, target: typedIn('menu') }, desk), `${key} on a menu`).toBe(false);
+    expect(deskKeydown({ key, code: key, target: typedIn('.tp-sldv_t') }, desk), `${key} on a slider`).toBe(false);
+    expect(deskKeydown({ key, code: key, shiftKey: true, target: typedIn('.tp-sldv_t') }, desk), `shift+${key} on a slider`).toBe(false);
+  }
+  expect(deskKeydown({ key: 'x', code: 'KeyX', target: typedIn('select') }, desk)).toBe(true);
+  expect(desk.sent).toEqual([['run', 'do:preset next'], ['run', 'do:blackout']]);
+  desk.sent.length = 0;
+  // Held keys act once, shortcuts with a modifier are the app's, and clear screen and full screen are nothing.
+  expect(deskKeydown({ key: 'r', code: 'KeyR', repeat: true }, desk)).toBe(false);
+  expect(deskKeydown({ key: 'r', code: 'KeyR', metaKey: true }, desk)).toBe(false);
+  expect(deskKeydown({ key: 'F', code: 'KeyF', shiftKey: true }, desk)).toBe(false);
+  expect(deskKeydown({ key: 'f', code: 'KeyF' }, desk)).toBe(false);
+  expect(deskKeydown({ key: 'c', code: 'KeyC' }, desk)).toBe(false);
+  expect(desk.sent).toEqual([]);
+  // Esc closes what the desk has open; shift and the arrows move through a file.
+  expect(deskKeydown({ key: 'Escape', code: 'Escape' }, desk)).toBe(true);
+  expect(deskKeydown({ key: 'ArrowRight', code: 'ArrowRight', shiftKey: true }, desk)).toBe(true);
+  expect(deskKeydown({ key: 'ArrowLeft', code: 'ArrowLeft', shiftKey: true }, desk)).toBe(true);
+  expect(desk.done).toEqual([['escape'], ['seekBy', SEEK_STEP_S], ['seekBy', -SEEK_STEP_S]]);
+  expect(SEEK_STEP_S).toBe(10);
+  expect(deskKeydown({ key: 'p', code: 'KeyP' }, desk)).toBe(true);
+  expect(desk.done.at(-1)).toEqual(['options']);
+});
+
+test('the tempo beside tap, and where to send OSC from', () => {
+  expect(tempoText(0)).toBe('beat from the music');
+  expect(tempoText(undefined)).toBe('beat from the music');
+  expect(tempoText(119.6)).toBe('120 beats a minute, tapped');
+  expect(oscWhere(null, [])).toBe('OSC is off.');
+  expect(oscWhere({ on: false, port: 9000 }, [])).toBe('OSC is off.');
+  expect(oscWhere({ on: true, port: 9000, why: 'the port is in use' }, [])).toBe('OSC could not listen on port 9000: the port is in use.');
+  expect(oscWhere({ on: true, port: 9000, why: '' }, [])).toBe('Listening on port 9000. Send to 127.0.0.1 from this computer.');
+  expect(oscWhere({ on: true, port: 9000 }, ['192.168.1.20', '10.0.0.4'])).toBe('Listening on port 9000. Send to 192.168.1.20 or 10.0.0.4 from another device, or to 127.0.0.1 from this computer.');
+});
+
+test('a double click names a pad and puts its slot on once', () => {
+  expect(padClick({ detail: 1 })).toBe('load');
+  expect(padClick({ detail: 1, shiftKey: true })).toBe('keep');
+  // The second click of a double click goes on to the naming, and sends nothing.
+  expect(padClick({ detail: 2 })).toBeNull();
+  expect(padClick({ detail: 2, shiftKey: true })).toBeNull();
+  expect(padClick({ detail: 3 })).toBeNull();
+  // A click inside a name being typed only places the caret; a press from the keyboard has no count.
+  expect(padClick({ detail: 1, inName: true })).toBeNull();
+  expect(padClick({ detail: 0 })).toBe('load');
+  expect(padClick()).toBe('load');
 });

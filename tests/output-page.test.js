@@ -153,6 +153,10 @@ test('the remote controls publish what the real ones would show', () => {
   expect(publisher.state.switches).toEqual({ blackout: true, freeze: false });
   panel.showAuto({ mode: 'random', every: 10, unit: 'beats' });
   expect(publisher.state.rolling.auto).toEqual({ mode: 'random', every: 10, unit: 'beats' });
+  // The tapped tempo, in beats a minute, for the desk to show beside tap: 0 while the beat is the music's.
+  expect(publisher.state.control.tempo).toBe(0);
+  panel.showTempo(120);
+  expect(publisher.state.control.tempo).toBe(120);
   panel.showMidi('midi: nothing plugged in');
   panel.showLearn('learn');
   expect(publisher.state.control).toMatchObject({ midi: 'midi: nothing plugged in', learn: 'learn' });

@@ -51,6 +51,14 @@ export function fieldOwns(target) {
   return Boolean(target?.closest?.(FIELD));
 }
 
+// Elements whose arrow keys move them: a list, a menu, and a slider's knob in the options.
+export const ARROWS_OWNED = 'select, menu, .tp-sldv_t';
+
+// True when the arrow keys belong to the element they were pressed in.
+export function arrowsOwned(target) {
+  return Boolean(target?.closest?.(ARROWS_OWNED));
+}
+
 // The letters that do not bring the status line back: trying looks one after another,
 // tapping, and the bank's steps leave the picture clear.
 export function QUIET_KEYS(takes, inspect) {

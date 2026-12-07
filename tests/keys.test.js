@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { FIELD, QUIET_KEYS, fieldOwns, keyAction } from '../src/control/keys.js';
+import { readFileSync } from 'node:fs';
+import { ARROWS_OWNED, FIELD, QUIET_KEYS, arrowsOwned, fieldOwns, keyAction } from '../src/control/keys.js';
 
 const plain = { takes: false, inspect: false };
 const k = (key, extra = {}) => keyAction({ key, code: '', shiftKey: false, ...extra }, plain);
@@ -40,4 +41,21 @@ test('a key typed into a field is the field\'s', () => {
   expect(fieldOwns(el('[contenteditable]'))).toBe(true);
   expect(fieldOwns({ closest: () => null })).toBe(false);
   expect(fieldOwns(null)).toBe(false);
+});
+
+// A stand-in for an element that matches the selectors in `own`, as Element.closest does.
+const inside = (...own) => ({ closest: (wanted) => (wanted.split(',').map((w) => w.trim()).some((w) => own.includes(w)) ? {} : null) });
+
+test('the arrows belong to a list, a menu and a slider, in the single window and the desk alike', () => {
+  expect(ARROWS_OWNED).toBe('select, menu, .tp-sldv_t');
+  for (const own of ['select', 'menu', '.tp-sldv_t']) expect(arrowsOwned(inside(own)), own).toBe(true);
+  for (const own of ['button', 'input:not([type="checkbox"])', '[contenteditable]']) expect(arrowsOwned(inside(own)), own).toBe(false);
+  expect(arrowsOwned(undefined)).toBe(false);
+  expect(arrowsOwned({})).toBe(false);
+  // Both windows read the one test, so they cannot disagree.
+  for (const file of ['../src/main.js', '../src/desk/keys.js']) {
+    const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+    expect(source, file).toMatch(/arrowsOwned\(/);
+    expect(source, file).not.toMatch(/'select, menu/);
+  }
 });
