@@ -30,6 +30,7 @@ import { createRecorder } from './record.js';
 import { readTarget, targets, valueAt } from './control/targets.js';
 import { createMapping, createMidi, createPresses, keyOf } from './control/midi.js';
 import { routeOsc } from './control/osc-route.js';
+import { QUIET_KEYS, fieldOwns, keyAction } from './control/keys.js';
 import { createWaiting } from './control/waiting.js';
 import { findEntry } from './looks/index.js';
 import { SHEET_VIEWS } from './looks/lib/metal-views.js';
@@ -1986,6 +1987,37 @@ function start() {
     status.stir();
     seekBy(event.key === 'ArrowLeft' ? -SEEK_STEP_SEC : SEEK_STEP_SEC);
   });
+  // What each action name does in this window; the names come from control/keys.js.
+  const KEYED = {
+    palette: nextPalette,
+    colours: nextColours,
+    roll: rollLook,
+    back: unrollLook,
+    options: toggleOptions,
+    'full screen': fullScreen,
+    clear: switchClear,
+    auto: switchAuto,
+    blackout: switchBlackout,
+    freeze: switchFreeze,
+    tap: tapTempo,
+    'tap off': hearBeats,
+    portrait: switchPortrait,
+    take: switchTake,
+    'sheet view': sheetView,
+    'slot previous': () => stepSlot(-1),
+    'slot next': () => stepSlot(1),
+    'view reset': toFront,
+    pause: togglePause,
+    diagnostics: () => diagnostics.toggle(),
+    'start or stop': startOrStop,
+    'open files': openPicker,
+    'next file': () => capture.nextFile(),
+    'previous file': () => capture.previousFile(),
+    input: chooseInput,
+    slot: loadSlot,
+    keep: saveSlot,
+    step: (direction) => panel?.step(direction),
+  };
   window.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const key = event.key.toLowerCase();
@@ -2000,20 +2032,23 @@ function start() {
       return;
     }
     // Letters typed into a text or number field are the field's.
-    if (event.target.closest?.('textarea, input:not([type="checkbox"])')) return;
+    if (fieldOwns(event.target)) return;
     // The arrows belong to a list that is not the options', to a menu and to the options'
     // sliders. R puts on a look at random, and with shift goes back to the one before.
     // Neither that nor a step brings the status line back, so a look can be tried after
     // another with nothing over the picture.
     const arrows = !event.target.closest?.('select, menu, .tp-sldv_t');
-    const stepping = vertical && (arrows || onOurs);
-    // Left and right go back and forward through the bank's slots, as [ and ] do.
-    const banking = arrows && !event.shiftKey && (key === 'arrowleft' || key === 'arrowright');
-    // The number keys are the bank's first ten slots, 0 being the tenth: a key puts its
-    // slot's look on, and with shift keeps the current look there. They are read by
-    // where they are on the keyboard, since shift changes what a number key types.
-    const slot = /^Digit\d$/.test(event.code) ? Number(event.code.slice(5)) || 10 : 0;
-    if (!stepping && !banking && !slot && !(TAKES ? 'rxzmcw[]' : INSPECT ? 'rxzmw[]' : 'rxzm[]').includes(key)) status.stir();
+    // Left and right go back and forward through the bank's slots, as [ and ] do. The
+    // number keys are the bank's first ten slots, 0 being the tenth: a key puts its slot's
+    // look on, and with shift keeps the current look there.
+    let action = keyAction(event, { takes: TAKES, inspect: INSPECT });
+    // The arrows count only where they are not a list's, a menu's or a slider's own.
+    const arrowKey = key.startsWith('arrow');
+    if (arrowKey && !(vertical ? arrows || onOurs : arrows)) action = null;
+    const stepping = vertical && action !== null;
+    const banking = arrowKey && !vertical && action !== null;
+    const slot = action?.startsWith('slot:') || action?.startsWith('keep:');
+    if (!stepping && !banking && !slot && !QUIET_KEYS(TAKES, INSPECT).includes(key)) status.stir();
     if (event.key === 'Escape' && document.body.dataset.view === 'intro') toCover();
     if (event.key === 'Escape') switchClear(false);
     if (event.key === 'Escape') list.hide();
@@ -2025,36 +2060,11 @@ function start() {
       event.preventDefault();
       event.target.blur();
     }
-    if (stepping) {
-      event.preventDefault();
-      panel?.step(key === 'arrowup' ? -1 : 1);
+    if (stepping || banking) event.preventDefault();
+    if (action) {
+      const [name, number] = action.split(':');
+      KEYED[name]?.(number === undefined ? undefined : Number(number));
     }
-    if (banking) {
-      event.preventDefault();
-      stepSlot(key === 'arrowleft' ? -1 : 1);
-    }
-    if (slot) (event.shiftKey ? saveSlot : loadSlot)(slot);
-    else if (key === 't') nextPalette();
-    else if (key === 'g') nextColours();
-    else if (key === 'r') (event.shiftKey ? unrollLook : rollLook)();
-    else if (key === 'p') toggleOptions();
-    else if (key === 'f') (event.shiftKey ? switchClear : fullScreen)();
-    else if (key === 'a') switchAuto();
-    else if (key === 'x') switchBlackout();
-    else if (key === 'z') switchFreeze();
-    else if (key === 'm') (event.shiftKey ? hearBeats : tapTempo)();
-    else if (key === 'c' && TAKES) (event.shiftKey ? switchPortrait : switchTake)();
-    else if (key === 'w' && INSPECT) sheetView();
-    else if (key === '[') stepSlot(-1);
-    else if (key === ']') stepSlot(1);
-    else if (key === 'v') toFront();
-    else if (key === 'q') togglePause();
-    else if (key === 'd') diagnostics.toggle();
-    else if (key === 's') startOrStop();
-    else if (key === 'o') openPicker();
-    else if (key === 'n') capture.nextFile();
-    else if (key === 'b') capture.previousFile();
-    else if (key === 'i') chooseInput();
   });
   window.addEventListener('pointermove', status.stir);
   window.addEventListener('pointermove', (event) => {

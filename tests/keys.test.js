@@ -1,0 +1,43 @@
+import { expect, test } from 'vitest';
+import { FIELD, QUIET_KEYS, fieldOwns, keyAction } from '../src/control/keys.js';
+
+const plain = { takes: false, inspect: false };
+const k = (key, extra = {}) => keyAction({ key, code: '', shiftKey: false, ...extra }, plain);
+
+test('each key gives the action it gives today', () => {
+  expect(k('r')).toBe('roll');
+  expect(k('R', { shiftKey: true })).toBe('back');
+  expect(k('f')).toBe('full screen');
+  expect(k('F', { shiftKey: true })).toBe('clear');
+  expect(k('m')).toBe('tap');
+  expect(k('M', { shiftKey: true })).toBe('tap off');
+  expect(k('x')).toBe('blackout');
+  expect(k('z')).toBe('freeze');
+  expect(k('[')).toBe('slot previous');
+  expect(k('ArrowRight')).toBe('slot next');
+  expect(k('ArrowUp')).toBe('step:-1');
+  expect(k('3', { code: 'Digit3' })).toBe('slot:3');
+  expect(k('#', { code: 'Digit3', shiftKey: true })).toBe('keep:3');
+  expect(k('0', { code: 'Digit0' })).toBe('slot:10');
+  expect(k('c')).toBe(null);
+  expect(keyAction({ key: 'c', code: '', shiftKey: false }, { takes: true, inspect: true })).toBe('take');
+  expect(k('w')).toBe(null);
+});
+
+test('flag keys and the quiet letters follow the flags', () => {
+  expect(keyAction({ key: 'C', code: '', shiftKey: true }, { takes: true })).toBe('portrait');
+  expect(keyAction({ key: 'w', code: '', shiftKey: false }, { inspect: true })).toBe('sheet view');
+  expect(QUIET_KEYS(true, true)).toBe('rxzmcw[]');
+  expect(QUIET_KEYS(false, true)).toBe('rxzmw[]');
+  expect(QUIET_KEYS(false, false)).toBe('rxzm[]');
+});
+
+test('a key typed into a field is the field\'s', () => {
+  const el = (sel) => ({ closest: (q) => (q.split(',').some((part) => part.trim() === sel) ? {} : null) });
+  expect(FIELD).toContain('textarea');
+  expect(fieldOwns(el('textarea'))).toBe(true);
+  expect(fieldOwns(el('input:not([type="checkbox"])'))).toBe(true);
+  expect(fieldOwns(el('[contenteditable]'))).toBe(true);
+  expect(fieldOwns({ closest: () => null })).toBe(false);
+  expect(fieldOwns(null)).toBe(false);
+});
