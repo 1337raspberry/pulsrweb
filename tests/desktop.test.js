@@ -14,13 +14,13 @@ import { DEFAULT_SIZE, OUTPUT_SIZES, sizeOf } from '../desktop/sizes.js';
 
 // Electron's main-process modules, stood in for: enough for the app's main script to run
 // and for a test to see what it set up, with no window and no browser. `bridge` is how the
-// Syphon binding behaves: 'works', 'throws' (it cannot be loaded) or 'refuses' (it loads,
+// Syphon or Spout binding behaves: 'works', 'throws' (it cannot be loaded) or 'refuses' (it loads,
 // but a sender cannot be made).
 function electron(options = {}) {
   const { packaged = true, alone = true, bridge = 'works' } = options;
   const seen = {
     quits: 0, served: [], loaded: [], opened: [], windows: [], app: {}, ipc: {}, permissions: null, displayMedia: null,
-    userData: mkdtempSync(path.join(tmpdir(), 'pulsr-desktop-')), bridgeLoaded: false, senders: [], sent: [], defect: null, throwing: false, refused: options.refused ?? [], channels: [], menu: null,
+    userData: mkdtempSync(path.join(tmpdir(), 'pulsr-desktop-')), bridgeLoaded: false, senders: [], sent: [], defect: null, throwing: false, refused: options.refused ?? [], room: options.room ?? null, channels: [], menu: null,
     // The displays attached, the power save blockers started, and the frames forwarded to
     // the projector, each with the function that settles it.
     displays: options.displays ?? [BUILT_IN], blockers: [], forwards: [],
@@ -82,7 +82,12 @@ function electron(options = {}) {
     constructor(options) {
       super();
       this.options = options;
-      this.bounds = { x: options.x ?? 100, y: options.y ?? 100, width: options.width, height: options.height };
+      // Windows makes no window larger than the screen has room for, though one can be set
+      // larger afterwards: `options.room` is that room, where a test gives one.
+      const room = process.platform === 'win32' ? seen.room : null;
+      const width = room ? Math.min(options.width, room.width) : options.width;
+      const height = room ? Math.min(options.height, room.height) : options.height;
+      this.bounds = { x: options.x ?? 100, y: options.y ?? 100, width, height };
       this.destroyed = false;
       this.minimized = false;
       this.restored = 0;
@@ -118,6 +123,8 @@ function electron(options = {}) {
     destroy() {
       this.destroyed = true;
       this.emit('closed');
+      // Electron says so at once when the last window has gone.
+      if (BrowserWindow.getAllWindows().length === 0) seen.app['window-all-closed']?.();
     }
   }
   class MessageChannelMain {
@@ -132,8 +139,11 @@ function electron(options = {}) {
   const binding = {
     TextureSender: class {
       constructor(name, width, height) {
-        if (bridge === 'refuses' || seen.refused.includes(`${width}x${height}`)) throw new Error('Syphon would not start');
-        Object.assign(this, { name, width, height, stopped: false, preview: null });
+        if (bridge === 'refuses' || seen.refused.includes(`${width}x${height}`)) throw new Error('the sender would not start');
+        // Spout lists one sender under a name, and gives a second another name; Syphon lets
+        // any number share one.
+        const taken = process.platform === 'win32' && seen.senders.some((s) => !s.stopped && s.name === name);
+        Object.assign(this, { name: taken ? `${name}_1` : name, width, height, stopped: false, preview: null });
         seen.senders.push(this);
       }
       setPreview(width, height, callback) {
@@ -141,7 +151,7 @@ function electron(options = {}) {
       }
       // A sender stops, or throws as it is asked to while `seen.stopThrows` is set.
       stop() {
-        if (seen.stopThrows) throw new Error('Syphon would not stop');
+        if (seen.stopThrows) throw new Error('the sender would not stop');
         this.stopped = true;
       }
     },
@@ -437,8 +447,8 @@ test('the mode file reads back what was written, and anything broken reads as si
   expect(() => writeMode(path.join(file, 'inside a file'), { mode: 'output' })).not.toThrow();
 });
 
-test('output mode is offered on the Mac only', () => {
-  expect(['darwin', 'win32', 'linux'].map(offered)).toEqual([true, false, false]);
+test('output mode is offered on the Mac and on Windows', () => {
+  expect(['darwin', 'win32', 'linux'].map(offered)).toEqual([true, true, false]);
 });
 
 test('the output sizes are the five listed, 1920x1080 first chosen', () => {
@@ -457,13 +467,22 @@ test('single mode never loads the binding', async () => {
   const [window] = seen.windows;
   expect(window.options.webPreferences.offscreen).toBeUndefined();
   expect([window.options.width, window.options.height]).toEqual([1280, 800]);
-  // On the Mac the View menu offers output mode; elsewhere the menu is as it was.
-  const mac = await start({ mode: 'single', platform: 'darwin' });
+  // On the Mac and on Windows the View menu offers output mode; elsewhere the menu is as it was.
   const view = (menu) => menu.find((item) => item.label === 'View').submenu.map((item) => item.role ?? item.label ?? item.type);
+  const top = (menu) => menu.map((item) => item.role ?? item.label);
+  const mac = await start({ mode: 'single', platform: 'darwin' });
   expect(view(mac.menu)).toEqual(['togglefullscreen', 'reload', 'toggleDevTools', 'separator', 'Output mode']);
+  expect(top(mac.menu)).toEqual(['appMenu', 'editMenu', 'View', 'windowMenu', 'help']);
   expect(mac.bridgeLoaded).toBe(false);
+  // Windows has no app menu to quit from, and closing the desk does not quit, so its menu
+  // has a way out of its own.
+  const windows = await start({ mode: 'single', platform: 'win32' });
+  expect(view(windows.menu)).toEqual(['togglefullscreen', 'reload', 'toggleDevTools', 'separator', 'Output mode']);
+  expect(top(windows.menu)).toEqual(['fileMenu', 'editMenu', 'View', 'windowMenu', 'help']);
+  expect(windows.bridgeLoaded).toBe(false);
   const linux = await start({ mode: 'single', platform: 'linux' });
   expect(view(linux.menu)).toEqual(['togglefullscreen', 'reload', 'toggleDevTools']);
+  expect(top(linux.menu)).toEqual(['editMenu', 'View', 'windowMenu', 'help']);
 });
 
 test('output mode opens a hidden output page and the desk, both answering as pulsr', async () => {
@@ -500,7 +519,7 @@ test('output mode opens a hidden output page and the desk, both answering as pul
   expect(output.webContents.posted[1]).toEqual(['link', [seen.channels[1].port1]]);
   expect(desk.webContents.posted[1]).toEqual(['link', [seen.channels[1].port2]]);
 
-  // Each paint at the output's size goes to Syphon; the preview the sender makes goes to the desk.
+  // Each paint at the output's size goes to the sender; the preview the sender makes goes to the desk.
   const release = vi.fn();
   output.webContents.emit('paint', { texture: { textureInfo: { codedSize: { width: 1920, height: 1080 } }, release } });
   expect(seen.sent.length).toBe(1);
@@ -511,19 +530,28 @@ test('output mode opens a hidden output page and the desk, both answering as pul
 });
 
 test('reopening in output mode where it cannot start opens the single window and says why', async () => {
-  for (const options of [{ platform: 'linux' }, { platform: 'win32' }, { platform: 'darwin', bridge: 'throws' }, { platform: 'darwin', bridge: 'refuses' }]) {
+  const cases = [
+    { platform: 'linux' },
+    { platform: 'darwin', bridge: 'throws' },
+    { platform: 'darwin', bridge: 'refuses' },
+    { platform: 'win32', bridge: 'throws' },
+    { platform: 'win32', bridge: 'refuses' },
+  ];
+  for (const options of cases) {
     const seen = await start({ mode: 'output', ...options });
     const label = JSON.stringify(options);
     expect(seen.loaded, label).toEqual([PAGE]);
     expect(seen.windows.length, label).toBe(1);
     expect(readMode(seen.userData).mode, label).toBe('single');
-    expect(seen.bridgeLoaded, label).toBe(options.platform === 'darwin');
+    expect(seen.bridgeLoaded, label).toBe(options.platform !== 'linux');
     // The page is told why once it has loaded.
     const [window] = seen.windows;
     expect(sentOn(window, 'notice'), label).toEqual([]);
     window.webContents.emit('did-finish-load');
     const [notice] = sentOn(window, 'notice');
-    expect(notice, label).toMatch(options.platform === 'darwin' ? /Syphon|binding/ : /not offered/);
+    // The sender is named as the system has it.
+    expect(notice, label).toMatch({ linux: /not offered/, darwin: /Syphon/, win32: /Spout/ }[options.platform]);
+    expect(notice, label).not.toMatch({ linux: /Syphon|Spout/, darwin: /Spout/, win32: /Syphon/ }[options.platform]);
   }
 });
 
@@ -638,6 +666,24 @@ test('closing the desk asks the output page for its look and opens the single wi
   expect(seen.loaded.at(-1)).toBe(PAGE);
   await seen.ipc['mode:switch'](from(seen.windows.at(-1), PAGE), { mode: 'output', fragment: 'preset=sea', sound: { route: 'system' } });
   expect(seen.loaded.at(-2)).toBe(`${PAGE}?output&sound=system#preset=sea`);
+});
+
+test('on Windows, output mode opens as on the Mac, and closing the desk does not quit the app', async () => {
+  const seen = await start({ mode: 'output', platform: 'win32' });
+  expect(seen.loaded).toEqual([`${PAGE}?output`, `${PAGE}desk.html`]);
+  const [output, desk] = seen.windows;
+  expect(seen.senders.map((s) => [s.name, s.width, s.height])).toEqual([['pulsr', 1920, 1080]]);
+  // Between the desk closing and the single window opening no window is open, which
+  // Electron reports; anywhere but on a Mac that would otherwise be taken as the end.
+  desk.emit('close', { preventDefault() {} });
+  await seen.ipc['mode:switch'](from(output, `${PAGE}?output`), { mode: 'single', fragment: 'preset=moon', sound: null });
+  expect([output.destroyed, desk.destroyed]).toEqual([true, true]);
+  expect(seen.quits).toBe(0);
+  expect(seen.loaded.at(-1)).toBe(`${PAGE}#preset=moon`);
+  expect(readMode(seen.userData).mode).toBe('single');
+  // The single window closed in its turn is the end of the app.
+  seen.windows.at(-1).destroy();
+  expect(seen.quits).toBe(1);
 });
 
 test('a desk that goes without asking still takes the app back to the single window', async () => {
@@ -829,7 +875,7 @@ test('a sender that throws again after recovering is reported again, and its fra
   expect(sentOn(desk, 'facts').at(-1).fps).toBe(0);
 });
 
-test('a size Syphon refuses is not kept, and the desk is told', async () => {
+test('a size the sender refuses is not kept, and the desk is told', async () => {
   const seen = await start({ mode: 'output', platform: 'darwin', refused: ['3840x2160'] });
   const [output, desk] = seen.windows;
   const answer = await seen.ipc['output:set'](from(desk, `${PAGE}desk.html`), { size: '3840x2160' });
@@ -841,6 +887,37 @@ test('a size Syphon refuses is not kept, and the desk is told', async () => {
   // A restart uses the size that worked.
   await seen.ipc['output:restart'](from(desk, `${PAGE}desk.html`));
   expect(seen.windows.at(-1).options.width).toBe(1920);
+});
+
+test('on Windows the hidden window is the output size even where the screen has less room', async () => {
+  // A 1920x1080 screen with a taskbar: the window is made 1040 high, and has to be set.
+  const seen = await start({ mode: 'output', platform: 'win32', room: { width: 1920, height: 1040 } });
+  const [output, desk] = seen.windows;
+  expect([output.options.height, output.getBounds().width, output.getBounds().height]).toEqual([1080, 1920, 1080]);
+  output.webContents.emit('paint', { texture: { textureInfo: { codedSize: { width: 1920, height: 1080 } }, release() {} } });
+  expect(seen.sent.length).toBe(1);
+  // The desk is an ordinary window, and is left as it was made.
+  expect(desk.getBounds().height).toBeLessThanOrEqual(1040);
+  // A restart makes the window again, and it is set again.
+  await seen.ipc['output:restart'](from(desk, `${PAGE}desk.html`));
+  expect([seen.windows.at(-1).getBounds().width, seen.windows.at(-1).getBounds().height]).toEqual([1920, 1080]);
+});
+
+test('on Windows a change of size keeps the name, and a refused size puts a sender back at the size that worked', async () => {
+  const seen = await start({ mode: 'output', platform: 'win32', refused: ['3840x2160'] });
+  const [output, desk] = seen.windows;
+  const going = () => seen.senders.filter((s) => !s.stopped).map((s) => [s.name, s.width, s.height]);
+  expect(await seen.ipc['output:set'](from(desk, `${PAGE}desk.html`), { size: '1280x720' })).toEqual({ ok: true });
+  expect(going()).toEqual([['pulsr', 1280, 720]]);
+  expect([output.getBounds().width, output.getBounds().height]).toEqual([1280, 720]);
+  // The old sender has gone by the time a size is refused, so one like it is made again.
+  const answer = await seen.ipc['output:set'](from(desk, `${PAGE}desk.html`), { size: '3840x2160' });
+  expect(answer).toEqual({ ok: false, why: expect.stringMatching(/Spout.*3840x2160/) });
+  expect(going()).toEqual([['pulsr', 1280, 720]]);
+  expect([output.getBounds().width, readMode(seen.userData).size]).toEqual([1280, '1280x720']);
+  output.webContents.emit('paint', { texture: { textureInfo: { codedSize: { width: 1280, height: 720 } }, release() {} } });
+  expect(seen.sent.map(({ sender }) => sender)).toEqual([seen.senders.at(-1)]);
+  expect(sentOn(desk, 'facts').at(-1)).toMatchObject({ size: { name: '1280x720' }, failure: null });
 });
 
 test('a sender that throws as it stops after a change of size is reported, and the new size goes out', async () => {
@@ -888,7 +965,7 @@ test('a sender that throws as it stops still lets output mode close, and quittin
   }
 });
 
-test('a kept size Syphon now refuses opens output mode at the default size instead', async () => {
+test('a kept size the sender now refuses opens output mode at the default size instead', async () => {
   const seen = await start({ mode: 'output', size: '3840x2160', platform: 'darwin', refused: ['3840x2160'] });
   expect(seen.loaded).toEqual([`${PAGE}?output`, `${PAGE}desk.html`]);
   const [output, desk] = seen.windows;
@@ -1076,7 +1153,7 @@ test('the page is given pulsrDesktop, with the output link where the bridge can 
   }
 });
 
-test('the packaged app carries the Syphon binding and nothing else from node_modules', () => {
+test('the packaged app carries the Syphon and Spout binding and nothing else from node_modules', () => {
   const config = load(readFileSync(new URL('../electron-builder.yml', import.meta.url), 'utf8'));
   expect(config.files).toContain('node_modules/@napolab/**');
   expect(config.files).toContain('node_modules/neverthrow/**');

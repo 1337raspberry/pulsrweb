@@ -6,16 +6,17 @@
 // and keeps the takes the page records.
 //
 // On the systems it is offered on, the app can instead open in output mode: the page draws
-// hidden, at a fixed size, and sends its picture to other software through Syphon, while a
-// desk window holds the controls and a preview. The two pages talk to each other directly,
-// over a channel this process hands them. A projector window can show the picture full
-// screen on another display. Which mode the app is in is kept between runs.
+// hidden, at a fixed size, and sends its picture to other software through Syphon (on a Mac)
+// or Spout (on Windows), while a desk window holds the controls and a preview. The two pages
+// talk to each other directly, over a channel this process hands them. A projector window
+// can show the picture full screen on another display. Which mode the app is in is kept
+// between runs.
 
 import { app, BrowserWindow, ipcMain, Menu, MessageChannelMain, net, powerSaveBlocker, protocol, screen, session, shell } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { offered, readMode, writeMode } from './mode.js';
+import { offered, readMode, senderName, writeMode } from './mode.js';
 import { createOutput, displaysFor } from './output.js';
 import { listenOsc } from './osc.js';
 import { DEFAULT_SIZE, sizeOf } from './sizes.js';
@@ -162,14 +163,21 @@ const dataDir = () => app.getPath('userData');
 const owner = () => (mode === 'output' ? 'output' : 'single');
 // What every one of the app's pages is told when it starts: whether it can offer output mode.
 const startArguments = () => (offered(process.platform) ? ['--pulsr-output-offered'] : []);
+// What the picture goes out through here, for telling a page why something did not happen.
+const sender = () => senderName(process.platform);
 
 function menu() {
   const mac = process.platform === 'darwin';
   const outputItem = offered(process.platform)
     ? [{ type: 'separator' }, { label: 'Output mode', type: 'checkbox', checked: mode === 'output', click: () => askSwitch(mode === 'output' ? 'single' : 'output') }]
     : [];
+  // Closing the desk goes back to the single window, so where output mode is offered the
+  // menu has to hold a way to quit from it: a Mac's app menu does, and Windows gets a File
+  // menu for it.
+  const fileMenu = !mac && offered(process.platform) ? [{ role: 'fileMenu' }] : [];
   return Menu.buildFromTemplate([
     ...(mac ? [{ role: 'appMenu' }] : []),
+    ...fileMenu,
     // Copy, paste and select all in the options' text box: on a Mac those keys work only
     // through this menu.
     { role: 'editMenu' },
@@ -244,7 +252,7 @@ async function loadBridge() {
     bridge = { ...core, forwardSharedTexture: forwarding.forwardSharedTexture };
     return null;
   } catch (error) {
-    return `Output mode could not start: the Syphon binding did not load (${error.message})`;
+    return `Output mode could not start: the ${sender()} binding did not load (${error.message})`;
   }
 }
 
@@ -307,7 +315,7 @@ function showProjector(id) {
   return { ok: true };
 }
 
-// The hidden output page on `url`. Throws, having made nothing, if Syphon will not start.
+// The hidden output page on `url`. Throws, having made nothing, if the sender will not start.
 function makeOutput(url) {
   const made = createOutput({
     BrowserWindow,
@@ -317,7 +325,7 @@ function makeOutput(url) {
     url,
     additionalArguments: startArguments(),
     report: (kind) => {
-      if (kind === 'projector') tellDesk(`The projector's display has gone, so the projector has closed; the picture still goes out to Syphon`);
+      if (kind === 'projector') tellDesk(`The projector's display has gone, so the projector has closed; the picture still goes out to ${sender()}`);
       sendFacts();
     },
     onPreview: (frame) => {
@@ -417,21 +425,21 @@ async function openOutput(look = {}) {
   if (why) return why;
   outputLook = { fragment: look.fragment ?? '', sound: look.sound ?? null };
   const url = outputAddress(look);
-  // A size kept from before that Syphon now refuses gives way to the default.
+  // A size kept from before that the sender now refuses gives way to the default.
   let notice = '';
   try {
     makeOutput(url);
   } catch (error) {
-    if (size.name === DEFAULT_SIZE.name) return `Output mode could not start: Syphon would not take the picture (${error.message})`;
+    if (size.name === DEFAULT_SIZE.name) return `Output mode could not start: ${sender()} would not take the picture (${error.message})`;
     const refused = size.name;
     size = DEFAULT_SIZE;
     try {
       makeOutput(url);
     } catch (again) {
-      return `Output mode could not start: Syphon would not take the picture (${again.message})`;
+      return `Output mode could not start: ${sender()} would not take the picture (${again.message})`;
     }
     writeMode(dataDir(), { size: size.name });
-    notice = `Syphon would not take the picture at ${refused} (${error.message}), so it goes out at ${size.name}`;
+    notice = `${sender()} would not take the picture at ${refused} (${error.message}), so it goes out at ${size.name}`;
   }
   openDesk();
   tellOnLoad(desk, notice);
@@ -633,10 +641,10 @@ if (first) app.whenReady().then(() => {
     }
     if (typeof change?.size === 'string' && sizeOf(change.size).name === change.size) {
       const next = sizeOf(change.size);
-      // Only a size Syphon has taken is kept; a refused one leaves the last that worked.
+      // Only a size the sender has taken is kept; a refused one leaves the last that worked.
       const result = output ? output.resize(next) : { ok: true };
       if (!result.ok) {
-        const why = `Syphon would not take the picture at ${next.name} (${result.why}), so it stays at ${size.name}`;
+        const why = `${sender()} would not take the picture at ${next.name} (${result.why}), so it stays at ${size.name}`;
         tellDesk(why);
         sendFacts();
         return { ok: false, why };
@@ -678,5 +686,8 @@ if (first) app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
+  // A switch of mode closes one mode's windows before it opens the other's, and for that
+  // moment none is open: not the end of the app.
+  if (switching) return;
   if (process.platform !== 'darwin') app.quit();
 });

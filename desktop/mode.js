@@ -9,11 +9,18 @@ import { sizeOf } from './sizes.js';
 
 export const MODE_FILE = 'pulsr-mode.json';
 
-// The systems output mode is offered on. Syphon on the Mac; Spout on Windows joins once it
-// has been seen working there.
-export const OFFERED = ['darwin'];
+// The systems output mode is offered on: the Mac, where the picture goes out through Syphon,
+// and Windows, where it goes out through Spout.
+export const OFFERED = ['darwin', 'win32'];
 
 export const offered = (platform) => OFFERED.includes(platform);
+
+// What carries the picture to other software on a system, as it is written in a sentence.
+export const senderName = (platform) => (platform === 'win32' ? 'Spout' : 'Syphon');
+
+// Whether a system lists only one sender under a name. Spout does, and gives a second
+// sender of a name that is taken another one ("pulsr_1"); Syphon lets any number share one.
+export const oneOfAName = (platform) => platform === 'win32';
 
 const MODES = ['single', 'output'];
 

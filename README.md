@@ -24,11 +24,11 @@ pulsr turns whatever you are listening to into a ridge of lines that moves with 
 
 The desktop app is the one to play a show from. It can hear everything the computer plays, or a mic or line in (I picks the input). Shift+F is clear screen, the picture and nothing else; X blacks out and Z freezes.
 
-### Picture out (Syphon)
+### Picture out (Syphon and Spout)
 
-On a Mac the desktop app can send its picture to other software, such as Resolume, VDMX, MadMapper or OBS, through Syphon. Output mode is in the View menu, and the app opens in it again next time. The picture is then drawn out of sight at a fixed size (1920x1080 unless changed) and offered as `pulsr` to any Syphon client.
+The desktop app can send its picture to other software, such as Resolume, VDMX, MadMapper or OBS: through Syphon on a Mac and through Spout on Windows. Output mode is in the View menu (on Windows, Alt shows the menu) and in the options' control folder, and the app opens in it again next time. The picture is then drawn out of sight at a fixed size (1920x1080 unless changed) and offered as `pulsr` to any Syphon client or Spout receiver.
 
-The desk takes the place of the window: a preview of what goes out, the sound, the look's settings, the bank, auto mode and MIDI and OSC, with the keys working as before. Its projector list shows the picture full screen on another display, for a show with no other software. Closing the desk, or "back to the single window", leaves output mode.
+The desk takes the place of the window: a preview of what goes out, the sound, the look's settings, the bank, auto mode and MIDI and OSC, with the keys working as before. Its projector list shows the picture full screen on another display, for a show with no other software. Closing the desk, or "back to the single window", leaves output mode; to quit from it on Windows, use Exit in the File menu.
 
 MIDI and OSC are in the options' control folder. MIDI pads on notes 36 to 51 put on the bank's slots, and anything else can be tied with learn. OSC listens on port 9000 unless changed; let pulsr through the firewall the first time it asks.
 

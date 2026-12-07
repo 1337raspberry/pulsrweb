@@ -1,7 +1,7 @@
 // Output mode's picture: a hidden page that draws pulsr at the output size, offscreen, and
-// hands every frame it draws to Syphon as "pulsr", for VJ software and other apps on this
-// computer to take. The frames stay on the GPU: Chromium shares each one as a texture,
-// which the binding passes on without copying it.
+// hands every frame it draws to Syphon (on a Mac) or Spout (on Windows) as "pulsr", for VJ
+// software and other apps on this computer to take. The frames stay on the GPU: Chromium
+// shares each one as a texture, which the binding passes on without copying it.
 //
 // It also gives the desk a small copy of each frame to show (the sender's own preview,
 // made on the GPU beside the send), turns the hidden page's camera from the desk's
@@ -11,13 +11,16 @@
 // another display, that is handed each full-size frame as a texture and shows nothing
 // else. Keys pressed on it are passed to the desk.
 
+import { oneOfAName, senderName } from './mode.js';
 import { paintStep } from './paint.js';
 
 // The name other software lists the picture under.
 export const NAME = 'pulsr';
 // Frames a second drawn and sent.
 export const FRAME_RATE = 60;
-// The most the desk's preview may be, in pixels; the picture is fitted inside it.
+// The most the desk's preview may be, in pixels; the picture is fitted inside it. Spout's
+// sender makes its preview by halving the picture, so there it is the smallest halving
+// that still covers these, which for some sizes is larger: the real size comes with each.
 export const PREVIEW_WIDTH = 960;
 export const PREVIEW_HEIGHT = 540;
 // Milliseconds with no frame before the picture counts as stalled.
@@ -33,7 +36,7 @@ export const RATE_MS = 1000;
 // stalls skips ahead to a newer frame instead of piling them up, each holding a texture.
 export const FORWARDS_IN_FLIGHT = 2;
 // The level the projector's window is kept at: above the menu bar and the Dock of its
-// display, so that it fills the whole screen.
+// display, or the taskbar, so that it fills the whole screen.
 const PROJECTOR_LEVEL = 'screen-saver';
 
 // The mouse buttons, by the number a pointer event gives them.
@@ -53,7 +56,7 @@ export function displaysFor(all, deskDisplayId) {
 // is the projector's page, `screen` and `powerSaveBlocker` Electron's, and
 // `onProjectorKey({ key, code, shiftKey })` is handed each key pressed on the projector.
 // `report(kind, detail)` hears of each failure as it starts, with these kinds:
-// - 'sender': Syphon would not take a frame;
+// - 'sender': Syphon or Spout would not take a frame;
 // - 'crashed': the hidden page's renderer has gone;
 // - 'stalled': no frame for more than STALL_MS;
 // - 'dropping': frames arrive but none goes out, with the binding's reasons;
@@ -134,7 +137,7 @@ export function createOutput({
     try {
       old.native.stop();
     } catch (error) {
-      console.warn(`pulsr: the Syphon sender would not stop: ${error.message}`);
+      console.warn(`pulsr: the ${senderName(process.platform)} sender would not stop: ${error.message}`);
       fail('sender', `the sender would not stop (${error.message})`);
     }
   }
@@ -184,6 +187,11 @@ export function createOutput({
       additionalArguments,
     },
   });
+  // Windows makes no window larger than the screen has room for, whatever size is asked
+  // for, though it lets one be set larger afterwards. A window left smaller would draw at
+  // its own size, and none of its frames would be the output's.
+  const opened = window.getBounds();
+  if (opened.width !== size.width || opened.height !== size.height) window.setSize(size.width, size.height);
   const page = window.webContents;
   page.setFrameRate(FRAME_RATE);
   page.on('paint', (event) => paintStep(sinks, event));
@@ -200,7 +208,7 @@ export function createOutput({
     const allowed = frameAt === null ? FIRST_FRAME_MS : STALL_MS;
     if (since !== null && now - since > allowed) fail('stalled', `no frame for ${((now - since) / 1000).toFixed(1)} s`);
     if (now - measuredAt < RATE_MS) return;
-    // Only frames Syphon took count, not paints.
+    // Only frames the sender took count, not paints.
     fps = Math.round((sent * 1000) / (now - measuredAt));
     if (sent === 0 && (dropped > 0 || arrived > 0)) fail('dropping', [...reasons].join(', ') || 'no frame was sent');
     arrived = 0;
@@ -302,18 +310,34 @@ export function createOutput({
     // made at the new size, in which case everything stays at the old one.
     resize(next) {
       if (sinks.stopped || (next.width === sinks.size.width && next.height === sinks.size.height)) return { ok: true };
+      // The new sender is made before the old one stops, so that a size that is refused
+      // leaves the old one sending. Where a name can only be listed once that cannot be:
+      // the new one would go out under another name, so there the old one stops first, and
+      // one like it is made again if the size is refused.
+      const stopFirst = oneOfAName(process.platform);
+      const old = sender;
+      const use = (one) => {
+        sender = one;
+        sinks.sender = one;
+      };
+      if (stopFirst) stopSender(old);
       let made;
       try {
         made = makeSender(next);
       } catch (error) {
+        if (stopFirst) {
+          try {
+            use(makeSender(sinks.size));
+          } catch (again) {
+            fail('sender', `no sender could be started again (${again.message})`);
+          }
+        }
         return { ok: false, why: error.message };
       }
-      const old = sender;
-      sender = made;
-      sinks.sender = made;
+      use(made);
       sinks.size = next;
       if (!window.isDestroyed()) window.setSize(next.width, next.height);
-      stopSender(old);
+      if (!stopFirst) stopSender(old);
       return { ok: true };
     },
 

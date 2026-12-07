@@ -263,7 +263,7 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
     explain(controlFolder.addBinding(control.heard, 'osc', { label: 'osc', readonly: true, interval: 250 }).element, 'whether osc is listening, and the last message that arrived');
   }
   press('control list', 'every key, what a controller does untied, and every osc address, in a list beside the options', () => control.onList());
-  if (control.onOutput) press('output mode', 'sends the picture to other software through Syphon, and opens a desk with the controls and a preview in place of this window', () => control.onOutput());
+  if (control.onOutput) press('output mode', 'sends the picture to other software, through Syphon on a Mac and Spout on Windows, and opens a desk with the controls and a preview in place of this window', () => control.onOutput());
   // What the midi and learn buttons say.
   const showMidi = (text) => { connect.title = text; };
   const showLearn = (text) => { learn.title = text; };

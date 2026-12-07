@@ -6,7 +6,7 @@
 // - `stopped`: set once output is being torn down; a late paint is only let go;
 // - `size`: the output size, `{ width, height }`; a paint still at an old size is only let go;
 // - `projector(info)`: forwards the frame to the projector window, or null;
-// - `sender.send(info)`: sends it to Syphon;
+// - `sender.send(info)`: sends it to Syphon or Spout;
 // - `preview(info)`: the preview's own step for a frame, or null;
 // - `onFrame()`: told that a frame went out;
 // - `report(sink, error)`: told when a sink throws, once until it next works.

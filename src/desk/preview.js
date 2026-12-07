@@ -62,6 +62,9 @@ export function createPreview({ desktop, sender }) {
   const standing = $('standing');
   const restart = $('restart');
 
+  // Until the app's first report, the tag names what the picture will go out through here.
+  tag.textContent = tagText(null, sender);
+
   let shape = FIRST_SHAPE;
   let lastFacts = null;
   let factsAt = performance.now();
