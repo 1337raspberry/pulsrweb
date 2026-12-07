@@ -43,6 +43,31 @@ const UNHEARD = {
   other: 'pulsr could not hear this computer. Your own files and sound inputs still work.',
 };
 
+// Says what went wrong with a share and what to do about it, on the setup `where` (from
+// `detect`).
+export function explainFailure(where, route, result) {
+  if (result.why === 'nofiles') return 'None of those were music files.';
+  if (route === 'system') return UNHEARD[where.system] ?? UNHEARD.other;
+  if (result.why === 'cancelled') return route === 'mic' ? 'No input was allowed.' : 'Nothing was shared.';
+  if (result.why === 'blocked') {
+    return (
+      'macOS blocked the share. Allow Chrome under System Settings, Privacy & Security, ' +
+      'Screen & System Audio Recording, then restart Chrome.'
+    );
+  }
+  if (result.why === 'noaudio') {
+    if (route === 'mic') return where.desktop ? 'That input gave no sound.' : 'The microphone gave no sound.';
+    if (route === 'tab' && result.surface !== 'browser') {
+      return 'A window was shared, and a window comes without sound here. Pick from the “Chrome tab” list instead.';
+    }
+    if (route === 'tab') {
+      return 'That tab came through without sound: “Share with tab audio” was off. It is the switch along the bottom of Chrome’s box.';
+    }
+    return 'That came through without sound: the audio switch along the bottom of Chrome’s box starts off.';
+  }
+  return result.error ? `That did not work: ${result.error.message}` : 'That did not work.';
+}
+
 // The desktop app, for a visitor whose system it runs on and for one whose does not.
 const APP = {
   here: (system) => ({
@@ -136,29 +161,7 @@ export function createIntro({ where, offer, app = null, onStart, onClose }) {
     setBusy(false);
   }
 
-  // Says what went wrong with a share and what to do about it.
-  function explain(route, result) {
-    if (result.why === 'nofiles') return 'None of those were music files.';
-    if (route === 'system') return UNHEARD[where.system] ?? UNHEARD.other;
-    if (result.why === 'cancelled') return route === 'mic' ? 'No input was allowed.' : 'Nothing was shared.';
-    if (result.why === 'blocked') {
-      return (
-        'macOS blocked the share. Allow Chrome under System Settings, Privacy & Security, ' +
-        'Screen & System Audio Recording, then restart Chrome.'
-      );
-    }
-    if (result.why === 'noaudio') {
-      if (route === 'mic') return where.desktop ? 'That input gave no sound.' : 'The microphone gave no sound.';
-      if (route === 'tab' && result.surface !== 'browser') {
-        return 'A window was shared, and a window comes without sound here. Pick from the “Chrome tab” list instead.';
-      }
-      if (route === 'tab') {
-        return 'That tab came through without sound: “Share with tab audio” was off. It is the switch along the bottom of Chrome’s box.';
-      }
-      return 'That came through without sound: the audio switch along the bottom of Chrome’s box starts off.';
-    }
-    return result.error ? `That did not work: ${result.error.message}` : 'That did not work.';
-  }
+  const explain = (route, result) => explainFailure(where, route, result);
 
   // The line that names the setup, the names in bold.
   function greet() {

@@ -2,7 +2,7 @@ import { Ridge } from './ridge/ridge.js';
 import { PARAMS } from './ridge/params.js';
 import { FrameRing, MOST_HOLD_SEC } from './audio/frame-ring.js';
 import { createCapture } from './audio/capture.js';
-import { dropped, title } from './audio/files.js';
+import { dropped, picked, title } from './audio/files.js';
 import { better, currentOf, isLoopback, plain } from './audio/inputs.js';
 import { createDemo } from './audio/demo-source.js';
 import { appFor, detect, named, offerFor } from './ways.js';
@@ -35,7 +35,10 @@ import { createRipples } from './scene/ripples.js';
 import { createWorld } from './scene/world.js';
 import { BufferGeometry, Float32BufferAttribute, Points, PointsNodeMaterial } from 'three/webgpu';
 import { vec3 } from 'three/tsl';
-import { frozenDraw } from './output/views.js';
+import { autoCountsIn, frozenDraw, letsGoOfHeld, onStageIn, whatDraws } from './output/views.js';
+import { createRemoteControls } from './output/controls.js';
+import { createActions } from './output/actions.js';
+import { createPublisher } from './link/state.js';
 
 const BANDS = 64;
 const WIDTH = BANDS * 2;
@@ -72,6 +75,10 @@ const desktop = window.pulsrDesktop ?? null;
 const OUTPUT = !!desktop && desktop.mode === 'output' && query.has('output');
 // For the styles that differ on the output page.
 if (OUTPUT) document.documentElement.dataset.page = 'output';
+// The output page's channel to its control desk, once the app has handed one over, and what
+// it tells the desk of its state: what its controls would show, sent once a frame.
+let deskPort = null;
+const publisher = OUTPUT ? createPublisher((message) => deskPort?.postMessage(message)) : null;
 
 const ring = new FrameRing(WIDTH);
 const params = { ...PARAMS };
@@ -116,14 +123,18 @@ let refill = false;
 const link = decode(location.hash.slice(1));
 // A view from the link, waiting for the music to start: the cover has its own.
 let linkView = link.view;
-let optionsOpen = false;
+// The output page's options are the desk, which is always open.
+let optionsOpen = OUTPUT;
 // The status line's buttons for `pause` and for looks that change by themselves, which
 // show whether each is on.
 let pauseKey = null;
 let autoKey = null;
 // The cover and the introduction are the way in. Once something has played, stopping
-// leaves the ridge up with its controls instead of going back to them.
-let onboarded = false;
+// leaves the ridge up with its controls instead of going back to them. The output page has
+// no way in: its ridge is up from the start.
+let onboarded = OUTPUT;
+// Set once a sound has started.
+let heardOnce = false;
 // What the start button starts: the last kind of source that worked.
 let startRoute = canShare ? 'tab' : 'mic';
 // Set while a start is waiting on the browser, so a second one cannot begin.
@@ -193,7 +204,10 @@ const capture = createCapture({
     if (peak > SILENT_PEAK) heardAt = performance.now();
   },
 });
-const { status, intro, inputs, transport, diagnostics, list, picker, page, makePanel } = createControls({
+// The output page's controls are stand-ins that publish to the desk, whose actions take the
+// place of their buttons.
+const making = OUTPUT ? (given) => createRemoteControls({ publisher, ...given }) : createControls;
+const { status, intro, inputs, transport, diagnostics, list, picker, page, makePanel } = making({
   where,
   offer,
   app: appFor(where),
@@ -230,10 +244,12 @@ let inputKey = null;
 // intro: the introduction over it. asking: the same, while the browser's picker is open.
 // live: the ridge alone, moving to what is shared, with a line of tips under it.
 // stopped: the ridge alone and silent, with the status line and its start button.
+// The output page has only waiting (the ridge alone and silent before any sound has been
+// chosen), live and stopped, and draws nothing but the ridge in any of them.
 function setView(view) {
   const was = page.view();
   page.setView(view);
-  const staged = view === 'live' || view === 'stopped';
+  const staged = onStageIn({ output: OUTPUT, view });
   // Dragging is for the ridge on its own.
   if (stage) stage.controls.enabled = staged;
   if (!staged) {
@@ -241,8 +257,9 @@ function setView(view) {
     setOptions(false);
     switchClear(false);
   }
-  // A picture blacked out or held belongs to the music it was held over.
-  if (!staged || (was === 'live' && view !== 'live')) {
+  // A picture blacked out or held belongs to the music it was held over, except on the
+  // output page, where only the performer lifts it.
+  if (letsGoOfHeld({ output: OUTPUT, was, view })) {
     switchBlackout(false);
     switchFreeze(false);
   }
@@ -250,10 +267,21 @@ function setView(view) {
   if (view !== 'intro' && view !== 'asking') intro.hide();
 }
 
-// Whether the ridge is up on its own, playing or stopped.
-const onStage = () => page.view() === 'live' || page.view() === 'stopped';
+// Whether the ridge is up on its own, playing or stopped, as it always is on the output page.
+const onStage = () => onStageIn({ output: OUTPUT, view: page.view() });
 
+// The output page before any sound has been chosen.
+function toWaiting() {
+  setView('waiting');
+  status.show('Not listening', START[startRoute]);
+}
+
+// The output page has no cover: where the single window would go back to it, it stops.
 function toCover() {
+  if (OUTPUT) {
+    toStopped();
+    return;
+  }
   setView('cover');
   if (stage) stage.showCover(TO_COVER_SECONDS);
 }
@@ -262,7 +290,12 @@ function toCover() {
 // nothing, and the introduction says only this.
 let undrawable = '';
 
+// The output page has no introduction: what it would say is said in the status line.
 function openIntro(options = {}) {
+  if (OUTPUT) {
+    toStopped(undrawable || options.notice || '');
+    return;
+  }
   setView('intro');
   if (undrawable) intro.fail(undrawable);
   else intro.open(options);
@@ -282,6 +315,9 @@ function toLive(route) {
   showSourceKeys();
   onboarded = true;
   if (route in START) startRoute = route;
+  // The output page's camera is up from the start, and begins to drift with the first sound.
+  if (OUTPUT && !heardOnce && stage) stage.setDrift(values.drift);
+  heardOnce = true;
   if (resumed) return;
   if (stage) stage.goLive({ view: linkView ?? presetView(), drift: values.drift, delayMs: DRIFT_AFTER_MS });
   linkView = null;
@@ -333,7 +369,7 @@ function seekBy(seconds) {
 function startOrStop() {
   const view = page.view();
   if (view === 'live') end();
-  else if (view !== 'stopped') return;
+  else if (view !== 'stopped' && view !== 'waiting') return;
   else if (startRoute === 'files' && capture.queued === 0) openPicker();
   else begin(startRoute);
 }
@@ -361,7 +397,8 @@ function toggleOptions() {
   setOptions(!optionsOpen);
 }
 
-// `payload` is what the source plays where it plays something of the visitor's: their files.
+// `payload` is what the source plays where it plays something of the visitor's: their files,
+// or for an input the device to listen through, where one is asked for.
 async function begin(route, payload) {
   if (starting || undrawable) return;
   starting = true;
@@ -373,7 +410,7 @@ async function begin(route, payload) {
   stats.quietSince = null;
   let result;
   try {
-    if (route === 'mic') result = await capture.microphone();
+    if (route === 'mic') result = await capture.microphone(payload);
     else if (route === 'files') result = await capture.files(payload);
     else if (route === 'test') result = await capture.testSignal();
     else result = await capture.share(route);
@@ -390,7 +427,7 @@ async function begin(route, payload) {
   if (result.ok) {
     toLive(route);
     if (result.waiting) awaitClick();
-    if (route === 'mic') offerInputs();
+    if (route === 'mic') offerInputs().then(showInputs);
     return;
   }
   // Past the way in, a start that fails is explained in the status line.
@@ -467,6 +504,24 @@ async function switchTo(input) {
   stats.quietSince = null;
   status.hint(result.ok ? '' : `“${input.label}” was not allowed, so nothing changed`);
   status.say(listening('mic'));
+  showInputs();
+}
+
+// On the output page the desk lists the inputs while one is in use, with the one in use
+// marked, and asks for another by its id.
+async function showInputs() {
+  if (!OUTPUT || capture.kind !== 'microphone') return;
+  const list = await capture.inputs();
+  if (capture.kind === 'microphone' && page.view() === 'live') inputs.open(list, currentOf(list, capture.inputId, capture.label)?.id);
+}
+
+async function pickInput(id) {
+  if (capture.kind !== 'microphone') {
+    begin('mic', id);
+    return;
+  }
+  const input = (await capture.inputs()).find((other) => other.id === id);
+  if (input) await switchTo(input);
 }
 
 async function chooseInput() {
@@ -1078,6 +1133,7 @@ function setFlat(on) {
 let locked = prefs.get('locked', []).filter((name) => Object.hasOwn(LOCKS, name));
 
 function setLock(name, on) {
+  if (!Object.hasOwn(LOCKS, name)) return;
   locked = on ? [...new Set([...locked, name])] : locked.filter((other) => other !== name);
   prefs.set('locked', locked);
   // A look made ahead was rolled without this.
@@ -1286,10 +1342,13 @@ function stepSlot(by) {
   else notify('The bank is empty: shift+1 keeps this look in slot 1');
 }
 
+// The bank as a file's text.
+const bankText = () => writeBank(bank.slots());
+
 // The bank as a file, handed to the browser to save.
 function exportBank() {
   const file = document.createElement('a');
-  file.href = URL.createObjectURL(new Blob([writeBank(bank.slots())], { type: 'application/json' }));
+  file.href = URL.createObjectURL(new Blob([bankText()], { type: 'application/json' }));
   file.download = 'pulsr-bank.json';
   file.click();
   setTimeout(() => URL.revokeObjectURL(file.href), 1000);
@@ -1297,6 +1356,14 @@ function exportBank() {
 
 // A bank's file is small: anything past this is something else.
 const MOST_BANK_BYTES = 1 << 20;
+
+// Takes the looks in a bank's file, given as its text, into this bank.
+function takeBank(text) {
+  const slots = text.length <= MOST_BANK_BYTES ? readBank(text) : null;
+  const taken = slots ? bank.merge(slots) : 0;
+  if (taken) keepBank();
+  notify(slots ? `${taken} ${taken === 1 ? 'look' : 'looks'} added to the bank` : 'That is not a pulsr bank');
+}
 
 // Asks for a bank's file and takes its looks into this bank.
 function importBank() {
@@ -1306,10 +1373,8 @@ function importBank() {
   picker.addEventListener('change', async () => {
     const file = picker.files[0];
     if (!file) return;
-    const slots = file.size <= MOST_BANK_BYTES ? readBank(await file.text()) : null;
-    const taken = slots ? bank.merge(slots) : 0;
-    if (taken) keepBank();
-    notify(slots ? `${taken} ${taken === 1 ? 'look' : 'looks'} added to the bank` : 'That is not a pulsr bank');
+    if (file.size <= MOST_BANK_BYTES) takeBank(await file.text());
+    else notify('That is not a pulsr bank');
   });
   picker.click();
 }
@@ -1376,7 +1441,10 @@ async function stayAwake(on) {
   }
 }
 
+// It belongs to the single window: the output page's picture is clear at all times, so there
+// its key, a controller's tie and its message do nothing.
 function switchClear(on = !clearing) {
+  if (OUTPUT) return;
   if (on === clearing || (on && !onStage())) return;
   clearing = on;
   page.flag('clearing', on);
@@ -1410,8 +1478,9 @@ document.addEventListener('visibilitychange', () => {
 
 // ---- portrait and takes --------------------------------------------------------------
 
-// Built in only with PULSR_TAKES=1; otherwise the keys and buttons for them are left out.
-const TAKES = __PULSR_TAKES__;
+// Built in only with PULSR_TAKES=1; otherwise the keys and buttons for them are left out, as
+// they are on the output page, whose picture goes out at the size it is asked for.
+const TAKES = __PULSR_TAKES__ && !OUTPUT;
 // The views for inspecting a look are for development, and for the builds that have takes.
 const INSPECT = import.meta.env.DEV || TAKES;
 
@@ -1778,6 +1847,8 @@ function placed(camera) {
 }
 
 function frame(stamp) {
+  // What the last frame changed goes to the desk as this one starts: one message a frame.
+  publisher?.flush();
   if (waiting.size > 0) applyWaiting();
   if (turned.size > 0) applyTurned();
   if (frozen) {
@@ -1791,8 +1862,9 @@ function frame(stamp) {
   }
   stage.letGo();
   const idle = capture.kind === 'none';
-  // Before anything has played the ridge moves to its made-up signal; once stopped it is silent.
-  const made = idle && page.view() !== 'stopped';
+  // Before anything has played the ridge moves to its made-up signal; once stopped it is
+  // silent. The output page never draws the made-up signal.
+  const made = whatDraws({ output: OUTPUT, playing: !idle, view: page.view() }) === 'made';
   if (made && refill) fillFromDemo();
   // The made-up signal is only for show: hold it still for reduced motion. What is real
   // holds still through silence when asked to.
@@ -1820,7 +1892,7 @@ function frame(stamp) {
   const seconds = stamp / 1000;
   const sounding = made ? !held : !idle && stamp - heardAt <= PAUSE_AFTER_MS;
   const dt = shared.update(ridge, seconds, sounding);
-  if (auto.mode !== 'off' && page.view() === 'live') {
+  if (auto.mode !== 'off' && autoCountsIn({ output: OUTPUT, view: page.view() })) {
     // A change that is due waits for the look being made for it.
     if (autoTimer.tick({ ...auto, dt, beats: shared.signals.beats.value, heard: sounding, ready: !ahead || !ahead.busy })) autoStep();
     else if (!ahead && !preparing && autoTimer.soon(auto)) planAhead();
@@ -1882,6 +1954,89 @@ function showStats() {
   stats.peak = 0;
 }
 
+// ---- the output page and its desk ----------------------------------------------------
+
+// The sounds the desk may start by name: this computer's own, an input (by its device id,
+// or whichever the system offers) and the test signal. Files come as files.
+const DESK_SOUNDS = new Set(['system', 'mic', 'test']);
+
+function startSound(route, detail) {
+  if (!DESK_SOUNDS.has(route)) return;
+  begin(route, route === 'mic' && typeof detail === 'string' && detail ? detail : undefined);
+}
+
+// Wires the output page to the app and to its desk: the desk's actions, the output's size,
+// and the sound the page was opened to carry on with. `opening` is the view the camera
+// opened at, or null for the front view.
+function linkDesk(opening) {
+  const { run: act } = createActions({
+    ...panel.kept,
+    post: (message) => deskPort?.postMessage(message),
+    output: true,
+    log,
+    hello: () => publisher.whole(),
+    // Settings move once a frame, to the newest value sent, as messages from the network do.
+    set: (name, value) => waiting.put(`set:${name}`, () => setTo(name, value)),
+    // A setting named as a target is pressed, as a controller's pad presses it.
+    run: (target) => {
+      const to = readTarget(target);
+      if (to?.kind === 'set') nudge(to.name);
+      else run(target);
+    },
+    copyLook: () => lookText(),
+    exportBank: () => bankText(),
+    importBank: (text) => takeBank(text),
+    startSound,
+    startOrStop,
+    stop: () => end(),
+    seek: (seconds) => {
+      capture.seek(seconds);
+      showProgress();
+    },
+    nextFile: () => capture.nextFile(),
+    previousFile: () => capture.previousFile(),
+    pickInput,
+    playFiles: (files) => playFiles(picked(files)),
+    pause: () => togglePause(),
+    tap: () => tapTempo(),
+    tapOff: () => hearBeats(),
+    switch: (name, on) => Object.hasOwn(SWITCHES, name) && SWITCHES[name](on),
+    diagnostics: () => diagnostics.toggle(),
+  });
+  // A new channel comes whenever either page loads again. The old one is let go, and the
+  // desk asks for the whole state on the new one.
+  desktop.onLink((port) => {
+    deskPort?.close();
+    deskPort = port;
+    // Nothing but the whole state goes to the new desk first, in answer to its hello.
+    publisher.hold();
+    port.onmessage = (event) => {
+      // Anything but a setting is done after the settings sent before it: a slot kept
+      // straight after a setting was sent keeps that setting.
+      if (event.data?.name !== 'set') applyWaiting();
+      act(event.data);
+    };
+  });
+  // The picture is drawn at the output's size, whatever the pace asks, so a heavy look drops
+  // frames rather than changing the size that goes out. A new size brings the camera to the
+  // front view for the new shape; the first keeps the view the page opened at.
+  let size = null;
+  desktop.onFacts((facts) => {
+    publisher.put('output', { size: facts.size, name: facts.name, fps: facts.fps, projector: facts.projector, failure: facts.failure });
+    const next = facts.size;
+    if (!next || (size && next.width === size.width && next.height === size.height)) return;
+    const first = size === null;
+    size = { width: next.width, height: next.height };
+    stage.setFixedSize(size);
+    if (first && opening) stage.setView(opening);
+    else toFront();
+  });
+  // The sound the page was opened to carry on with, from a switch of mode.
+  const carried = query.get('sound');
+  if (carried === 'system') begin('system');
+  else if (carried === 'mic') begin('mic', query.get('input') || undefined);
+}
+
 // ---- wiring --------------------------------------------------------------------------
 
 // Sets every setting to the link's value, or the default under its preset and palette
@@ -1902,7 +2057,8 @@ keepBrought();
 window.addEventListener('hashchange', () => {
   openLook(decode(location.hash.slice(1)), STICKY);
 });
-toCover();
+if (OUTPUT) toWaiting();
+else toCover();
 diagnostics.toggle(query.has('debug'));
 
 const supported = navigator.mediaDevices ? navigator.mediaDevices.getSupportedConstraints() : {};
@@ -1963,13 +2119,17 @@ function start() {
   });
   panel.showBank(bank.slots(), slotOn);
   if (TAKES && prefs.get('portrait', false)) switchPortrait(true);
-  // A start that beat the graphics is already live.
-  if (onStage()) stage.goLive({ view: linkView ?? presetView(), drift: values.drift });
+  // A start that beat the graphics is already live. The output page is on stage from the
+  // start, the camera at the look's own view or the front view, holding still until there
+  // is sound to drift to.
+  const opening = linkView ?? presetView();
+  if (onStage()) stage.goLive({ view: opening, drift: !OUTPUT && values.drift });
+  if (OUTPUT) linkView = null;
 
   applyLayout();
   if (!onStage()) stage.showCover();
-  // The page opens on a full ridge.
-  fillFromDemo();
+  // The page opens on a full ridge. The output page's lies flat until there is sound.
+  if (!OUTPUT) fillFromDemo();
 
   // The first move of the camera retires the nudge and brings in the status line.
   // It also ends the camera's drift, and the setting says so.
@@ -1995,6 +2155,26 @@ function start() {
   inputKey = status.addKey('i', 'input', chooseInput);
   showSourceKeys();
 
+  // The output page gets no keys of its own: the desk takes them.
+  if (!OUTPUT) listenForKeys();
+  window.addEventListener('pointermove', status.stir);
+  window.addEventListener('pointermove', (event) => {
+    shared.pointer.value.set(event.clientX / window.innerWidth, event.clientY / window.innerHeight);
+  });
+  setInterval(showStats, 500);
+  setInterval(showProgress, 250);
+  stage.renderer.setAnimationLoop(frame);
+  // Why the desktop app did something other than was asked, such as opening here when it
+  // was left in output mode.
+  desktop?.onNotice?.((text) => status.hint(text));
+  if (OUTPUT) linkDesk(opening);
+
+  // A hook for checking the page from a console.
+  window.pulsr = { ring, ridge, stats, stage, surroundings, world, surface, ripples, things, mesh, shared, values, set, panel, sheetView, lookAhead: () => ahead, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
+}
+
+// The page's keys: each does what control/keys.js says it does.
+function listenForKeys() {
   // Shift with the left and right arrows moves through a file, and keeps moving while held.
   window.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey || !event.shiftKey || !filesUp()) return;
@@ -2084,17 +2264,4 @@ function start() {
       KEYED[name]?.(number === undefined ? undefined : Number(number));
     }
   });
-  window.addEventListener('pointermove', status.stir);
-  window.addEventListener('pointermove', (event) => {
-    shared.pointer.value.set(event.clientX / window.innerWidth, event.clientY / window.innerHeight);
-  });
-  setInterval(showStats, 500);
-  setInterval(showProgress, 250);
-  stage.renderer.setAnimationLoop(frame);
-  // Why the desktop app did something other than was asked, such as opening here when it
-  // was left in output mode.
-  desktop?.onNotice?.((text) => status.hint(text));
-
-  // A hook for checking the page from a console.
-  window.pulsr = { ring, ridge, stats, stage, surroundings, world, surface, ripples, things, mesh, shared, values, set, panel, sheetView, lookAhead: () => ahead, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
 }

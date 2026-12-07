@@ -24,6 +24,24 @@ describe('state', () => {
     pub.put('values', values); values.gain = 5; pub.flush();
     expect(sent[0].parts.values.gain).toBe(1);
   });
+  test('a held publisher sends no changes until it has sent the whole state, which carries them', () => {
+    const sent = [];
+    const pub = createPublisher((m) => sent.push(m));
+    pub.put('view', 'waiting'); pub.flush();
+    sent.length = 0;
+    // A new desk: nothing goes to it before its hello is answered.
+    pub.hold();
+    pub.put('view', 'live'); pub.put('sound', { level: 1 });
+    pub.flush(); pub.flush();
+    expect(sent).toEqual([]);
+    pub.whole();
+    expect(sent).toEqual([{ v: LINK_VERSION, kind: 'state', state: { view: 'live', sound: { level: 1 } } }]);
+    // What the whole state carried is not sent again as changes; what comes after is.
+    pub.flush();
+    expect(sent.length).toBe(1);
+    pub.put('view', 'stopped'); pub.flush();
+    expect(sent.at(-1)).toEqual({ v: LINK_VERSION, kind: 'changes', parts: { view: 'stopped' } });
+  });
   test('the desk applies whole states and changes, and ignores other versions', () => {
     const s1 = applyMessage({}, { v: LINK_VERSION, kind: 'state', state: { view: 'waiting', values: { gain: 1 } } });
     const s2 = applyMessage(s1, { v: LINK_VERSION, kind: 'changes', parts: { view: 'live' } });

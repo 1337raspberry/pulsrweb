@@ -2,6 +2,18 @@ import { db } from '../audio/capture.js';
 
 const $ = (id) => document.getElementById(id);
 
+// The live stats as text, from the counts gathered over the last `span` seconds.
+export function statsText({ paints, frames, peak, lateMs, kind, sampleRate, holdMs = 0, heardAfterMs = 0, scale = 1 }, span) {
+  return (
+    `source  ${kind}\n` +
+    `paint   ${(paints / span).toFixed(0)} fps${scale < 1 ? ` at ${Math.round(scale * 100)}% size` : ''}   analysis ${(frames / span).toFixed(0)} frames/s   ` +
+    `arriving ${lateMs.toFixed(1)} ms late\n` +
+    `input   ${db(peak)}${sampleRate ? `   ${sampleRate} Hz` : ''}` +
+    // For sound the page plays itself: when the speakers play it, and how far the picture waits.
+    (heardAfterMs > 0 ? `\nheard   ${heardAfterMs.toFixed(0)} ms after analysis   picture held ${holdMs.toFixed(0)} ms` : '')
+  );
+}
+
 // The diagnostics panel: a log, live stats, and buttons for checking a capture.
 // `onTestSignal` starts the test signal; the optional `onStart(route)` and `onStop()`
 // do the same for the share, microphone and stop buttons so the page follows along.
@@ -46,17 +58,12 @@ export function createDiagnostics({
   }
 
   // Shows the counts gathered since the last call.
-  function tick({ paints, frames, peak, lateMs, kind, sampleRate, holdMs = 0, heardAfterMs = 0, scale = 1 }) {
+  function tick(counts) {
     const now = performance.now();
     const span = (now - lastTick) / 1000;
     lastTick = now;
-    $('stats').textContent =
-      `source  ${kind}\n` +
-      `paint   ${(paints / span).toFixed(0)} fps${scale < 1 ? ` at ${Math.round(scale * 100)}% size` : ''}   analysis ${(frames / span).toFixed(0)} frames/s   ` +
-      `arriving ${lateMs.toFixed(1)} ms late\n` +
-      `input   ${db(peak)}${sampleRate ? `   ${sampleRate} Hz` : ''}` +
-      // For sound the page plays itself: when the speakers play it, and how far the picture waits.
-      (heardAfterMs > 0 ? `\nheard   ${heardAfterMs.toFixed(0)} ms after analysis   picture held ${holdMs.toFixed(0)} ms` : '');
+    $('stats').textContent = statsText(counts, span);
+    const { peak } = counts;
     $('level').style.width = `${Math.max(0, Math.min(1, 1 + (peak > 0 ? 20 * Math.log10(peak) : -90) / 60)) * 100}%`;
     refreshButtons();
   }

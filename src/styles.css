@@ -245,6 +245,10 @@ body.blackout canvas { opacity: 0; }
    is not painted at all: there the picture is blacked out by a filter, which keeps it painting. */
 [data-page="output"] canvas { transition: filter 0.15s; }
 [data-page="output"] body.blackout canvas { opacity: 1; filter: brightness(0); }
+/* Everything the output page paints goes out to other software, so nothing but the picture is
+   ever shown there: every other part of the page is put away, and the canvas never is. */
+[data-page="output"] body > :not(canvas) { display: none !important; }
+[data-page="output"] body::before, [data-page="output"] body::after { content: none !important; }
 /* Until the ridge has been handled the nudge has the floor, unless there is a hint to give. */
 body:not(.handled):not(.files) #status:not(.hold) { display: none; }
 /* With files the line is up from the start, for the seek bar, and the nudge sits above it. */
