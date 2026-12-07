@@ -8,14 +8,15 @@
 // On the systems it is offered on, the app can instead open in output mode: the page draws
 // hidden, at a fixed size, and sends its picture to other software through Syphon, while a
 // desk window holds the controls and a preview. The two pages talk to each other directly,
-// over a channel this process hands them. Which mode the app is in is kept between runs.
+// over a channel this process hands them. A projector window can show the picture full
+// screen on another display. Which mode the app is in is kept between runs.
 
-import { app, BrowserWindow, ipcMain, Menu, MessageChannelMain, net, protocol, screen, session, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, MessageChannelMain, net, powerSaveBlocker, protocol, screen, session, shell } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { offered, readMode, writeMode } from './mode.js';
-import { createOutput } from './output.js';
+import { createOutput, displaysFor } from './output.js';
 import { listenOsc } from './osc.js';
 import { DEFAULT_SIZE, sizeOf } from './sizes.js';
 import { keepTake } from './takes.js';
@@ -232,7 +233,9 @@ async function loadBridge() {
   if (!offered(process.platform)) return 'Output mode is not offered on this system, so pulsr opened in its single window';
   if (bridge) return null;
   try {
-    bridge = await import('@napolab/texture-bridge-core');
+    // The forward to the projector is apart from the rest, since it needs Electron.
+    const [core, forwarding] = await Promise.all([import('@napolab/texture-bridge-core'), import('@napolab/texture-bridge-core/electron')]);
+    bridge = { ...core, forwardSharedTexture: forwarding.forwardSharedTexture };
     return null;
   } catch (error) {
     return `Output mode could not start: the Syphon binding did not load (${error.message})`;
@@ -262,6 +265,42 @@ function link() {
   desk.webContents.postMessage('link', null, [port2]);
 }
 
+// Sends the desk `text`, why something happened or did not.
+function tellDesk(text) {
+  if (desk && !desk.isDestroyed()) desk.webContents.send('notice', text);
+}
+
+// The display the desk is on, which is never offered for the projector.
+const deskDisplay = () => (desk && !desk.isDestroyed() ? screen.getDisplayMatching(desk.getBounds()).id : null);
+// The displays the projector may be opened on.
+const projectorDisplays = () => displaysFor(screen.getAllDisplays(), deskDisplay());
+
+// Tells the desk which displays it may now offer the projector on.
+function sendDisplays() {
+  if (desk && !desk.isDestroyed()) desk.webContents.send('displays', projectorDisplays());
+}
+
+// After the desk has moved, or the displays have changed under it, as when the system moves
+// the desk off a display that has gone: a desk now on the projector's display would be
+// covered by it, so the projector closes. Then the desk is told what it may pick.
+function displaysChanged() {
+  const shown = output?.facts().projector;
+  if (shown && shown.id === deskDisplay()) {
+    output.projector(null);
+    tellDesk('The desk is now on the projector\'s display, so the projector has closed');
+    sendFacts();
+  }
+  sendDisplays();
+}
+
+// Opens the projector on the display with `id`, if it is one the desk may pick.
+function showProjector(id) {
+  const display = projectorDisplays().some((offered) => offered.id === id) && screen.getAllDisplays().find((shown) => shown.id === id);
+  if (!display) return { ok: false, why: 'that display is not offered for the projector' };
+  output.projector(display);
+  return { ok: true };
+}
+
 // The hidden output page on `url`. Throws, having made nothing, if Syphon will not start.
 function makeOutput(url) {
   const made = createOutput({
@@ -271,9 +310,26 @@ function makeOutput(url) {
     preload: PRELOAD,
     url,
     additionalArguments: startArguments(),
-    report: () => sendFacts(),
+    report: (kind) => {
+      if (kind === 'projector') tellDesk(`The projector's display has gone, so the projector has closed; the picture still goes out to Syphon`);
+      sendFacts();
+    },
     onPreview: (frame) => {
       if (desk && !desk.isDestroyed()) desk.webContents.send('preview', frame);
+    },
+    projectorUrl: `${START}projector.html`,
+    screen,
+    powerSaveBlocker,
+    // A key pressed on the projector, done as if pressed on the desk. The press was the
+    // person's own, so the desk is first given the user activation it would have had,
+    // without which it may not open its file chooser or its list of inputs.
+    onProjectorKey: (press) => {
+      if (!desk || desk.isDestroyed()) return;
+      const page = desk.webContents;
+      const hand = () => {
+        if (!page.isDestroyed()) page.send('projector:key', press);
+      };
+      page.executeJavaScript('undefined', true).then(hand, hand);
     },
   });
   output = made;
@@ -322,7 +378,10 @@ function openDesk() {
   loaded.desk = false;
   window.once('ready-to-show', () => window.show());
   keepOnPage(window);
-  window.on('moved', keepDeskPlace);
+  window.on('moved', () => {
+    keepDeskPlace();
+    displaysChanged();
+  });
   window.on('resized', keepDeskPlace);
   // Closing the desk goes back to the single window, with the look; quitting quits.
   window.on('close', (event) => {
@@ -534,16 +593,24 @@ if (first) app.whenReady().then(() => {
   ipcMain.on('output:drag', (event, pointer) => {
     if (fromDesk(event) && pointer && typeof pointer === 'object') output?.drag(pointer);
   });
-  // A new output size. The projector is chosen here too, once there is one.
+  // A new output size, or the projector opened on a display (by its id) or closed (null).
   ipcMain.handle('output:set', (event, change) => {
     if (!fromDesk(event)) return { ok: false, why: 'not allowed' };
+    if (change?.projector === null || Number.isInteger(change?.projector)) {
+      let result = { ok: true };
+      if (!output) result = { ok: false, why: 'the output is not running' };
+      else if (change.projector === null) output.projector(null);
+      else result = showProjector(change.projector);
+      sendFacts();
+      if (!result.ok) return result;
+    }
     if (typeof change?.size === 'string' && sizeOf(change.size).name === change.size) {
       const next = sizeOf(change.size);
       // Only a size Syphon has taken is kept; a refused one leaves the last that worked.
       const result = output ? output.resize(next) : { ok: true };
       if (!result.ok) {
         const why = `Syphon would not take the picture at ${next.name} (${result.why}), so it stays at ${size.name}`;
-        if (desk && !desk.isDestroyed()) desk.webContents.send('notice', why);
+        tellDesk(why);
         sendFacts();
         return { ok: false, why };
       }
@@ -553,15 +620,20 @@ if (first) app.whenReady().then(() => {
     }
     return { ok: true };
   });
-  // The displays this computer has, for the desk to offer the projector on.
-  ipcMain.handle('output:displays', (event) => (fromDesk(event) ? screen.getAllDisplays().map(({ id, label }) => ({ id, label })) : []));
-  // The hidden page made again, on the page it was opened on, after a crash or a stall.
+  // The displays the desk may offer the projector on: every one but its own.
+  ipcMain.handle('output:displays', (event) => (fromDesk(event) ? projectorDisplays() : []));
+  // Whenever a display comes, goes or changes, the desk may have been moved with it.
+  for (const change of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(change, displaysChanged);
+  // The hidden page made again, on the page it was opened on, after a crash or a stall. A
+  // projector that was open opens again on its display.
   ipcMain.handle('output:restart', (event) => {
     if (!fromDesk(event)) return { ok: false, why: 'not allowed' };
+    const projectorWas = output?.facts().projector?.id;
     stopOutput();
     let result = { ok: true };
     try {
       makeOutput(outputUrl);
+      if (projectorWas !== undefined) showProjector(projectorWas);
     } catch (error) {
       // The desk stays, says why, and can try again.
       unmade = { kind: 'sender', detail: error.message };

@@ -4,7 +4,7 @@ import { pictureBox, shareOnPicture, shareOf } from '../src/desk/letterbox.js';
 import { createDeskLink } from '../src/desk/link.js';
 import { tagText, standingText, FACTS_SILENT_MS } from '../src/desk/preview.js';
 import { routeOf, meterShare } from '../src/desk/sound.js';
-import { sizeLabel } from '../src/desk/output.js';
+import { projectorNone, sizeLabel } from '../src/desk/output.js';
 import { DESK_KEY, readDeskPrefs, writeDeskPrefs } from '../src/desk/prefs.js';
 import { PAD_PAGES, PADS_A_PAGE, padClick, padPage, padsOn } from '../src/desk/pads.js';
 import { SEEK_STEP_S, deskKey, deskKeydown } from '../src/desk/keys.js';
@@ -113,6 +113,8 @@ test('the corner tag says where the picture goes, at its real size and measured 
   expect(tagText(facts, 'syphon')).toBe('out: syphon "pulsr" 1920×1080 60 fps · projector off');
   expect(tagText({ ...facts, size: { name: '1080x1920', width: 1080, height: 1920 }, fps: 47 }, 'syphon')).toBe('out: syphon "pulsr" 1080×1920 47 fps · projector off');
   expect(tagText(null, 'syphon')).toBe('out: syphon, waiting for the app');
+  // The projector's own rate, the frames a second it shows, which can be below the rate sent.
+  expect(tagText({ ...facts, projector: { id: 2, label: 'Epson', fps: 48 } }, 'syphon')).toBe('out: syphon "pulsr" 1920×1080 60 fps · projector on "Epson" 48 fps');
 });
 
 test('the standing line has words for every failure, and for an app gone quiet', () => {
@@ -144,6 +146,12 @@ test('the sound column knows the source that is on from what the page calls it',
 
 test('the output column lists the five sizes, the portrait one last', () => {
   expect(OUTPUT_SIZES.map(sizeLabel)).toEqual(['1280×720', '1920×1080', '2560×1440', '3840×2160', '1080×1920 portrait']);
+});
+
+test('with no display but the desk\'s, the output column says the picture goes to Syphon only', () => {
+  expect(projectorNone([], 'syphon')).toBe('No other display, so the picture is going out to Syphon only.');
+  expect(projectorNone([], 'spout')).toMatch(/Spout only/);
+  expect(projectorNone([{ id: 2, label: 'Epson' }], 'syphon')).toBe('');
 });
 
 test('the desk keeps its own layout under one key, and never the page\'s prefs', () => {

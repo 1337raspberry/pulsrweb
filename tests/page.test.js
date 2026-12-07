@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { GUIDES } from '../src/ui/intro.js';
 
@@ -24,4 +24,18 @@ test('every way of sharing says the picture is unused and nothing leaves the com
   // The last step, where the share is made, has the place the words go.
   const last = page.slice(page.indexOf('id="step3"'));
   expect(last).toMatch(/id="sharenow"[^]*id="private"/);
+});
+
+// The projector shows forwarded frames and nothing else, so it loads none of the visualiser.
+test('the projector page loads nothing of the visualiser', () => {
+  const projector = readFileSync(new URL('../projector.html', import.meta.url), 'utf8');
+  expect([...projector.matchAll(/<script[^>]*src="([^"]+)"/g)].map((match) => match[1])).toEqual(['/src/projector/index.js']);
+  const folder = new URL('../src/projector/', import.meta.url);
+  const files = readdirSync(folder).filter((file) => file.endsWith('.js'));
+  expect(files).toContain('index.js');
+  for (const name of files) {
+    const source = readFileSync(new URL(name, folder), 'utf8');
+    const imports = [...source.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)'([^']+)'/g)].map((match) => match[1]);
+    for (const path of imports) expect(path, `${name} imports ${path}`).toMatch(/^\.\/[^/]+$/);
+  }
 });

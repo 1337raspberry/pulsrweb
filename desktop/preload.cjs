@@ -1,9 +1,9 @@
 // What the page can ask of the desktop app: to listen for OSC messages on a port, to stop,
 // to be handed each message that arrives, and to be told the addresses this computer has
 // on its networks, which a sender needs; to keep a recorded take; and, in output mode, what
-// the hidden output page and the desk need of each other and of the app. Loaded before the
-// page, in a world of its own; the page sees only `pulsrDesktop` below.
-const { contextBridge, ipcRenderer } = require('electron');
+// the hidden output page, the desk and the projector need of each other and of the app.
+// Loaded before the page, in a world of its own; the page sees only `pulsrDesktop` below.
+const { contextBridge, ipcRenderer, sharedTexture } = require('electron');
 
 // The message a channel to the other output-mode page arrives under, in the page's world.
 const LINK = 'pulsr:link';
@@ -12,7 +12,28 @@ const LINK = 'pulsr:link';
 // (`?output`), the desk and the projector are output mode's; the plain page is the single
 // window's.
 const here = new URL(location.href);
-const mode = here.searchParams.has('output') || here.pathname === '/desk.html' || here.pathname === '/projector.html' ? 'output' : 'single';
+const projector = here.pathname === '/projector.html';
+const mode = here.searchParams.has('output') || here.pathname === '/desk.html' || projector ? 'output' : 'single';
+
+// The projector is handed each frame of the picture as a texture shared from the output.
+// The receiver is set at once, before the page has loaded, since a frame that finds none
+// set is lost; until the page asks for them, frames are let go unseen. Each frame is the
+// page's until the promise its handler returns settles, and is then let go.
+let drawFrame = null;
+if (projector) {
+  sharedTexture.setSharedTextureReceiver(async ({ importedSharedTexture: imported }) => {
+    const frame = imported.getVideoFrame();
+    try {
+      await drawFrame?.(frame);
+    } catch (error) {
+      console.warn(`pulsr: a frame could not be shown: ${error?.message ?? error}`);
+    } finally {
+      frame.close();
+      // Let go after this turn, once nothing in it can still be using the texture.
+      setTimeout(() => imported.release(), 0);
+    }
+  });
+}
 
 // The last notice the app sent, kept for a page that asks for it after it arrived.
 let notice = null;
@@ -71,13 +92,36 @@ const api = {
   onPreview: (handler) => {
     ipcRenderer.on('preview', (_event, frame) => handler(frame));
   },
-  // Changes the output: `size` is one of the listed sizes' names, such as "1920x1080".
+  // Changes the output: `size` is one of the listed sizes' names, such as "1920x1080", and
+  // `projector` a display's id to open the projector on, or null to close it. Resolves to
+  // { ok } or { ok: false, why }.
   setOutput: ({ size, projector } = {}) => ipcRenderer.invoke('output:set', { size, projector }),
-  // Resolves to the displays this computer has: [{ id, label }].
+  // Resolves to the displays the projector may be opened on, [{ id, label }]: every one
+  // but the desk's.
   displays: () => ipcRenderer.invoke('output:displays'),
+  // `handler` is called with those displays again whenever they change.
+  onDisplays: (handler) => {
+    ipcRenderer.on('displays', (_event, displays) => handler(displays));
+  },
+  // `handler` is called with each key pressed on the projector, { key, code, shiftKey },
+  // for the desk to do as if it had been pressed there.
+  onProjectorKey: (handler) => {
+    ipcRenderer.on('projector:key', (_event, press) => handler(press));
+  },
   // Makes the hidden output page again, after it has crashed or stalled.
   restartOutput: () => ipcRenderer.invoke('output:restart'),
 };
+
+// What only the projector's page is given.
+if (projector) {
+  // `handler` is called with each frame, a VideoFrame, and returns a promise that settles
+  // once it is done with it. The VideoFrame is the page's own copy, which it closes.
+  api.onFrame = (handler) => {
+    drawFrame = handler;
+  };
+  // Tells the app how many frames a second the projector has put on its screen.
+  api.presented = (rate) => ipcRenderer.send('projector:rate', rate);
+}
 
 // The channel between the output page and the desk is a MessagePort, which cannot cross
 // from this world into the page's as an argument. So `pulsrDesktop` is put together in the

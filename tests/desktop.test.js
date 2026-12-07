@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import { MODE_FILE, offered, readMode, writeMode } from '../desktop/mode.js';
 import { listenOsc } from '../desktop/osc.js';
+import { displaysFor } from '../desktop/output.js';
 import { paintStep } from '../desktop/paint.js';
 import { DEFAULT_SIZE, OUTPUT_SIZES, sizeOf } from '../desktop/sizes.js';
 
@@ -17,6 +18,9 @@ function electron(options = {}) {
   const seen = {
     quits: 0, served: [], loaded: [], windows: [], app: {}, ipc: {}, permissions: null, displayMedia: null,
     userData: mkdtempSync(path.join(tmpdir(), 'pulsr-desktop-')), bridgeLoaded: false, senders: [], sent: [], defect: null, throwing: false, refused: options.refused ?? [], channels: [], menu: null,
+    // The displays attached, the power save blockers started, and the frames forwarded to
+    // the projector, each with the function that settles it.
+    displays: options.displays ?? [BUILT_IN], blockers: [], forwards: [],
   };
   // Events are kept by name, so that a test can fire them as Electron would.
   class Emitter {
@@ -32,6 +36,10 @@ function electron(options = {}) {
     }
     emit(name, ...args) {
       for (const handler of this.handlers[name] ?? []) handler(...args);
+    }
+    removeListener(name, handler) {
+      this.handlers[name] = (this.handlers[name] ?? []).filter((kept) => kept !== handler);
+      return this;
     }
   }
   class WebContents extends Emitter {
@@ -55,6 +63,10 @@ function electron(options = {}) {
     }
     sendInputEvent(event) {
       this.inputs.push(event);
+    }
+    executeJavaScript(code, userGesture = false) {
+      this.scripts = [...(this.scripts ?? []), { code, userGesture }];
+      return Promise.resolve();
     }
     isDestroyed() {
       return this.window.destroyed;
@@ -93,6 +105,9 @@ function electron(options = {}) {
     }
     setSize(width, height) {
       this.bounds = { ...this.bounds, width, height };
+    }
+    setAlwaysOnTop(flag, level) {
+      this.onTop = flag ? level : null;
     }
     isDestroyed() {
       return this.destroyed;
@@ -134,6 +149,10 @@ function electron(options = {}) {
     },
     getPlatform: () => 'syphon-metal',
   };
+  // The forward to the projector: pending until the test settles it.
+  const forwarding = {
+    forwardSharedTexture: (info, target) => new Promise((resolve) => seen.forwards.push({ info, target, settle: () => resolve(undefined) })),
+  };
   const module = {
     app: {
       isPackaged: packaged,
@@ -165,12 +184,21 @@ function electron(options = {}) {
       },
     },
     net: { fetch() {} },
-    powerSaveBlocker: { start: () => 1, stop() {} },
-    protocol: { registerSchemesAsPrivileged() {}, handle: (scheme) => seen.served.push(scheme) },
-    screen: {
-      getAllDisplays: () => [{ id: 1, label: 'Built-in', bounds: { x: 0, y: 0, width: 1728, height: 1117 }, workArea: { x: 0, y: 25, width: 1728, height: 1092 } }],
-      on() {},
+    powerSaveBlocker: {
+      start: (type) => {
+        seen.blockers.push({ type, stopped: false });
+        return seen.blockers.length;
+      },
+      stop: (id) => {
+        seen.blockers[id - 1].stopped = true;
+      },
     },
+    protocol: { registerSchemesAsPrivileged() {}, handle: (scheme) => seen.served.push(scheme) },
+    screen: Object.assign(new Emitter(), {
+      getAllDisplays: () => seen.displays,
+      // The display a window is on: the one holding its top left corner, or the first.
+      getDisplayMatching: ({ x, y }) => seen.displays.find(({ bounds: b }) => x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height) ?? seen.displays[0],
+    }),
     session: {
       defaultSession: {
         setPermissionRequestHandler: (handler) => {
@@ -183,8 +211,13 @@ function electron(options = {}) {
     },
     shell: { openExternal() {} },
   };
-  return { module, seen, binding };
+  seen.screen = module.screen;
+  return { module, seen, binding, forwarding };
 }
+
+// The displays the stand-ins can have attached: the computer's own, and a projector beside it.
+const BUILT_IN = { id: 1, label: 'Built-in', bounds: { x: 0, y: 0, width: 1728, height: 1117 }, workArea: { x: 0, y: 25, width: 1728, height: 1092 } };
+const BESIDE = { id: 2, label: 'Projector', bounds: { x: 1728, y: 0, width: 1920, height: 1080 }, workArea: { x: 1728, y: 0, width: 1920, height: 1080 } };
 
 // The system the tests run on, put back after each test that stood in another.
 const HOST = Object.getOwnPropertyDescriptor(process, 'platform');
@@ -193,7 +226,7 @@ const HOST = Object.getOwnPropertyDescriptor(process, 'platform');
 // `mode` is written into the mode file first, and `platform` is the system it runs on, held
 // until the test ends, since the app reads it again at each switch of mode.
 async function start(options = {}, argv = []) {
-  const { module, seen, binding } = electron(options);
+  const { module, seen, binding, forwarding } = electron(options);
   if (options.mode) writeFileSync(path.join(seen.userData, MODE_FILE), JSON.stringify({ mode: options.mode, size: options.size }));
   vi.resetModules();
   vi.doMock('electron', () => module);
@@ -202,6 +235,7 @@ async function start(options = {}, argv = []) {
     if (options.bridge === 'throws') throw new Error('the binding is missing');
     return binding;
   });
+  vi.doMock('@napolab/texture-bridge-core/electron', () => forwarding);
   const before = process.argv;
   process.argv = [...before, ...argv];
   if (options.platform) Object.defineProperty(process, 'platform', { ...HOST, value: options.platform });
@@ -219,6 +253,7 @@ afterEach(() => {
   Object.defineProperty(process, 'platform', HOST);
   vi.doUnmock('electron');
   vi.doUnmock('@napolab/texture-bridge-core');
+  vi.doUnmock('@napolab/texture-bridge-core/electron');
   vi.useRealTimers();
 });
 
@@ -765,4 +800,132 @@ test('a kept size Syphon now refuses opens output mode at the default size inste
   expect(readMode(seen.userData)).toMatchObject({ mode: 'output', size: '1920x1080' });
   desk.webContents.emit('did-finish-load');
   expect(sentOn(desk, 'notice').at(-1)).toMatch(/3840x2160/);
+});
+
+test('the projector is never offered on the desk\'s own display', () => {
+  const all = [{ id: 1, label: 'Built-in' }, { id: 2, label: 'Projector' }];
+  expect(displaysFor(all, 1)).toEqual([{ id: 2, label: 'Projector' }]);
+  expect(displaysFor([all[0]], 1)).toEqual([]);
+});
+
+// Output mode with a projector beside the computer's own display, the projector open on it.
+async function withProjector() {
+  const seen = await start({ mode: 'output', platform: 'darwin', displays: [BUILT_IN, BESIDE] });
+  const [output, desk] = seen.windows;
+  const fromTheDesk = from(desk, `${PAGE}desk.html`);
+  expect(await seen.ipc['output:displays'](fromTheDesk)).toEqual([{ id: 2, label: 'Projector' }]);
+  expect(await seen.ipc['output:set'](fromTheDesk, { projector: 2 })).toEqual({ ok: true });
+  const projector = seen.windows.at(-1);
+  return { seen, output, desk, projector, fromTheDesk };
+}
+
+test('the projector opens full screen on the display picked, and keeps the computer awake while open', async () => {
+  const { seen, desk, projector, fromTheDesk } = await withProjector();
+  expect(seen.loaded.at(-1)).toBe(`${PAGE}projector.html`);
+  expect(projector.options).toMatchObject({ ...BESIDE.bounds, frame: false });
+  expect(projector.onTop).toBe('screen-saver');
+  expect(seen.blockers).toEqual([{ type: 'prevent-display-sleep', stopped: false }]);
+  expect(sentOn(desk, 'facts').at(-1).projector).toEqual({ id: 2, label: 'Projector', fps: 0 });
+  // The desk's own display is never taken, and off closes it.
+  expect((await seen.ipc['output:set'](fromTheDesk, { projector: 1 })).ok).toBe(false);
+  expect(await seen.ipc['output:set'](fromTheDesk, { projector: null })).toEqual({ ok: true });
+  expect(projector.destroyed).toBe(true);
+  expect(seen.blockers[0].stopped).toBe(true);
+  expect(sentOn(desk, 'facts').at(-1).projector).toBe(null);
+});
+
+test('a restart opens the projector again, and a desk moved onto its display closes it', async () => {
+  const { seen, desk, projector, fromTheDesk } = await withProjector();
+  expect(await seen.ipc['output:restart'](fromTheDesk)).toEqual({ ok: true });
+  expect(projector.destroyed).toBe(true);
+  const again = seen.windows.at(-1);
+  expect([again.destroyed, seen.loaded.at(-1), seen.blockers.map((b) => b.stopped)]).toEqual([false, `${PAGE}projector.html`, [true, false]]);
+  desk.bounds = { ...desk.bounds, x: BESIDE.bounds.x + 100 };
+  desk.emit('moved');
+  expect(again.destroyed).toBe(true);
+  expect(sentOn(desk, 'notice').at(-1)).toMatch(/projector's display/);
+  // From there, the computer's own display is the one offered.
+  expect(sentOn(desk, 'displays').at(-1)).toEqual([{ id: 1, label: 'Built-in' }]);
+});
+
+test('frames go to the projector once it has loaded, never more than two at a time, and it says how many it shows', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  const { seen, output, desk, projector } = await withProjector();
+  const paint = () => output.webContents.emit('paint', { texture: { textureInfo: { codedSize: { width: 1920, height: 1080 } }, release() {} } });
+  paint();
+  expect(seen.forwards.length).toBe(0);
+  projector.webContents.emit('did-finish-load');
+  paint();
+  paint();
+  paint();
+  // The third waits on neither of the first two, so it is skipped: the projector skips ahead.
+  expect(seen.forwards.map(({ target }) => target)).toEqual([projector.webContents, projector.webContents]);
+  expect(seen.sent.length).toBe(4);
+  seen.forwards[0].settle();
+  await pause(0);
+  paint();
+  expect(seen.forwards.length).toBe(3);
+  // The rate the projector presents reaches the desk with the facts.
+  projector.webContents.emit('ipc-message', {}, 'projector:rate', 58);
+  vi.advanceTimersByTime(1000);
+  expect(sentOn(desk, 'facts').at(-1).projector).toEqual({ id: 2, label: 'Projector', fps: 58 });
+});
+
+test('keys pressed on the projector go to the desk, and shortcuts stay the app\'s', async () => {
+  const { desk, projector } = await withProjector();
+  const press = (input) => {
+    const event = { prevented: false, preventDefault() { this.prevented = true; } };
+    projector.webContents.emit('before-input-event', event, { type: 'keyDown', isAutoRepeat: false, shift: false, meta: false, control: false, alt: false, ...input });
+    return event.prevented;
+  };
+  expect(press({ key: 'R', code: 'KeyR', shift: true })).toBe(true);
+  expect(press({ key: 'Escape', code: 'Escape' })).toBe(true);
+  // A key held down and a key let go are not passed on, nor kept by the projector's page;
+  // a shortcut such as cmd+W is the app's.
+  expect(press({ key: 'r', code: 'KeyR', isAutoRepeat: true })).toBe(true);
+  expect(press({ key: 'r', code: 'KeyR', type: 'keyUp' })).toBe(true);
+  expect(press({ key: 'w', code: 'KeyW', meta: true })).toBe(false);
+  await pause(0);
+  // Each press reaches the desk as the person's own act, so that it may open a file chooser.
+  expect(desk.webContents.scripts.map(({ userGesture }) => userGesture)).toEqual([true, true]);
+  expect(sentOn(desk, 'projector:key')).toEqual([{ key: 'R', code: 'KeyR', shiftKey: true }, { key: 'Escape', code: 'Escape', shiftKey: false }]);
+});
+
+test('unplugging the projector\'s display closes it, tells the desk, and the output carries on', async () => {
+  const { seen, output, desk, projector } = await withProjector();
+  // Another display going leaves it be.
+  seen.screen.emit('display-removed', {}, { id: 3 });
+  expect(projector.destroyed).toBe(false);
+  seen.displays = [BUILT_IN];
+  seen.screen.emit('display-removed', {}, BESIDE);
+  expect(projector.destroyed).toBe(true);
+  expect(sentOn(desk, 'notice').at(-1)).toMatch(/projector.*display/i);
+  expect(sentOn(desk, 'facts').at(-1)).toMatchObject({ projector: null, failure: null });
+  expect(output.destroyed).toBe(false);
+  expect(seen.senders[0].stopped).toBe(false);
+  expect(seen.blockers[0].stopped).toBe(true);
+  // The desk is told what it may pick from now: nothing.
+  expect(sentOn(desk, 'displays').at(-1)).toEqual([]);
+});
+
+test('a desk the system moves onto the projector\'s display, when its own goes or changes, closes the projector', async () => {
+  for (const change of ['display-removed', 'display-metrics-changed', 'display-added']) {
+    const { seen, output, desk, projector } = await withProjector();
+    // The desk's own display goes, or the displays are rearranged, and the desk is put on the projector's.
+    desk.bounds = { ...desk.bounds, x: BESIDE.bounds.x + 100 };
+    if (change === 'display-removed') seen.displays = [BESIDE];
+    seen.screen.emit(change, {}, change === 'display-removed' ? BUILT_IN : BESIDE);
+    expect(projector.destroyed, change).toBe(true);
+    expect(sentOn(desk, 'notice').at(-1), change).toMatch(/projector's display/);
+    expect(sentOn(desk, 'facts').at(-1).projector, change).toBe(null);
+    expect(seen.blockers[0].stopped, change).toBe(true);
+    expect(output.destroyed, change).toBe(false);
+    expect(sentOn(desk, 'displays').at(-1), change).toEqual(change === 'display-removed' ? [] : [{ id: 1, label: 'Built-in' }]);
+  }
+});
+
+test('leaving output mode closes the projector before the sender stops', async () => {
+  const { seen, output, projector } = await withProjector();
+  await seen.ipc['mode:switch'](from(output, `${PAGE}?output`), { mode: 'single', fragment: '', sound: null });
+  expect([projector.destroyed, output.destroyed, seen.senders[0].stopped, seen.blockers[0].stopped]).toEqual([true, true, true, true]);
 });

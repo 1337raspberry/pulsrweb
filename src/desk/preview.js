@@ -17,15 +17,18 @@ const $ = (id) => document.getElementById(id);
 // What the picture goes out through on this system: Syphon on a Mac, Spout on Windows.
 export const senderKind = (userAgent = '') => (/Windows/.test(userAgent) ? 'spout' : 'syphon');
 
-const named = (sender) => (sender === 'spout' ? 'Spout' : 'Syphon');
+// The sender's name as it is written in a sentence.
+export const senderName = (sender) => (sender === 'spout' ? 'Spout' : 'Syphon');
 
+// The projector as the tag says it, with the frames a second it puts on its screen.
 function projectorText(projector) {
   if (!projector) return 'projector off';
-  const label = typeof projector === 'string' ? projector : projector.label;
-  return label ? `projector on "${label}"` : 'projector on';
+  const on = projector.label ? `projector on "${projector.label}"` : 'projector on';
+  return Number.isFinite(projector.fps) ? `${on} ${projector.fps} fps` : on;
 }
 
-// The corner tag, from the app's facts: { size, name, fps, projector }, or null before any.
+// The corner tag, from the app's facts: { size, name, fps, projector }, or null before
+// any. `projector` is null, or { id, label, fps } with the rate it shows frames at.
 export function tagText(facts, sender) {
   if (!facts?.size) return `out: ${sender}, waiting for the app`;
   return `out: ${sender} "${facts.name}" ${facts.size.width}×${facts.size.height} ${facts.fps} fps · ${projectorText(facts.projector)}`;
@@ -37,8 +40,8 @@ export function standingText({ failure, silent = false, sender = 'syphon' }) {
   if (failure) {
     const why = failure.detail ? ` (${failure.detail})` : '';
     const words = {
-      binding: `${named(sender)} could not be loaded${why}`,
-      sender: `${named(sender)} would not take the picture${why}`,
+      binding: `${senderName(sender)} could not be loaded${why}`,
+      sender: `${senderName(sender)} would not take the picture${why}`,
       crashed: `The output page has crashed${why}`,
       stalled: `The output page has stopped drawing${why}`,
       dropping: `Every frame is being dropped${why}`,

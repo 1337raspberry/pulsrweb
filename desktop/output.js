@@ -6,6 +6,10 @@
 // It also gives the desk a small copy of each frame to show (the sender's own preview,
 // made on the GPU beside the send), turns the hidden page's camera from the desk's
 // pointer, and says when the picture stops going out.
+//
+// The picture can also be shown on a projector: a window of its own, full screen on
+// another display, that is handed each full-size frame as a texture and shows nothing
+// else. Keys pressed on it are passed to the desk.
 
 import { paintStep } from './paint.js';
 
@@ -24,25 +28,45 @@ export const FIRST_FRAME_MS = 10000;
 export const CHECK_MS = 250;
 // Milliseconds over which the frame rate is measured.
 export const RATE_MS = 1000;
+// The most frames forwarded to the projector that may be pending at once. A frame that
+// comes while that many are still on their way is not forwarded, so a projector that
+// stalls skips ahead to a newer frame instead of piling them up, each holding a texture.
+export const FORWARDS_IN_FLIGHT = 2;
+// The level the projector's window is kept at: above the menu bar and the Dock of its
+// display, so that it fills the whole screen.
+const PROJECTOR_LEVEL = 'screen-saver';
 
 // The mouse buttons, by the number a pointer event gives them.
 const BUTTONS = ['left', 'middle', 'right'];
 // Failures that last until a frame goes out again; any other is replaced by a newer one.
 const LASTING = new Set(['crashed', 'sender']);
 
-// `bridge` is the loaded binding; `size` is a listed output size; `url` is the page to
-// show; `preload` the script it runs with, and `additionalArguments` what that script is
-// told. `report(kind, detail)` hears of each failure as it starts, with these kinds:
+// The displays a projector may be opened on: every one of `all` (Electron's displays) but
+// the one the desk is on, so that the projector, full screen, never covers the desk.
+export function displaysFor(all, deskDisplayId) {
+  return all.filter(({ id }) => id !== deskDisplayId).map(({ id, label }) => ({ id, label }));
+}
+
+// `bridge` is the loaded binding, with `forwardSharedTexture` for the projector; `size` is
+// a listed output size; `url` is the page to show; `preload` the script it and the
+// projector run with, and `additionalArguments` what that script is told. `projectorUrl`
+// is the projector's page, `screen` and `powerSaveBlocker` Electron's, and
+// `onProjectorKey({ key, code, shiftKey })` is handed each key pressed on the projector.
+// `report(kind, detail)` hears of each failure as it starts, with these kinds:
 // - 'sender': Syphon would not take a frame;
 // - 'crashed': the hidden page's renderer has gone;
 // - 'stalled': no frame for more than STALL_MS;
 // - 'dropping': frames arrive but none goes out, with the binding's reasons;
-// - 'resumed': frames are going out again.
+// - 'resumed': frames are going out again;
+// - 'projector': the projector has closed of itself, with why ('display gone').
 // `onPreview({ width, height, data })` is handed each preview, tightly packed RGBA.
 //
 // Throws, having made nothing, when a sender cannot be made.
-export function createOutput({ BrowserWindow, bridge, size, preload, url, report, onPreview, additionalArguments = [] }) {
-  const { TextureSender, sendTextureFromPaintEvent } = bridge;
+export function createOutput({
+  BrowserWindow, bridge, size, preload, url, report, onPreview, additionalArguments = [],
+  projectorUrl, screen, powerSaveBlocker, onProjectorKey,
+}) {
+  const { TextureSender, sendTextureFromPaintEvent, forwardSharedTexture } = bridge;
   let failure = null;
   // What has arrived and what has gone out since the frame rate was last measured.
   let arrived = 0;
@@ -56,6 +80,10 @@ export function createOutput({ BrowserWindow, bridge, size, preload, url, report
   let loadedAt = null;
   // The mouse button held down in a drag from the desk.
   let held = null;
+  // The projector while it is open: its window, the display it is on, its power save
+  // blocker, the forwards to it still pending, whether its page has loaded, and the frames
+  // a second it last said it presented.
+  let projector = null;
 
   function fail(kind, detail = '') {
     if (failure?.kind === kind || LASTING.has(failure?.kind)) return;
@@ -100,12 +128,23 @@ export function createOutput({ BrowserWindow, bridge, size, preload, url, report
     };
   }
 
+  // Hands the frame on to the projector, unless too many are already on their way. The
+  // texture is imported before this returns, so it may be released straight after.
+  function forward(info) {
+    const shown = projector;
+    if (!shown?.ready || shown.pending >= FORWARDS_IN_FLIGHT) return;
+    shown.pending += 1;
+    forwardSharedTexture(info, shown.window.webContents).finally(() => {
+      shown.pending -= 1;
+    });
+  }
+
   let sinks = null;
   let sender = makeSender(size);
   sinks = {
     stopped: false,
     size,
-    projector: null,
+    projector: forward,
     sender,
     // The preview is made by the sender, in the same GPU work as the send: nothing more to
     // do for it here.
@@ -163,8 +202,89 @@ export function createOutput({ BrowserWindow, bridge, size, preload, url, report
 
   window.loadURL(url);
 
+  // What the projector holds is let go once its window has gone, however it went.
+  function forget(shown) {
+    if (shown.blocker !== null) powerSaveBlocker.stop(shown.blocker);
+    shown.blocker = null;
+    if (projector === shown) projector = null;
+  }
+
+  function closeProjector() {
+    const shown = projector;
+    if (!shown) return;
+    if (!shown.window.isDestroyed()) shown.window.destroy();
+    forget(shown);
+  }
+
+  // A display that goes away takes its projector with it; the output carries on.
+  const removed = (_event, display) => {
+    if (!projector || display?.id !== projector.display.id) return;
+    closeProjector();
+    report?.('projector', 'display gone');
+  };
+  screen?.on('display-removed', removed);
+
+  // The projector, full screen on `display` (one of Electron's), in place of any that is open.
+  function openProjector(display) {
+    closeProjector();
+    const { x, y, width, height } = display.bounds;
+    const shownWindow = new BrowserWindow({
+      x,
+      y,
+      width,
+      height,
+      frame: false,
+      hasShadow: false,
+      enableLargerThanScreen: true,
+      show: false,
+      title: `${NAME} projector`,
+      backgroundColor: '#000000',
+      webPreferences: { preload, backgroundThrottling: false, additionalArguments },
+    });
+    // A borderless window over the whole display rather than macOS's own full screen, which
+    // gives the window a space of its own and, where displays share their spaces, blanks
+    // every other display, the desk's among them.
+    shownWindow.setAlwaysOnTop(true, PROJECTOR_LEVEL);
+    const shown = {
+      window: shownWindow,
+      display: { id: display.id, label: display.label },
+      blocker: powerSaveBlocker.start('prevent-display-sleep'),
+      pending: 0,
+      ready: false,
+      fps: 0,
+    };
+    projector = shown;
+    const contents = shownWindow.webContents;
+    // Frames are forwarded only once the page is there to take them.
+    contents.on('did-finish-load', () => {
+      shown.ready = true;
+    });
+    // The projector takes no keys of its own: each press goes to the desk, once, however
+    // long it is held. Shortcuts with a modifier stay the app's, so that cmd+W closes it.
+    contents.on('before-input-event', (event, input) => {
+      if (input.meta || input.control || input.alt) return;
+      event.preventDefault();
+      if (input.type !== 'keyDown' || input.isAutoRepeat) return;
+      onProjectorKey?.({ key: input.key, code: input.code, shiftKey: input.shift });
+    });
+    // How many frames a second the projector put on its screen.
+    contents.on('ipc-message', (_event, channel, rate) => {
+      if (channel === 'projector:rate' && Number.isFinite(rate) && rate >= 0) shown.fps = Math.round(rate);
+    });
+    shownWindow.on('closed', () => forget(shown));
+    shownWindow.once('ready-to-show', () => shownWindow.show());
+    shownWindow.loadURL(projectorUrl);
+  }
+
   return {
     window,
+
+    // Opens the projector on `display`, one of Electron's displays, or closes it for null.
+    projector(display) {
+      if (sinks.stopped) return;
+      if (display) openProjector(display);
+      else closeProjector();
+    },
 
     // Sends at `next` from now on: a new sender, the window at the new size, and paints at
     // the old one let go. Resolves to { ok }, or { ok: false, why } where a sender cannot be
@@ -214,17 +334,19 @@ export function createOutput({ BrowserWindow, bridge, size, preload, url, report
         size: { name: sinks.size.name, width: sinks.size.width, height: sinks.size.height },
         name: NAME,
         fps,
-        projector: null,
+        projector: projector ? { ...projector.display, fps: projector.fps } : null,
         failure,
       };
     },
 
     // In this order, so that nothing reaches a stopped sender: no more frames are taken,
-    // the page goes, then the sender.
+    // the projector and the page go, then the sender.
     stop() {
       if (sinks.stopped) return;
       sinks.stopped = true;
       clearInterval(checking);
+      screen?.removeListener('display-removed', removed);
+      closeProjector();
       if (!window.isDestroyed()) window.destroy();
       sender.native.stop();
     },

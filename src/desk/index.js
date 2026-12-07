@@ -94,6 +94,7 @@ function start() {
     for (const column of columns) column.facts?.(facts);
   });
   desktop.onNotice((text) => notices.notice(text));
+  desktop.onProjectorKey?.((press) => pressKey(press));
 
   keepScroll(prefs);
   takeKeys(link, control.list);
