@@ -121,9 +121,18 @@
       <input type="file" id="bank-picker" accept=".json,application/json" hidden>
     </section>
   </div>
-  <div id="look-column" class="column" aria-label="the look" tabindex="-1"></div>
-  <div id="motion-column" class="column" aria-label="music and motion"></div>
-  <div id="camera-column" class="column" aria-label="shape and camera"></div>
+  <div id="look-column" class="column settings" aria-labelledby="look-title" tabindex="-1">
+    <h2 id="look-title">the look</h2>
+    <div id="look-pane"></div>
+  </div>
+  <div id="motion-column" class="column settings" aria-labelledby="motion-title">
+    <h2 id="motion-title">music and motion</h2>
+    <div id="motion-pane"></div>
+  </div>
+  <div id="camera-column" class="column settings" aria-labelledby="camera-title">
+    <h2 id="camera-title">shape and camera</h2>
+    <div id="camera-pane"></div>
+  </div>
 
   <p id="notices" role="status"></p>
 </main>

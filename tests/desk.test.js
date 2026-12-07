@@ -10,6 +10,8 @@ import { PAD_PAGES, PADS_A_PAGE, padClick, padPage, padsOn } from '../src/desk/p
 import { SEEK_STEP_S, deskKey, deskKeydown } from '../src/desk/keys.js';
 import { tempoText } from '../src/desk/show.js';
 import { oscWhere } from '../src/desk/control.js';
+import { deskColumns } from '../src/desk/settings.js';
+import { SETTINGS } from '../src/settings.js';
 import { LINK_VERSION } from '../src/link/state.js';
 import { OUTPUT_SIZES } from '../desktop/sizes.js';
 
@@ -313,4 +315,11 @@ test('a double click names a pad and puts its slot on once', () => {
   expect(padClick({ detail: 1, inName: true })).toBeNull();
   expect(padClick({ detail: 0 })).toBe('load');
   expect(padClick()).toBe('load');
+});
+
+test('the desk shows every setting once, except the cover\'s and the made-up signal\'s', () => {
+  const shown = Object.values(deskColumns()).flat();
+  const expected = SETTINGS.filter((s) => s.folder !== 'cover' && !s.name.startsWith('demo')).map((s) => s.name);
+  expect([...shown].sort()).toEqual([...expected].sort());
+  expect(new Set(shown).size).toBe(shown.length);
 });

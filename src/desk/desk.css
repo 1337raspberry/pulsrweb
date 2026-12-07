@@ -148,3 +148,35 @@ label.row input[type="number"] { flex: none; }
   #list th { width: 1%; padding-right: 3ch; font-weight: 700; white-space: nowrap; }
   #list footer { opacity: 1; }
 }
+
+/* The settings columns: a tweakpane pane in each, in the desk's colours, as the single
+   window's options are in the page's. A heading in a list is a choice that cannot be picked. */
+.settings {
+  --tp-base-background-color: transparent;
+  --tp-base-shadow-color: transparent;
+  --tp-base-border-radius: 0;
+  --tp-base-font-family: var(--mono);
+  --tp-blade-border-radius: 0;
+  --tp-blade-value-width: 58%;
+  --tp-button-background-color: color-mix(in srgb, var(--text) 12%, transparent);
+  --tp-button-background-color-hover: color-mix(in srgb, var(--c1) 30%, transparent);
+  --tp-button-background-color-focus: color-mix(in srgb, var(--c1) 30%, transparent);
+  --tp-button-background-color-active: color-mix(in srgb, var(--c1) 45%, transparent);
+  --tp-button-foreground-color: var(--text);
+  --tp-container-background-color: color-mix(in srgb, var(--text) 6%, transparent);
+  --tp-container-background-color-hover: color-mix(in srgb, var(--text) 12%, transparent);
+  --tp-container-background-color-focus: color-mix(in srgb, var(--text) 12%, transparent);
+  --tp-container-background-color-active: color-mix(in srgb, var(--text) 18%, transparent);
+  --tp-container-foreground-color: var(--text);
+  --tp-input-background-color: color-mix(in srgb, var(--text) 8%, transparent);
+  --tp-input-background-color-hover: color-mix(in srgb, var(--text) 14%, transparent);
+  --tp-input-background-color-focus: color-mix(in srgb, var(--text) 14%, transparent);
+  --tp-input-background-color-active: color-mix(in srgb, var(--text) 20%, transparent);
+  --tp-input-foreground-color: var(--c1);
+  --tp-label-foreground-color: color-mix(in srgb, var(--text) 75%, transparent);
+  --tp-groove-foreground-color: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.settings:focus { outline: none; }
+.settings select :is(option, optgroup) { background-color: var(--background); color: var(--text); }
+.settings select option:disabled { color: color-mix(in srgb, var(--text) 55%, transparent); }
+.settings .explained { cursor: help; }

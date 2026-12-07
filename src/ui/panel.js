@@ -8,11 +8,9 @@ import { SETTINGS, allowed, inUse } from '../settings.js';
 import { LOCKS } from '../roll.js';
 import { AUTO_EVERY, AUTO_MODES, AUTO_UNITS } from '../auto.js';
 import { targets } from '../control/targets.js';
+import { bindSetting } from './rows.js';
 
 const FOLDERS = ['music reactivity', 'motion', 'shape', 'depth', 'camera'];
-// A heading in a list of choices, over the group named `label`: a choice that cannot be
-// picked. Its value is one no setting has.
-const heading = (label, n) => ({ text: `──── ${label} ────`, value: `\u0000heading ${n}` });
 // How long the copy button shows what happened, in ms.
 const COPIED_MS = 2000;
 const COLOURS = SETTINGS.find((s) => s.name === 'colours');
@@ -90,39 +88,9 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
   }
 
   // `only`, if given, is the choices to offer in place of the setting's own.
-  function bind(parent, s, index, only = null) {
-    const params = { label: s.label, index };
-    if (s.kind === 'number') Object.assign(params, { min: s.min, max: s.max, step: s.step });
-    const choices = only ?? s.choices ?? s.choicesFor?.(model.palette);
-    const option = (c) => ({ text: c, value: c });
-    // A setting whose choices are in groups has each group under its heading, after any
-    // choice that is in no group. A group none of whose choices are offered is left out.
-    const groups = s.groups ?? [];
-    const grouped = new Set(groups.flatMap((group) => group.choices));
-    const options = (choices ?? []).filter((c) => !grouped.has(c)).map(option);
-    // Which of the options are headings, by number.
-    const headings = [];
-    groups.forEach((group, n) => {
-      const offered = group.choices.filter((c) => choices.includes(c));
-      if (offered.length === 0) return;
-      headings.push(options.length);
-      options.push(heading(group.label, n), ...offered.map(option));
-    });
-    if (choices) params.options = options;
-    const binding = parent.addBinding(model, s.name, params).on('change', (event) => {
-      if (!refreshing) onChange(s.name, event.value);
-    });
-    if (choices) pickable(binding.element, s.name, headings);
-    explain(binding.element, s.kind === 'number' ? [s.help, 'right click the name to put it back as the look had it'].filter(Boolean).join('. ') : s.help);
-    // A right click on a slider's name puts it back as the look that is on brought it.
-    if (s.kind === 'number') {
-      binding.element.querySelector('.tp-lblv_l')?.addEventListener('contextmenu', (event) => {
-        event.preventDefault();
-        onPutBack(s.name);
-      });
-    }
-    return binding;
-  }
+  const bind = (parent, s, index, only = null) => bindSetting(parent, model, s, {
+    index, only, onChange, onPutBack, isRefreshing: () => refreshing, explain, pickable,
+  });
 
   const basics = SETTINGS.filter((s) => s.group === 'basic');
   const bindings = new Map(basics.map((s) => [s.name, bind(pane, s)]));

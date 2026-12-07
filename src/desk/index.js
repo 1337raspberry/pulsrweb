@@ -21,6 +21,7 @@ import { createOutput } from './output.js';
 import { createShow } from './show.js';
 import { createControl } from './control.js';
 import { createPads } from './pads.js';
+import { createSettings } from './settings.js';
 import { deskKeydown } from './keys.js';
 import { readDeskPrefs, writeDeskPrefs } from './prefs.js';
 
@@ -65,7 +66,7 @@ function start() {
   const context = { link, desktop, sender, prefs };
   const preview = createPreview(context);
   const control = createControl(context);
-  const columns = [notices, createSound(context), createOutput(context), createShow(context), control, createPads(context)];
+  const columns = [notices, createSound(context), createOutput(context), createShow(context), control, createPads(context), createSettings(context)];
 
   // The state loop: changes are gathered as they arrive and shown once a frame.
   let changed = new Set();
