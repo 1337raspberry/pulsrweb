@@ -743,6 +743,46 @@ test('a restart makes the hidden page again on its own page, and links it to the
   expect(seen.sent.length).toBe(0);
 });
 
+test('a restart after a crash opens the output on the look and sound it last kept, not the first', async () => {
+  const seen = await start({ mode: 'output', platform: 'darwin' });
+  const [output, desk] = seen.windows;
+  const fromOutput = from(output, `${PAGE}?output`);
+  const fromDesk = from(desk, `${PAGE}desk.html`);
+  seen.ipc['output:look'](fromOutput, { fragment: 'preset=moon', sound: { route: 'mic', input: 'line 2' } });
+  seen.ipc['output:look'](fromOutput, { fragment: 'preset=sea&view=1.00,2.00,3.00,0.00,0.00,0.00', sound: { route: 'test' } });
+  // Only the hidden page is heard, and only with a look it could have written.
+  seen.ipc['output:look'](fromDesk, { fragment: 'preset=vapor', sound: null });
+  seen.ipc['output:look'](fromOutput, { fragment: 'x'.repeat(70000), sound: null });
+  seen.ipc['output:look'](fromOutput, { fragment: 42, sound: null });
+  seen.ipc['output:look'](fromOutput, null);
+  output.webContents.emit('render-process-gone', {}, { reason: 'crashed' });
+  expect(await seen.ipc['output:restart'](fromDesk)).toEqual({ ok: true });
+  expect(seen.loaded.at(-1)).toBe(`${PAGE}?output&sound=test#preset=sea&view=1.00,2.00,3.00,0.00,0.00,0.00`);
+
+  // The page that has gone is not heard; the new one is. Files are not carried: they have
+  // to be picked again.
+  const again = seen.windows.at(-1);
+  seen.ipc['output:look'](fromOutput, { fragment: 'preset=vapor', sound: null });
+  seen.ipc['output:look'](from(again, `${PAGE}?output`), { fragment: 'preset=hills', sound: { route: 'files' } });
+  await seen.ipc['output:restart'](fromDesk);
+  expect(seen.loaded.at(-1)).toBe(`${PAGE}?output#preset=hills`);
+});
+
+test('a restart with nothing kept yet opens the output on the look and sound the mode started with', async () => {
+  const seen = await start({ platform: 'darwin' });
+  const single = seen.windows[0];
+  await seen.ipc['mode:switch'](from(single, PAGE), { mode: 'output', fragment: 'preset=hallway', sound: { route: 'mic', input: 'line 2' } });
+  const desk = seen.windows.at(-1);
+  expect(await seen.ipc['output:restart'](from(desk, `${PAGE}desk.html`))).toEqual({ ok: true });
+  expect(seen.loaded.at(-1)).toBe(`${PAGE}?output&sound=mic&input=line%202#preset=hallway`);
+  // The test signal is no sound to carry across a switch of mode, only across a restart.
+  desk.emit('close', { preventDefault() {} });
+  const output = seen.windows.at(-1);
+  await seen.ipc['mode:switch'](from(output, `${PAGE}?output`), { mode: 'single', fragment: '', sound: null });
+  await seen.ipc['mode:switch'](from(seen.windows.at(-1), PAGE), { mode: 'output', fragment: 'preset=sea', sound: { route: 'test' } });
+  expect(seen.loaded.at(-2)).toBe(`${PAGE}?output#preset=sea`);
+});
+
 test('a sink that fails again after working again is reported again', () => {
   const reports = [];
   let broken = true;

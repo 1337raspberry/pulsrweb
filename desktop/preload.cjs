@@ -110,6 +110,9 @@ const api = {
   },
   // Makes the hidden output page again, after it has crashed or stalled.
   restartOutput: () => ipcRenderer.invoke('output:restart'),
+  // From the output page: the look, as a link's fragment, and the sound it would carry
+  // across a switch of mode (or the test signal), for a restart after a crash to open on.
+  keepLook: ({ fragment = '', sound = null } = {}) => ipcRenderer.send('output:look', { fragment, sound }),
 };
 
 // What only the projector's page is given.

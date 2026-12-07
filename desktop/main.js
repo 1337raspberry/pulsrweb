@@ -143,8 +143,9 @@ let single = null;
 let output = null;
 let desk = null;
 let size = sizeOf();
-// The page the output window was opened on, to open it on again after a restart.
-let outputUrl = null;
+// The look and sound the hidden page is to be opened on again after a restart: those output
+// mode started with, then the latest the page has reported keeping.
+let outputLook = { fragment: '', sound: null };
 // Whether each of output mode's pages has finished loading, for handing them the channel.
 const loaded = { output: false, desk: false };
 // The binding, once it has been loaded, and the facts timer while output mode is on.
@@ -227,6 +228,7 @@ function openSingle({ fragment = '', notice = '' } = {}) {
 function outputAddress({ fragment = '', sound = null } = {}) {
   let query = '?output';
   if (sound?.route === 'system') query += '&sound=system';
+  if (sound?.route === 'test') query += '&sound=test';
   if (sound?.route === 'mic') query += `&sound=mic${sound.input ? `&input=${encodeURIComponent(sound.input)}` : ''}`;
   return `${START}${query}${fragment ? `#${fragment}` : ''}`;
 }
@@ -337,7 +339,6 @@ function makeOutput(url) {
     },
   });
   output = made;
-  outputUrl = url;
   unmade = null;
   loaded.output = false;
   made.window.on('closed', closeOsc);
@@ -411,9 +412,10 @@ function openDesk() {
 
 // Opens output mode's windows, the binding loaded. Resolves to null, or to why it could not
 // start, in which case nothing has been opened.
-async function openOutput(look) {
+async function openOutput(look = {}) {
   const why = await loadBridge();
   if (why) return why;
+  outputLook = { fragment: look.fragment ?? '', sound: look.sound ?? null };
   const url = outputAddress(look);
   // A size kept from before that Syphon now refuses gives way to the default.
   let notice = '';
@@ -495,15 +497,28 @@ function askSwitch(to) {
   page.webContents.send('mode:ask', { mode: to });
 }
 
+// A sound a page hands over to start again with, if it is one of `routes`: 'system', this
+// computer's own; 'mic', an input by its device id; 'test', the test signal. Anything else,
+// files included, which have to be picked again, is no sound.
+function readSound(sound, routes) {
+  if (!routes.includes(sound?.route)) return null;
+  if (sound.route === 'mic') return { route: 'mic', input: typeof sound.input === 'string' ? sound.input : '' };
+  return { route: sound.route };
+}
+
 // A page's answer, if it is one: the mode to switch to, the look and the sound.
 function readSwitch(answer) {
   if (!answer || typeof answer !== 'object' || !['single', 'output'].includes(answer.mode)) return null;
   const fragment = typeof answer.fragment === 'string' && answer.fragment.length <= MOST_FRAGMENT ? answer.fragment : '';
-  const { sound } = answer;
-  let carried = null;
-  if (sound?.route === 'system') carried = { route: 'system' };
-  else if (sound?.route === 'mic') carried = { route: 'mic', input: typeof sound.input === 'string' ? sound.input : '' };
-  return { mode: answer.mode, fragment, sound: carried };
+  return { mode: answer.mode, fragment, sound: readSound(answer.sound, ['system', 'mic']) };
+}
+
+// What the output page reports keeping, for a restart, if it is that: the look as a link's
+// fragment (which the page that opens on it reads as any link) and the sound. Null for
+// anything else, which leaves what was kept before.
+function readKept(kept) {
+  if (!kept || typeof kept !== 'object' || typeof kept.fragment !== 'string' || kept.fragment.length > MOST_FRAGMENT) return null;
+  return { fragment: kept.fragment, sound: readSound(kept.sound, ['system', 'mic', 'test']) };
 }
 
 // Opens the app in the mode it was left in. Output mode that cannot start here opens the
@@ -593,6 +608,14 @@ if (first) app.whenReady().then(() => {
 
   // What only the desk asks of output mode.
   const fromDesk = (event) => mode === 'output' && pageOf(event.senderFrame?.url) === 'desk';
+  // The look and sound the output page keeps reporting, which a restart after a crash or a
+  // stall opens it on again, since a page that has gone cannot be asked. Only the hidden
+  // page that is up now is heard.
+  ipcMain.on('output:look', (event, kept) => {
+    if (mode !== 'output' || !output || event.sender !== output.window.webContents || pageOf(event.senderFrame?.url) !== 'output') return;
+    const look = readKept(kept);
+    if (look) outputLook = look;
+  });
   // The desk's pointer on its preview, replayed on the hidden page.
   ipcMain.on('output:drag', (event, pointer) => {
     if (fromDesk(event) && pointer && typeof pointer === 'object') output?.drag(pointer);
@@ -628,15 +651,15 @@ if (first) app.whenReady().then(() => {
   ipcMain.handle('output:displays', (event) => (fromDesk(event) ? projectorDisplays() : []));
   // Whenever a display comes, goes or changes, the desk may have been moved with it.
   for (const change of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(change, displaysChanged);
-  // The hidden page made again, on the page it was opened on, after a crash or a stall. A
-  // projector that was open opens again on its display.
+  // The hidden page made again after a crash or a stall, on the look and sound it last
+  // reported. A projector that was open opens again on its display.
   ipcMain.handle('output:restart', (event) => {
     if (!fromDesk(event)) return { ok: false, why: 'not allowed' };
     const projectorWas = output?.facts().projector?.id;
     stopOutput();
     let result = { ok: true };
     try {
-      makeOutput(outputUrl);
+      makeOutput(outputAddress(outputLook));
       if (projectorWas !== undefined) showProjector(projectorWas);
     } catch (error) {
       // The desk stays, says why, and can try again.

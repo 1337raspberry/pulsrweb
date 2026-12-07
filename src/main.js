@@ -1814,6 +1814,12 @@ function soundToCarry() {
   return null;
 }
 
+// The sound a restart of the output page starts again after a crash: what a switch of mode
+// carries, and the test signal, which needs nothing picked either.
+function soundToKeep() {
+  return soundToCarry() ?? (capture.kind === 'test signal' ? { route: 'test' } : null);
+}
+
 // Switches the desktop app to `mode` ('single' or 'output'), carrying the look and the sound.
 function switchMode(mode) {
   desktop?.switchMode?.({ mode, fragment: encode(values, viewNow()), sound: soundToCarry() });
@@ -1962,6 +1968,8 @@ function showStats() {
 // The sounds the desk may start by name: this computer's own, an input (by its device id,
 // or whichever the system offers) and the test signal. Files come as files.
 const DESK_SOUNDS = new Set(['system', 'mic', 'test']);
+// How often, in ms, the output page tells the app its look and sound, when they have changed.
+const KEEP_LOOK_MS = 1000;
 
 function startSound(route, detail) {
   if (!DESK_SOUNDS.has(route)) return;
@@ -2034,10 +2042,25 @@ function linkDesk(opening) {
     if (first && opening) stage.setView(opening);
     else toFront();
   });
-  // The sound the page was opened to carry on with, from a switch of mode.
+  // The look and sound, as a switch of mode would carry them, told to the app whenever they
+  // change (looked at every KEEP_LOOK_MS), so that a restart after this page crashes or
+  // stalls opens on them again: a page that has gone cannot be asked.
+  // A page whose graphics have stopped has also stopped its sound, and says nothing more, so
+  // that what is kept is what was on before.
+  let kept = '';
+  setInterval(() => {
+    if (undrawable) return;
+    const look = { fragment: encode(values, viewNow()), sound: soundToKeep() };
+    const text = JSON.stringify(look);
+    if (text === kept) return;
+    kept = text;
+    desktop.keepLook?.(look);
+  }, KEEP_LOOK_MS);
+  // The sound the page was opened to carry on with, from a switch of mode or a restart.
   const carried = query.get('sound');
   if (carried === 'system') begin('system');
   else if (carried === 'mic') begin('mic', query.get('input') || undefined);
+  else if (carried === 'test') begin('test');
 }
 
 // ---- wiring --------------------------------------------------------------------------
