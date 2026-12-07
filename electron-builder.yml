@@ -10,7 +10,13 @@ artifactName: pulsr-${version}-${os}-${arch}.${ext}
 directories:
   output: release
 
-# The page is already bundled into `dist`, so none of its libraries are packed again.
+# The binding that sends the picture over Syphon is N-API and comes built for each system:
+# there is nothing to rebuild.
+npmRebuild: false
+
+# The page is already bundled into `dist`, so none of its libraries are packed again. The
+# one exception is the Syphon binding, which the app's own process loads, with the one
+# library it needs.
 files:
   - dist/**
   - desktop/main.js
@@ -23,12 +29,28 @@ files:
   - desktop/takes.js
   - package.json
   - "!node_modules/**"
+  - node_modules/@napolab/**
+  - node_modules/neverthrow/**
+
+# A native module and the framework it links to cannot be loaded from inside an asar.
+asarUnpack:
+  - "**/@napolab/**"
+# Puts back the framework's symbolic links, which npm does not keep, before the Mac app is
+# signed.
+afterPack: scripts/relink-frameworks.cjs
+
+# The licences of the code the app carries from others, opened from the Help menu.
+extraResources:
+  - from: desktop/notices
+    to: notices
 
 mac:
   category: public.app-category.music
+  # For Apple silicon alone. npm installs only the Syphon binding's package for the machine
+  # it runs on, so this has to be built on an Apple silicon Mac.
   target:
     - target: dmg
-      arch: universal
+      arch: arm64
   # Signed ad hoc: the signature names nobody, so macOS asks before the first run.
   identity: "-"
   hardenedRuntime: false

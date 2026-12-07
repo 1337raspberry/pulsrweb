@@ -14,7 +14,7 @@ name: Release
 # again and replaces the files on its release.
 #
 # What comes out:
-#   macOS    one .dmg that runs on Apple silicon and Intel
+#   macOS    one .dmg for Apple silicon
 #   Windows  an .exe installer for 64-bit Intel and AMD machines
 #   Linux    a .deb and an .rpm, each for 64-bit Intel/AMD and for 64-bit ARM
 #   a PDF of the control list for that version, to print: every key, what a controller
@@ -154,13 +154,13 @@ jobs:
           fi
           case "$ONLY" in
             --mac)
-              app=release/mac-universal/pulsr.app
+              app=release/mac-arm64/pulsr.app
               archs=$(lipo -archs "$app/Contents/MacOS/pulsr")
               echo "architectures: $archs"
-              case "$archs" in *x86_64*arm64*|*arm64*x86_64*) ;; *)
-                echo "::error::the app is not universal"
-                exit 1 ;;
-              esac
+              if [ "$archs" != arm64 ]; then
+                echo "::error::the app is not for Apple silicon alone"
+                exit 1
+              fi
               # Apple silicon runs nothing unsigned, and an ad hoc signature names nobody.
               codesign --verify --deep --strict "$app"
               signature=$(codesign -dvv "$app" 2>&1)

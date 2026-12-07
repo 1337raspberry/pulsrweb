@@ -24,6 +24,12 @@ pulsr turns whatever you are listening to into a ridge of lines that moves with 
 
 The desktop app is the one to play a show from. It can hear everything the computer plays, or a mic or line in (I picks the input). Shift+F is clear screen, the picture and nothing else; X blacks out and Z freezes.
 
+### Picture out (Syphon)
+
+On a Mac the desktop app can send its picture to other software, such as Resolume, VDMX, MadMapper or OBS, through Syphon. Output mode is in the View menu, and the app opens in it again next time. The picture is then drawn out of sight at a fixed size (1920x1080 unless changed) and offered as `pulsr` to any Syphon client.
+
+The desk takes the place of the window: a preview of what goes out, the sound, the look's settings, the bank, auto mode and MIDI and OSC, with the keys working as before. Its projector list shows the picture full screen on another display, for a show with no other software. Closing the desk, or "back to the single window", leaves output mode.
+
 MIDI and OSC are in the options' control folder. MIDI pads on notes 36 to 51 put on the bank's slots, and anything else can be tied with learn. OSC listens on port 9000 unless changed; let pulsr through the firewall the first time it asks.
 
 "control list" in the options shows every key, MIDI default, OSC address and setting, and each release comes with it as a PDF. It is here too:
@@ -191,7 +197,7 @@ npm run desktop:dev    # open the app on the dev server (run `npm run dev` first
 npm run desktop:pack   # build an installer for this system into release/
 ```
 
-The installers are not signed, so each system warns the first time: on a Mac, allow it under System Settings, Privacy & Security, "Open Anyway"; on Windows, "More info" and then "Run anyway". Hearing the computer's sound on a Mac needs macOS 14.2 or later. On Linux the command is `pulsrgui`.
+The installers are not signed, so each system warns the first time: on a Mac, allow it under System Settings, Privacy & Security, "Open Anyway"; on Windows, "More info" and then "Run anyway". The Mac app needs Apple silicon (0.2.0 and earlier also ran on Intel Macs), and hearing the computer's sound on it needs macOS 14.2 or later. On Linux the command is `pulsrgui`.
 
 ## Tests
 

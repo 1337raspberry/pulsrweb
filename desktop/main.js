@@ -40,6 +40,9 @@ const OSC_HOST = process.argv.includes('--osc-local') ? '127.0.0.1' : undefined;
 // though the page asks for none of those.
 const ALLOWED = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write', 'midi', 'midiSysex', 'screen-wake-lock']);
 const PRELOAD = path.join(HERE, 'preload.cjs');
+// The folder of licences of the code the app carries from others: beside the app's files
+// once packaged, and in the source tree otherwise.
+const noticesFolder = () => (app.isPackaged ? path.join(process.resourcesPath, 'notices') : path.join(HERE, 'notices'));
 // The desk's size the first time it opens, in points.
 const DESK_WIDTH = 1440;
 const DESK_HEIGHT = 900;
@@ -171,6 +174,7 @@ function menu() {
     { role: 'editMenu' },
     { label: 'View', submenu: [{ role: 'togglefullscreen' }, { role: 'reload' }, { role: 'toggleDevTools' }, ...outputItem] },
     { role: 'windowMenu' },
+    { role: 'help', submenu: [{ label: 'Third-party notices', click: () => shell.openPath(noticesFolder()) }] },
   ]);
 }
 

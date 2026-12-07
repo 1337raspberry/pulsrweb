@@ -1,7 +1,10 @@
 import dgram from 'node:dgram';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { load } from 'js-yaml';
 import { afterEach, expect, test, vi } from 'vitest';
 import { MODE_FILE, offered, readMode, writeMode } from '../desktop/mode.js';
 import { listenOsc } from '../desktop/osc.js';
@@ -16,7 +19,7 @@ import { DEFAULT_SIZE, OUTPUT_SIZES, sizeOf } from '../desktop/sizes.js';
 function electron(options = {}) {
   const { packaged = true, alone = true, bridge = 'works' } = options;
   const seen = {
-    quits: 0, served: [], loaded: [], windows: [], app: {}, ipc: {}, permissions: null, displayMedia: null,
+    quits: 0, served: [], loaded: [], opened: [], windows: [], app: {}, ipc: {}, permissions: null, displayMedia: null,
     userData: mkdtempSync(path.join(tmpdir(), 'pulsr-desktop-')), bridgeLoaded: false, senders: [], sent: [], defect: null, throwing: false, refused: options.refused ?? [], channels: [], menu: null,
     // The displays attached, the power save blockers started, and the frames forwarded to
     // the projector, each with the function that settles it.
@@ -209,7 +212,13 @@ function electron(options = {}) {
         },
       },
     },
-    shell: { openExternal() {} },
+    shell: {
+      openExternal() {},
+      openPath: (target) => {
+        seen.opened.push(target);
+        return Promise.resolve('');
+      },
+    },
   };
   seen.screen = module.screen;
   return { module, seen, binding, forwarding };
@@ -928,4 +937,71 @@ test('leaving output mode closes the projector before the sender stops', async (
   const { seen, output, projector } = await withProjector();
   await seen.ipc['mode:switch'](from(output, `${PAGE}?output`), { mode: 'single', fragment: '', sound: null });
   expect([projector.destroyed, output.destroyed, seen.senders[0].stopped, seen.blockers[0].stopped]).toEqual([true, true, true, true]);
+});
+
+test('the packaged app carries the Syphon binding and nothing else from node_modules', () => {
+  const config = load(readFileSync(new URL('../electron-builder.yml', import.meta.url), 'utf8'));
+  expect(config.files).toContain('node_modules/@napolab/**');
+  expect(config.files).toContain('node_modules/neverthrow/**');
+  // The rest of node_modules stays out: the page is already bundled into dist.
+  expect(config.files).toContain('!node_modules/**');
+  expect(config.files.indexOf('!node_modules/**')).toBeLessThan(config.files.indexOf('node_modules/@napolab/**'));
+  expect(config.asarUnpack).toContain('**/@napolab/**');
+  expect(config.extraResources).toContainEqual({ from: 'desktop/notices', to: 'notices' });
+  // The Mac app is for Apple silicon alone, and Windows and Linux are built as they were.
+  expect(config.mac.target).toEqual([{ target: 'dmg', arch: 'arm64' }]);
+  expect(config.win).toEqual({ target: [{ target: 'nsis', arch: 'x64' }] });
+  expect(config.linux).toEqual({
+    category: 'AudioVideo',
+    icon: 'desktop/icons',
+    executableName: 'pulsrgui',
+    syncDesktopName: true,
+    target: [
+      { target: 'deb', arch: ['x64', 'arm64'] },
+      { target: 'rpm', arch: ['x64', 'arm64'] },
+    ],
+  });
+});
+
+test('the help menu opens the third-party notices, from the app\'s resources once packaged', async () => {
+  const notices = (menu) => menu.find((item) => item.role === 'help').submenu.find((item) => item.label === 'Third-party notices');
+  const dev = await start({ mode: 'single', packaged: false });
+  notices(dev.menu).click();
+  const folder = fileURLToPath(new URL('../desktop/notices', import.meta.url));
+  expect(dev.opened).toEqual([folder]);
+  const text = readdirSync(folder).map((name) => readFileSync(path.join(folder, name), 'utf8')).join('\n');
+  for (const named of ['Syphon', 'Spout2', 'naporin0624', 'neverthrow']) expect(text).toContain(named);
+  const was = Object.getOwnPropertyDescriptor(process, 'resourcesPath');
+  process.resourcesPath = '/Applications/pulsr.app/Contents/Resources';
+  try {
+    const packed = await start({ mode: 'single', packaged: true, platform: 'win32' });
+    notices(packed.menu).click();
+    expect(packed.opened).toEqual(['/Applications/pulsr.app/Contents/Resources/notices']);
+  } finally {
+    if (was) Object.defineProperty(process, 'resourcesPath', was);
+    else delete process.resourcesPath;
+  }
+});
+
+test('packing the Mac app puts back the links of the binding\'s framework, which npm drops', async () => {
+  const { default: relinkFrameworks } = createRequire(import.meta.url)('../scripts/relink-frameworks.cjs');
+  // A framework as it arrives from npm: the top level and Versions/Current are plain copies.
+  const appOutDir = mkdtempSync(path.join(tmpdir(), 'pulsr-pack-'));
+  const framework = path.join(appOutDir, 'pulsr.app/Contents/Resources/app.asar.unpacked/node_modules/@napolab/texture-bridge-darwin-arm64/Syphon.framework');
+  for (const version of ['A', 'Current']) {
+    for (const part of ['Headers', 'Resources']) mkdirSync(path.join(framework, 'Versions', version, part), { recursive: true });
+    writeFileSync(path.join(framework, 'Versions', version, 'Syphon'), 'binary');
+  }
+  for (const part of ['Headers', 'Resources']) mkdirSync(path.join(framework, part), { recursive: true });
+  writeFileSync(path.join(framework, 'Syphon'), 'binary');
+  const context = (electronPlatformName) => ({ electronPlatformName, appOutDir, packager: { appInfo: { productFilename: 'pulsr' } } });
+  // Nothing is done for any other system.
+  await relinkFrameworks(context('win32'));
+  expect(lstatSync(path.join(framework, 'Syphon')).isSymbolicLink()).toBe(false);
+  await relinkFrameworks(context('darwin'));
+  expect(readlinkSync(path.join(framework, 'Versions/Current'))).toBe('A');
+  for (const part of ['Syphon', 'Headers', 'Resources']) expect(readlinkSync(path.join(framework, part))).toBe(`Versions/Current/${part}`);
+  // Modules is not in this framework, so no link is made for it.
+  expect(readdirSync(framework).sort()).toEqual(['Headers', 'Resources', 'Syphon', 'Versions']);
+  expect(readFileSync(path.join(framework, 'Syphon'), 'utf8')).toBe('binary');
 });
