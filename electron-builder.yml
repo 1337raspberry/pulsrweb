@@ -37,8 +37,8 @@ files:
 asarUnpack:
   - "**/@napolab/**"
 # Puts back the framework's symbolic links, which npm does not keep, before the Mac app is
-# signed.
-afterPack: scripts/relink-frameworks.cjs
+# signed, and puts the C++ runtime the binding needs beside it in the Windows app.
+afterPack: scripts/after-pack.cjs
 
 # The licences of the code the app carries from others, opened from the Help menu.
 extraResources:

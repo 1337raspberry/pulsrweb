@@ -1,5 +1,5 @@
 import dgram from 'node:dgram';
-import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -1165,6 +1165,7 @@ test('the packaged app carries the Syphon and Spout binding and nothing else fro
   expect(config.files.indexOf('!node_modules/**')).toBeLessThan(config.files.indexOf('node_modules/@napolab/**'));
   expect(config.asarUnpack).toContain('**/@napolab/**');
   expect(config.extraResources).toContainEqual({ from: 'desktop/notices', to: 'notices' });
+  expect(config.afterPack).toBe('scripts/after-pack.cjs');
   // The Mac app is for Apple silicon alone, and Windows and Linux are built as they were.
   expect(config.mac.target).toEqual([{ target: 'dmg', arch: 'arm64' }]);
   expect(config.win).toEqual({ target: [{ target: 'nsis', arch: 'x64' }] });
@@ -1240,4 +1241,38 @@ test('the framework\'s links point with forward slashes, whichever system packs 
   new Function('require', 'module', 'exports', source)((name) => ({ 'node:fs': fs, 'node:path': path.win32 })[name], hook, hook.exports);
   await hook.exports.default({ electronPlatformName: 'darwin', appOutDir: 'C:\\build\\mac-arm64', packager: { appInfo: { productFilename: 'pulsr' } } });
   expect(links).toEqual(['A', ...['Syphon', 'Headers', 'Modules', 'Resources'].map((part) => `Versions/Current/${part}`)]);
+});
+
+test('packing the Windows app puts the C++ runtime beside the Spout binding, which a clean machine lacks', async () => {
+  const { default: afterPack } = createRequire(import.meta.url)('../scripts/after-pack.cjs');
+  const { RUNTIME } = createRequire(import.meta.url)('../scripts/carry-runtime.cjs');
+  const appOutDir = mkdtempSync(path.join(tmpdir(), 'pulsr-pack-'));
+  const scope = path.join(appOutDir, 'resources/app.asar.unpacked/node_modules/@napolab');
+  const binding = path.join(scope, 'texture-bridge-win32-x64-msvc');
+  const plain = path.join(scope, 'texture-bridge-core');
+  for (const folder of [binding, plain]) mkdirSync(folder, { recursive: true });
+  writeFileSync(path.join(binding, 'index.win32-x64-msvc.node'), 'binary');
+  writeFileSync(path.join(plain, 'package.json'), '{}');
+  // A stand-in for the packing machine's Windows folder.
+  const windows = mkdtempSync(path.join(tmpdir(), 'pulsr-windows-'));
+  mkdirSync(path.join(windows, 'System32'));
+  const context = (electronPlatformName) => ({ electronPlatformName, appOutDir, packager: { appInfo: { productFilename: 'pulsr' } } });
+  const before = process.env.SystemRoot;
+  process.env.SystemRoot = windows;
+  try {
+    // A machine without the runtime makes no installer.
+    await expect(afterPack(context('win32'))).rejects.toThrow(/runtime is not on this machine/);
+    for (const library of RUNTIME) writeFileSync(path.join(windows, 'System32', library), library);
+    // Nothing is done for any other system.
+    await afterPack(context('linux'));
+    expect(readdirSync(binding)).toEqual(['index.win32-x64-msvc.node']);
+    await afterPack(context('win32'));
+    for (const library of RUNTIME) expect(readFileSync(path.join(binding, library), 'utf8')).toBe(library);
+    // Only the folder that holds the binding itself gets them.
+    expect(readdirSync(plain)).toEqual(['package.json']);
+    expect(existsSync(path.join(scope, RUNTIME[0]))).toBe(false);
+  } finally {
+    if (before === undefined) delete process.env.SystemRoot;
+    else process.env.SystemRoot = before;
+  }
 });

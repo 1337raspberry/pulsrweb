@@ -172,6 +172,18 @@ jobs:
               # Without this line macOS hands the app silence in place of the computer's sound.
               /usr/libexec/PlistBuddy -c 'Print :NSAudioCaptureUsageDescription' "$app/Contents/Info.plist"
               ;;
+            --win)
+              # Without these beside it the Spout binding does not load on a machine
+              # that has never had the Visual C++ runtime installed.
+              binding=release/win-unpacked/resources/app.asar.unpacked/node_modules/@napolab/texture-bridge-win32-x64-msvc
+              ls -l "$binding"
+              for library in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+                if [ ! -f "$binding/$library" ]; then
+                  echo "::error::$library is not beside the Spout binding"
+                  exit 1
+                fi
+              done
+              ;;
             --linux)
               # The package is `pulsrgui`: plain `pulsr` is the terminal program.
               for package in release/*.deb; do
