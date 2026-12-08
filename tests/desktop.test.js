@@ -496,6 +496,9 @@ test('output mode opens a hidden output page and the desk, both answering as pul
   expect(output.options.webPreferences.offscreen).toEqual({ useSharedTexture: true, deviceScaleFactor: 1 });
   expect(output.options.webPreferences.backgroundThrottling).toBe(false);
   expect(output.options.show).toBe(false);
+  // With a frame, or a frameless window's border for resizing, Windows makes the window a
+  // little larger than asked at a display scale over 100%, and its frames with it.
+  expect(output.options).toMatchObject({ frame: false, thickFrame: false });
   expect([output.options.width, output.options.height]).toEqual([1920, 1080]);
   expect(output.webContents.frameRate).toBe(60);
   expect([desk.options.width, desk.options.height]).toEqual([1440, 900]);

@@ -186,6 +186,13 @@ export function createOutput({
     width: size.width,
     height: size.height,
     show: false,
+    // The page is painted at the size of the whole window, its frame included. On Windows
+    // a frame, and the border a frameless window keeps for resizing, add to that size by
+    // an amount that depends on the display's scale: at 150% a window asked to be
+    // 1920x1080 is 1922x1081, and none of its frames is the output's. With neither, the
+    // window is exactly the size it is set to.
+    frame: false,
+    thickFrame: false,
     title: NAME,
     backgroundColor: '#000000',
     webPreferences: {
