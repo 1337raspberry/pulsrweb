@@ -81,6 +81,10 @@ export function createOutput({
   // When the last frame arrived, and when the page last finished loading.
   let frameAt = null;
   let loadedAt = null;
+  // The paints that could not be used since a frame last went out: how many, and why the
+  // last one could not.
+  let skips = 0;
+  let skipWhy = '';
   // The mouse button held down in a drag from the desk.
   let held = null;
   // The projector while it is open: its window, the display it is on, its power save
@@ -166,6 +170,11 @@ export function createOutput({
     onFrame: () => {
       frameAt = Date.now();
       arrived += 1;
+      skips = 0;
+    },
+    onSkip: (why) => {
+      skips += 1;
+      skipWhy = why;
     },
     report: (sink, error) => {
       if (sink === 'sender') fail('sender', error.message);
@@ -200,13 +209,21 @@ export function createOutput({
   });
   page.on('render-process-gone', (_event, details) => fail('crashed', details?.reason ?? ''));
 
+  // What became of the paints while no frame went out, for the report of a stall: a page
+  // that draws at another size than the output's, or without a texture, sends nothing.
+  function unused() {
+    if (skips === 0) return 'the page painted nothing';
+    const { width, height } = window.isDestroyed() ? {} : window.getBounds();
+    return `${skips} paints came ${skipWhy}, for an output of ${sinks.size.width}×${sinks.size.height} from a window of ${width}×${height}`;
+  }
+
   // Whether frames are going out, and how fast.
   const checking = setInterval(() => {
     if (sinks.stopped) return;
     const now = Date.now();
     const since = frameAt ?? loadedAt;
     const allowed = frameAt === null ? FIRST_FRAME_MS : STALL_MS;
-    if (since !== null && now - since > allowed) fail('stalled', `no frame for ${((now - since) / 1000).toFixed(1)} s`);
+    if (since !== null && now - since > allowed) fail('stalled', `no frame for ${((now - since) / 1000).toFixed(1)} s: ${unused()}`);
     if (now - measuredAt < RATE_MS) return;
     // Only frames the sender took count, not paints.
     fps = Math.round((sent * 1000) / (now - measuredAt));

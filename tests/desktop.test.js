@@ -571,6 +571,25 @@ test('a paint after stop or with the old size is released and goes nowhere', () 
   expect(() => paintStep(sinks, {})).not.toThrow();
 });
 
+test('a paint that cannot be used is told of, with why', () => {
+  const skips = [];
+  const sinks = { stopped: false, size: { width: 1920, height: 1080 }, sender: { send() {} }, onSkip: (why) => skips.push(why) };
+  const paint = (w, h) => ({ texture: { textureInfo: { codedSize: { width: w, height: h } }, release() {} } });
+  paintStep(sinks, paint(1920, 1080));
+  paintStep(sinks, paint(1294, 727));
+  paintStep(sinks, {});
+  expect(skips).toEqual(['at 1294×727', 'with no texture']);
+  // Telling of it never breaks the paint, and nothing is told once output is stopping.
+  sinks.onSkip = () => {
+    throw new Error('nobody listening');
+  };
+  expect(() => paintStep(sinks, paint(1280, 720))).not.toThrow();
+  sinks.stopped = true;
+  sinks.onSkip = (why) => skips.push(why);
+  paintStep(sinks, {});
+  expect(skips).toHaveLength(2);
+});
+
 test('a sink that throws is reported once and the texture is still released', () => {
   const calls = [];
   const reports = [];
