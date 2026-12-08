@@ -12,7 +12,7 @@
 // can show the picture full screen on another display. Which mode the app is in is kept
 // between runs.
 
-import { app, BrowserWindow, ipcMain, Menu, MessageChannelMain, net, powerSaveBlocker, protocol, screen, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, MessageChannelMain, net, powerSaveBlocker, protocol, screen, session, shell } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -45,6 +45,8 @@ const PRELOAD = path.join(HERE, 'preload.cjs');
 // once packaged, and in the source tree otherwise.
 const noticesFolder = () => (app.isPackaged ? path.join(process.resourcesPath, 'notices') : path.join(HERE, 'notices'));
 // The desk's size the first time it opens, in points.
+// Where newer versions of the app are to be had.
+const RELEASES = 'https://github.com/1337raspberry/pulsrweb/releases';
 const DESK_WIDTH = 1440;
 const DESK_HEIGHT = 900;
 // Milliseconds a page is given to answer with its look before the mode is switched anyway.
@@ -166,6 +168,21 @@ const startArguments = () => (offered(process.platform) ? ['--pulsr-output-offer
 // What the picture goes out through here, for telling a page why something did not happen.
 const sender = () => senderName(process.platform);
 
+// Says which version this is and where newer ones are, from the Help menu, whichever of
+// the app's windows are open.
+async function about() {
+  const { response } = await dialog.showMessageBox({
+    type: 'info',
+    title: 'About pulsr',
+    message: `pulsr ${app.getVersion()}`,
+    detail: `Newer versions are on GitHub:\n${RELEASES}`,
+    buttons: ['Open GitHub', 'Close'],
+    defaultId: 1,
+    cancelId: 1,
+  });
+  if (response === 0) shell.openExternal(RELEASES);
+}
+
 function menu() {
   const mac = process.platform === 'darwin';
   const outputItem = offered(process.platform)
@@ -183,7 +200,13 @@ function menu() {
     { role: 'editMenu' },
     { label: 'View', submenu: [{ role: 'togglefullscreen' }, { role: 'reload' }, { role: 'toggleDevTools' }, ...outputItem] },
     { role: 'windowMenu' },
-    { role: 'help', submenu: [{ label: 'Third-party notices', click: () => shell.openPath(noticesFolder()) }] },
+    {
+      role: 'help',
+      submenu: [
+        { label: 'About pulsr', click: about },
+        { label: 'Third-party notices', click: () => shell.openPath(noticesFolder()) },
+      ],
+    },
   ]);
 }
 

@@ -19,7 +19,7 @@ import { DEFAULT_SIZE, OUTPUT_SIZES, sizeOf } from '../desktop/sizes.js';
 function electron(options = {}) {
   const { packaged = true, alone = true, bridge = 'works' } = options;
   const seen = {
-    quits: 0, served: [], loaded: [], opened: [], windows: [], app: {}, ipc: {}, permissions: null, displayMedia: null,
+    quits: 0, served: [], loaded: [], opened: [], boxes: [], visited: [], answer: 1, windows: [], app: {}, ipc: {}, permissions: null, displayMedia: null,
     userData: mkdtempSync(path.join(tmpdir(), 'pulsr-desktop-')), bridgeLoaded: false, senders: [], sent: [], defect: null, throwing: false, refused: options.refused ?? [], room: options.room ?? null, channels: [], menu: null,
     // The displays attached, the power save blockers started, and the frames forwarded to
     // the projector, each with the function that settles it.
@@ -180,6 +180,7 @@ function electron(options = {}) {
         seen.app[name] = handler;
       },
       whenReady: () => Promise.resolve(),
+      getVersion: () => '1.2.3-rc4',
       getPath: (name) => (name === 'userData' ? seen.userData : path.join(seen.userData, name)),
     },
     BrowserWindow,
@@ -224,8 +225,17 @@ function electron(options = {}) {
         },
       },
     },
+    // A message box, answered with the button in `seen.answer`.
+    dialog: {
+      showMessageBox: (options) => {
+        seen.boxes.push(options);
+        return Promise.resolve({ response: seen.answer });
+      },
+    },
     shell: {
-      openExternal() {},
+      openExternal: (url) => {
+        seen.visited.push(url);
+      },
       openPath: (target) => {
         seen.opened.push(target);
         return Promise.resolve('');
@@ -1201,6 +1211,22 @@ test('the packaged app carries the Syphon and Spout binding and nothing else fro
       { target: 'rpm', arch: ['x64', 'arm64'] },
     ],
   });
+});
+
+test('the help menu says which version this is and where newer ones are, in either mode', async () => {
+  for (const mode of ['single', 'output']) {
+    const seen = await start({ mode });
+    const about = seen.menu.find((item) => item.role === 'help').submenu.find((item) => item.label === 'About pulsr');
+    await about.click();
+    expect(seen.boxes, mode).toHaveLength(1);
+    expect(seen.boxes[0].message).toBe('pulsr 1.2.3-rc4');
+    expect(seen.boxes[0].detail).toContain('https://github.com/1337raspberry/pulsrweb/releases');
+    // Closing it goes nowhere; its first button opens the releases in the visitor's browser.
+    expect(seen.visited).toEqual([]);
+    seen.answer = 0;
+    await about.click();
+    expect(seen.visited).toEqual(['https://github.com/1337raspberry/pulsrweb/releases']);
+  }
 });
 
 test('the help menu opens the third-party notices, from the app\'s resources once packaged', async () => {
