@@ -76,11 +76,15 @@ export function createControl({ link, desktop }) {
       showWhere(osc);
       const diagnostics = control.diagnostics ?? {};
       $('diagnostics-button').setAttribute('aria-pressed', String(Boolean(diagnostics.open)));
+      const opening = Boolean(diagnostics.open) && $('diagnostics').hidden;
       $('diagnostics').hidden = !diagnostics.open;
       if (diagnostics.open) {
         $('diagnostics-stats').textContent = diagnostics.stats ?? '';
         $('diagnostics-log').textContent = (diagnostics.log ?? []).join('\n');
       }
+      // They are the last thing in a column that scrolls, so they open below its edge:
+      // brought into sight as they open, or the button seems to do nothing.
+      if (opening) $('diagnostics').scrollIntoView({ block: 'nearest' });
     },
   };
 }
