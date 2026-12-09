@@ -12,7 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atan, attribute, fract, mix, normalWorld, positionWorld, select, sin, smoothstep, vec3 } from 'three/tsl';
 import { signal } from '../lib/backdrop-kit.js';
 import { SNOW, flockColour } from '../lib/flock.js';
-import { SEEN, beyond, ease, land, landRules } from '../lib/land-kit.js';
+import { LEAST, SEEN, beyond, ease, land, landRules, rolling, rounded } from '../lib/land-kit.js';
 import { shiny } from '../lib/object-kit.js';
 import { snow } from '../lib/snow.js';
 
@@ -109,34 +109,40 @@ const LAMP_COLOURS = [[1, 0.12, 0.1], [1, 0.72, 0.18], [0.12, 0.9, 0.3], [0.2, 0
 // The windows' light is this much brighter at the bass's fullest.
 const GLOW_BEATS = 0.35;
 
+const banks = rounded(BANKS);
+const waves = rolling(WAVES);
+// A mountain adds nothing to the land further from its middle than the end of its longest
+// spur, short of where its rounded point would bring it down to nothing: in world units,
+// squared.
+const FEET = PEAKS.map(({ wide }) => (wide * (1 + SPURS.deep)) ** 2 * (1 - BLUNT * BLUNT));
+// The pole's mound: how fast it falls away, over a world unit squared, and how far from
+// the pole it still adds `LEAST` to the land, in world units, squared.
+const MOUND_FALLS = 4 / POLE.mound[1] ** 2;
+const MOUND_REACH = Math.log(POLE.mound[0] / LEAST) / MOUND_FALLS;
+
 // The land's height at the world x, z: level on the field, then banks of snow and the
 // long waves between them, the mound the pole stands on, and the mountains far off.
 export function snowAt(x, z) {
   const out = beyond(FIELD, x, z);
   const rise = ease(RISE[0], RISE[1], out);
   if (rise <= 0) return GROUND;
-  let high = 0;
-  for (const bank of BANKS) {
-    const dx = x - bank.at[0];
-    const dz = z - bank.at[1];
-    const along = (dx * Math.cos(bank.turn) + dz * Math.sin(bank.turn)) / bank.size[0];
-    const across = (dz * Math.cos(bank.turn) - dx * Math.sin(bank.turn)) / bank.size[1];
-    high += bank.high * Math.exp(-(along * along + across * across));
-  }
-  for (const peak of PEAKS) {
+  let high = banks(x, z) + ROLL * (waves(x, z) / WAVES.length * 0.5 + 0.5) * ease(ROLL_FROM[0], ROLL_FROM[1], out);
+  for (let i = 0; i < PEAKS.length; i++) {
+    const peak = PEAKS[i];
     const dx = x - peak.at[0];
     const dz = z - peak.at[1];
+    const square = dx * dx + dz * dz;
+    if (square >= FEET[i]) continue;
     const foot = peak.wide * (1 + SPURS.deep * Math.sin(Math.atan2(dz, dx) * SPURS.count + peak.turn));
     // Its point is rounded off, or the land's coarse mesh out there would chip it.
-    const far = Math.hypot(Math.hypot(dx, dz) / foot, BLUNT);
+    const far = Math.sqrt(square / (foot * foot) + BLUNT * BLUNT);
     if (far < 1) high += peak.high * ((1 - far) / (1 - BLUNT)) ** 2;
   }
-  let roll = 0;
-  for (const [wx, wz, phase] of WAVES) roll += Math.sin(((x * wx + z * wz) / (wx * wx + wz * wz)) * 2 * Math.PI + phase);
-  high += ROLL * (roll / WAVES.length * 0.5 + 0.5) * ease(ROLL_FROM[0], ROLL_FROM[1], out);
-  const [mound, across] = POLE.mound;
-  const from = Math.hypot(x - POLE.at[0], z - POLE.at[1]) / across;
-  return GROUND + high * rise + mound * Math.exp(-from * from * 4);
+  const px = x - POLE.at[0];
+  const pz = z - POLE.at[1];
+  const from = px * px + pz * pz;
+  const mound = from < MOUND_REACH ? POLE.mound[0] * Math.exp(-from * MOUND_FALLS) : 0;
+  return GROUND + high * rise + mound;
 }
 
 // The geometry `geometry` painted the paint number `tone`, with `lit` at every point: how

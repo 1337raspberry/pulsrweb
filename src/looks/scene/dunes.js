@@ -6,7 +6,7 @@
 //
 // What a scene takes is listed by slot, as in sea.js.
 import { SAND } from '../lib/flock.js';
-import { SEEN, beyond, ease, land, landRules } from '../lib/land-kit.js';
+import { LEAST, SEEN, beyond, ease, land, landRules } from '../lib/land-kit.js';
 
 const GROUND = 0;
 // The air over the sand is dusty: clear nearer than `from`, in world units from the
@@ -51,6 +51,23 @@ const wave = (p) => {
   return t < BRINK ? Math.sin((t / BRINK) * Math.PI * 0.5) ** 2 : (1 - (t - BRINK) / (1 - BRINK)) ** 2;
 };
 
+// The great dunes as the land's height reads them: each one's middle, what turns a step in
+// world x and z into steps along its crest and down its side to the wind, in its own
+// sizes, and how far off it still adds `LEAST` to the land, in those sizes, squared.
+const CRESTS = DUNES.map(({ at, size, turn, high, bend }) => ({
+  x: at[0],
+  z: at[1],
+  alongX: Math.cos(turn) / size[0],
+  alongZ: Math.sin(turn) / size[0],
+  acrossX: -Math.sin(turn) / size[1],
+  acrossZ: Math.cos(turn) / size[1],
+  reach: Math.log(high / LEAST),
+  high,
+  bend,
+}));
+// How far through each wave of sand a step in world x and z goes, in waves, and its phase.
+const SETS = WAVES.map(([wx, wz, phase]) => [wx / (wx * wx + wz * wz), wz / (wx * wx + wz * wz), phase]);
+
 // The land's height at the world x, z: level on the floor, the dunes and the waves of sand
 // beyond it.
 export function duneAt(x, z) {
@@ -58,16 +75,18 @@ export function duneAt(x, z) {
   const rise = ease(RISE[0], RISE[1], out);
   if (rise <= 0) return GROUND;
   let high = 0;
-  for (const dune of DUNES) {
-    const dx = x - dune.at[0];
-    const dz = z - dune.at[1];
-    const along = (dx * Math.cos(dune.turn) + dz * Math.sin(dune.turn)) / dune.size[0];
-    const across = (dz * Math.cos(dune.turn) - dx * Math.sin(dune.turn)) / dune.size[1] - dune.bend * along * along;
+  for (let i = 0; i < CRESTS.length; i++) {
+    const dune = CRESTS[i];
+    const dx = x - dune.x;
+    const dz = z - dune.z;
+    const along = dx * dune.alongX + dz * dune.alongZ;
+    const across = dx * dune.acrossX + dz * dune.acrossZ - dune.bend * along * along;
     const side = across > 0 ? across * LEE : across;
-    high += dune.high * Math.exp(-(along * along + side * side));
+    const off = along * along + side * side;
+    if (off < dune.reach) high += dune.high * Math.exp(-off);
   }
   let swell = 0;
-  for (const [wx, wz, phase] of WAVES) swell += wave((x * wx + z * wz) / (wx * wx + wz * wz) + phase);
+  for (let i = 0; i < SETS.length; i++) swell += wave(x * SETS[i][0] + z * SETS[i][1] + SETS[i][2]);
   const patch = 0.6 + 0.4 * Math.sin((x * 0.83 + z * 0.56) / PATCHY * 2 * Math.PI) * Math.sin((z * 0.9 - x * 0.44) / PATCHY * 2 * Math.PI);
   high += SWELL * (swell / WAVES.length) * patch * ease(SWELL_FROM[0], SWELL_FROM[1], out);
   return GROUND + high * rise;

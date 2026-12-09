@@ -133,6 +133,10 @@ export function volcanoAt(r, angle) {
   return -sunk + (high + sunk) * (1 - down) ** 1.7 * cut;
 }
 
+// How far through each crag a step in world x and z goes, in radians, its phase and how
+// high it stands.
+const RIDGES = CRAGS.map(([wx, wz, phase, tall]) => [(wx / (wx * wx + wz * wz)) * Math.PI, (wz / (wx * wx + wz * wz)) * Math.PI, phase, tall]);
+
 // The land's height at the world x, z: level along the river, cliffs beside it, the crags
 // beyond them, easing down to a plain round the volcano, and the peaks far off. The volcano
 // itself is drawn apart from the land, more finely.
@@ -143,15 +147,20 @@ export function hellAt(x, z) {
   const rise = ease(RISE[0], RISE[1], out);
   if (rise > 0) {
     let crags = 0;
-    for (const [wx, wz, phase, tall] of CRAGS) {
-      const ridge = 1 - Math.abs(Math.sin(((x * wx + z * wz) / (wx * wx + wz * wz)) * Math.PI + phase));
-      crags += tall * ridge * ridge;
+    for (let i = 0; i < RIDGES.length; i++) {
+      const ridge = 1 - Math.abs(Math.sin(x * RIDGES[i][0] + z * RIDGES[i][1] + RIDGES[i][2]));
+      crags += RIDGES[i][3] * ridge * ridge;
     }
-    for (const peak of PEAKS) {
-      const far = Math.hypot(x - peak.at[0], z - peak.at[1]) / peak.wide;
-      if (far < 1) crags += peak.high * (1 - far) ** 1.6;
+    for (let i = 0; i < PEAKS.length; i++) {
+      const peak = PEAKS[i];
+      const dx = x - peak.at[0];
+      const dz = z - peak.at[1];
+      const square = dx * dx + dz * dz;
+      if (square < peak.wide * peak.wide) crags += peak.high * (1 - Math.sqrt(square) / peak.wide) ** 1.6;
     }
-    const plain = ease(VOLCANO.foot * PLAIN[0], VOLCANO.foot * PLAIN[1], Math.hypot(x - VOLCANO.at[0], z - VOLCANO.at[1]));
+    const vx = x - VOLCANO.at[0];
+    const vz = z - VOLCANO.at[1];
+    const plain = ease(VOLCANO.foot * PLAIN[0], VOLCANO.foot * PLAIN[1], Math.sqrt(vx * vx + vz * vz));
     high += crags * rise * plain;
   }
   return GROUND + high;

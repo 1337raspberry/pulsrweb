@@ -6,7 +6,7 @@
 // one filter added. A wild roll is always put together, and goes further: any entry in any
 // slot, every slider of the shape, the depth and the camera anywhere in its range, and the
 // camera sent off somewhere of its own.
-import { SLOTS } from './looks/index.js';
+import { LISTED } from './looks/manifest.js';
 import { PALETTES } from './palettes.js';
 import { FLAT_PRESETS, FLOWS, OBJECTS, SCENE_LINES, SCENE_PRESETS, SETTINGS, allowed, defaults } from './settings.js';
 
@@ -98,7 +98,7 @@ const either = (random) => random() * 2 - 1;
 // The names `slot` is rolled from: its plain first entry, and the others a roll may land
 // on, less any in `left`.
 function entries(slot, left = []) {
-  const [plain, ...others] = SLOTS[slot].map((entry) => entry.name).filter((name) => !KEPT_OUT[slot]?.includes(name) && !left.includes(name));
+  const [plain, ...others] = LISTED[slot].map((entry) => entry.name).filter((name) => !KEPT_OUT[slot]?.includes(name) && !left.includes(name));
   return { plain, others };
 }
 
@@ -151,7 +151,7 @@ const FITS = ['shape', 'line', 'filter', 'filter2', 'backdrop'];
 // fits, and otherwise none. With `flat`, none unless it is held.
 function rollScene(random, wild, held, flat) {
   if (Object.hasOwn(held, 'scene')) return held.scene;
-  const [none, ...scenes] = SLOTS.scene.map((entry) => entry.name);
+  const [none, ...scenes] = LISTED.scene.map((entry) => entry.name);
   if (flat || random() >= (wild ? SCENIC_WILD : SCENIC)) return none;
   const fits = scenes.filter((scene) => FITS.every((name) => {
     if (!Object.hasOwn(held, name)) return true;
@@ -164,8 +164,8 @@ function rollScene(random, wild, held, flat) {
 // How many of each object there are: for each the scene takes, none or, as often as not
 // (or as often as its entry's `chance` says), from one up to its most; none of any other.
 function rollObjects(scene, random) {
-  const takes = SLOTS.scene.find((entry) => entry.name === scene)?.objects ?? [];
-  return Object.fromEntries(SLOTS.object.map(({ name, most, chance = PRESENT }) => {
+  const takes = LISTED.scene.find((entry) => entry.name === scene)?.objects ?? [];
+  return Object.fromEntries(LISTED.object.map(({ name, most, chance = PRESENT }) => {
     if (!takes.includes(name) || random() >= chance) return [name, 0];
     return [name, pick(Array.from({ length: most }, (_, i) => i + 1), random)];
   }));

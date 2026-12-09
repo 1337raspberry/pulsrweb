@@ -323,13 +323,18 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
         group.add(mesh);
       }
     }
-    // Whatever else the line style and the shape draw, each `{ object, frame?, setRows?, dispose? }`.
+    // Whatever else the line style and the shape draw, each `{ object, frame?, ready?,
+    // setRows?, dispose? }`. `ready(tick)` draws what an extra keeps in pictures of its own,
+    // for those to be compiled while the look is made ready ahead of time.
     const extras = [...(style.extras ?? []), ...(look.shape.extras?.(c) ?? [])];
     for (const extra of extras) group.add(extra.object);
 
     return {
       group, meshes, extras,
       widens: !!look.shape.widens,
+      ready(tick) {
+        for (const extra of extras) extra.ready?.(tick);
+      },
       dispose() {
         curtainMaterial.dispose();
         lineMaterial.dispose();

@@ -5,7 +5,7 @@
 //
 // What a scene takes is listed by slot, as in sea.js.
 import { GRASS } from '../lib/flock.js';
-import { SEEN, beyond, ease, land, landRules } from '../lib/land-kit.js';
+import { SEEN, beyond, ease, land, landRules, rolling, rounded } from '../lib/land-kit.js';
 
 const GROUND = 0;
 // The air over the land: clear nearer than `from`, in world units from the camera, then
@@ -34,23 +34,16 @@ const WAVES = [[410, 130, 0.4], [-170, 520, 2.1], [260, -330, 4.4], [700, 60, 1.
 const ROLL = 16;
 const ROLL_FROM = [150, 600];
 
+const downs = rounded(DOWNS);
+const waves = rolling(WAVES);
+
 // The land's height at the world x, z: level on the lawn, the downs and the rolling waves
 // beyond it.
 export function landAt(x, z) {
   const out = beyond(LAWN, x, z);
   const rise = ease(RISE[0], RISE[1], out);
   if (rise <= 0) return GROUND;
-  let high = 0;
-  for (const down of DOWNS) {
-    const dx = x - down.at[0];
-    const dz = z - down.at[1];
-    const along = (dx * Math.cos(down.turn) + dz * Math.sin(down.turn)) / down.size[0];
-    const across = (dz * Math.cos(down.turn) - dx * Math.sin(down.turn)) / down.size[1];
-    high += down.high * Math.exp(-(along * along + across * across));
-  }
-  let roll = 0;
-  for (const [wx, wz, phase] of WAVES) roll += Math.sin(((x * wx + z * wz) / (wx * wx + wz * wz)) * 2 * Math.PI + phase);
-  high += ROLL * (roll / WAVES.length * 0.5 + 0.5) * ease(ROLL_FROM[0], ROLL_FROM[1], out);
+  const high = downs(x, z) + ROLL * (waves(x, z) / WAVES.length * 0.5 + 0.5) * ease(ROLL_FROM[0], ROLL_FROM[1], out);
   return GROUND + high * rise;
 }
 

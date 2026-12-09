@@ -94,13 +94,77 @@ export const ease = (from, to, x) => {
 
 // How far the world x, z lies outside the level court `{ left, right, near, far }` the
 // ridge stands on, in world units: 0 on it.
-export const beyond = (court, x, z) => Math.hypot(Math.max(court.left - x, 0, x - court.right), Math.max(court.far - z, 0, z - court.near));
+export const beyond = (court, x, z) => {
+  const across = x < court.left ? court.left - x : x > court.right ? x - court.right : 0;
+  const along = z < court.far ? court.far - z : z > court.near ? z - court.near : 0;
+  return across === 0 ? along : along === 0 ? across : Math.sqrt(across * across + along * along);
+};
+
+// A hill is left out of the land's height wherever it would add less than this to it, in
+// world units: far less than a point of the land's mesh can hold.
+export const LEAST = 1e-8;
+
+// Long rounded hills for a scene's height function. Each of `hills` is `{ at, size, turn,
+// high }`: `high` at `at` (world x, z), falling away over `size` along and across it,
+// turned `turn` radians. Gives `(x, z)`, how high they stand together at the world x, z.
+// A height function is asked many thousands of times as the land is made, so whatever is
+// the same at every place is worked out here, once.
+export function rounded(hills) {
+  // Eight numbers a hill: its middle, what turns a step in world x and z into steps along
+  // the hill and across it, in its own sizes, how far off it still adds `LEAST`, in those
+  // sizes, squared, and its height.
+  const each = new Float64Array(hills.flatMap(({ at, size, turn, high }) => [
+    at[0],
+    at[1],
+    Math.cos(turn) / size[0],
+    Math.sin(turn) / size[0],
+    -Math.sin(turn) / size[1],
+    Math.cos(turn) / size[1],
+    Math.log(high / LEAST),
+    high,
+  ]));
+  return (x, z) => {
+    let high = 0;
+    for (let i = 0; i < each.length; i += 8) {
+      const dx = x - each[i];
+      const dz = z - each[i + 1];
+      const along = dx * each[i + 2] + dz * each[i + 3];
+      const across = dx * each[i + 4] + dz * each[i + 5];
+      const off = along * along + across * across;
+      if (off < each[i + 6]) high += each[i + 7] * Math.exp(-off);
+    }
+    return high;
+  };
+}
+
+// Long waves for a scene's height function. Each of `waves` is `[x, z, phase]`: the world
+// x and z of one wave's length and where in it the wave starts, in radians. Gives `(x, z)`,
+// the waves added together at the world x, z, each from -1 to 1.
+export function rolling(waves) {
+  // Three numbers a wave: how far through it a step in world x and in z goes, in radians,
+  // and its phase.
+  const each = new Float64Array(waves.flatMap(([wx, wz, phase]) => [(wx / (wx * wx + wz * wz)) * 2 * Math.PI, (wz / (wx * wx + wz * wz)) * 2 * Math.PI, phase]));
+  return (x, z) => {
+    let sum = 0;
+    for (let i = 0; i < each.length; i += 3) sum += Math.sin(x * each[i] + z * each[i + 1] + each[i + 2]);
+    return sum;
+  };
+}
 
 // Under a hard light the land's own shadows are worked out once, for each point of its
 // mesh: its brow towards the light (see line-sheet.js), looked for at this many places,
 // from the nearest of these distances to the furthest, in world units.
 const BROW_STEPS = 40;
 const BROW_REACH = [0.6, 500];
+// The whole of that search is made only where it can matter. A shadow lies where a brow
+// reaches the light's own steepness, and a shadow begins at ground that itself turns from
+// the light, so the shadows are found by a quick search, at every `BROW_QUICK`th of the
+// places, and followed outwards: the whole search is made at each point whose brow is at
+// least `BROW_NEAR` of the light's steepness, and at every point next to one. The rest
+// keep their quick brow, which is lower than that, so a `shadow(brow)` must keep no light
+// off a brow so low.
+const BROW_QUICK = 8;
+export const BROW_NEAR = 0.5;
 // What mirrors the land shows of it under a hard light: this much of its colour.
 const HARD_LIT = 0.7;
 
@@ -117,15 +181,66 @@ export const landRules = (ground, { gravity = GRAVITY } = {}) => ({
   pull: ({ left, right, near, far }) => ({ x: (left + right) / 2, z: near + (far - near) * PULL_AT, by: (PULL * gravity) / GRAVITY, within: PULL_EASES, aloft: true }),
 });
 
+// The brow of each point of the land (`position`, three numbers a point, ring by ring as
+// `landGeometry` sets them out) towards a hard light: how steeply it must look that way to
+// clear the land, as a rise over a run. The quick search is at every `quick`th of the places.
+export function landBrows(heightAt, position, { sun, side }, quick = BROW_QUICK) {
+  const points = position.length / 3;
+  const brow = new Float32Array(points);
+  const fars = new Float64Array(BROW_STEPS);
+  const further = (BROW_REACH[1] / BROW_REACH[0]) ** (1 / (BROW_STEPS - 1));
+  for (let n = 0, far = BROW_REACH[0]; n < BROW_STEPS; n++, far *= further) fars[n] = far;
+  // Which of the places each search looks at: the quick one always at the nearest and the
+  // furthest.
+  const all = Array.from(fars, (_, n) => n);
+  const some = all.filter((n) => n % quick === 0 || n === BROW_STEPS - 1);
+  // The brow of the point `v`, looked for at the places `places`.
+  const browOf = (v, places) => {
+    const x = position[v * 3];
+    const here = position[v * 3 + 1];
+    const z = position[v * 3 + 2];
+    let steepest = 0;
+    for (let i = 0; i < places.length; i++) {
+      const far = fars[places[i]];
+      steepest = Math.max(steepest, (heightAt(x + side * far, z) - here) / far);
+    }
+    return steepest;
+  };
+  for (let v = 0; v < points; v++) brow[v] = browOf(v, some);
+
+  const near = (BROW_NEAR * sun[1]) / Math.abs(sun[0]);
+  const whole = new Uint8Array(points);
+  const found = [];
+  const search = (v) => {
+    whole[v] = 1;
+    brow[v] = browOf(v, all);
+    if (brow[v] >= near) found.push(v);
+  };
+  for (let v = 0; v < points; v++) if (brow[v] >= near) search(v);
+  while (found.length) {
+    const v = found.pop();
+    const ring = Math.floor(v / (ROUND + 1));
+    const step = v % (ROUND + 1);
+    for (let r = Math.max(ring - 1, 0); r <= Math.min(ring + 1, RINGS); r++) {
+      for (let s = step - 1; s <= step + 1; s++) {
+        // A ring's first point and its last are the one place.
+        const first = r * (ROUND + 1) + ((s + ROUND) % ROUND);
+        const last = s % ROUND === 0 ? r * (ROUND + 1) + ROUND : first;
+        if (!whole[first]) search(first);
+        if (!whole[last]) search(last);
+      }
+    }
+  }
+  return brow;
+}
+
 // The land as one mesh, its heights (`heightAt(x, z)`) and slopes worked out once. With
-// `side` (-1 or 1), each point's brow towards that side of world x as well.
-function landGeometry(heightAt, side = 0) {
+// `hard` (`{ sun, side }`, as `land` takes it), each point's brow towards the light as well.
+export function landGeometry(heightAt, hard = null) {
   const grow = Math.log(REACH / FIRST_RING + 1) / RINGS;
   const points = (RINGS + 1) * (ROUND + 1);
   const position = new Float32Array(points * 3);
   const normal = new Float32Array(points * 3);
-  const brow = side ? new Float32Array(points) : null;
-  const further = (BROW_REACH[1] / BROW_REACH[0]) ** (1 / (BROW_STEPS - 1));
   for (let ring = 0; ring <= RINGS; ring++) {
     const radius = FIRST_RING * (Math.exp(ring * grow) - 1);
     for (let step = 0; step <= ROUND; step++) {
@@ -133,26 +248,30 @@ function landGeometry(heightAt, side = 0) {
       const x = MIDDLE[0] + Math.cos(angle) * radius;
       const z = MIDDLE[1] + Math.sin(angle) * radius;
       const i = (ring * (ROUND + 1) + step) * 3;
-      position.set([x, heightAt(x, z), z], i);
+      position[i] = x;
+      position[i + 1] = heightAt(x, z);
+      position[i + 2] = z;
       const sx = (heightAt(x + SLOPE_STEP, z) - heightAt(x - SLOPE_STEP, z)) / (2 * SLOPE_STEP);
       const sz = (heightAt(x, z + SLOPE_STEP) - heightAt(x, z - SLOPE_STEP)) / (2 * SLOPE_STEP);
-      const size = Math.hypot(sx, 1, sz);
-      normal.set([-sx / size, 1 / size, -sz / size], i);
-      if (!brow) continue;
-      const here = position[i + 1];
-      let steepest = 0;
-      for (let n = 0, far = BROW_REACH[0]; n < BROW_STEPS; n++, far *= further) steepest = Math.max(steepest, (heightAt(x + side * far, z) - here) / far);
-      brow[i / 3] = steepest;
+      const size = Math.sqrt(sx * sx + 1 + sz * sz);
+      normal[i] = -sx / size;
+      normal[i + 1] = 1 / size;
+      normal[i + 2] = -sz / size;
     }
   }
+  const brow = hard ? landBrows(heightAt, position, hard) : null;
   const index = new Uint32Array(RINGS * ROUND * 6);
   let n = 0;
   for (let ring = 0; ring < RINGS; ring++) {
     for (let step = 0; step < ROUND; step++) {
       const a = ring * (ROUND + 1) + step;
       const b = a + ROUND + 1;
-      index.set([a, a + 1, b, b, a + 1, b + 1], n);
-      n += 6;
+      index[n++] = a;
+      index[n++] = a + 1;
+      index[n++] = b;
+      index[n++] = b;
+      index[n++] = a + 1;
+      index[n++] = b + 1;
     }
   }
   const geometry = new BufferGeometry();
@@ -234,7 +353,7 @@ export function land(s, { heightAt, ground, fibre, haze = null, clouds = false, 
     m.polygonOffsetFactor = 4;
     m.polygonOffsetUnits = 4;
   }
-  const geometry = landGeometry(heightAt, hard?.side ?? 0);
+  const geometry = landGeometry(heightAt, hard);
   const object = new Mesh(geometry, material);
   object.frustumCulled = false;
   const unread = surroundings.reader(object, plain);

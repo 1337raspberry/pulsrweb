@@ -8,8 +8,7 @@
 // palette and the colours picked from it stay the same from preset to preset, except that
 // a preset listed in PRESET_COLOURS brings its own.
 import { PALETTES, findPalette } from './palettes.js';
-import { SLOTS, findEntry } from './looks/index.js';
-import { KINDS } from './looks/filter/index.js';
+import { FILTER_KINDS as KINDS, LISTED, listedAs } from './looks/manifest.js';
 
 // The presets are of two kinds, and are offered as two groups: those that are the ridge
 // on its own, with a backdrop behind it (2D), and those that put it in a scene (3D).
@@ -48,16 +47,16 @@ const listed = (names) => [...names].sort((a, b) => (b === 'none') - (a === 'non
 const flag = (name, def, folder, label = name) => ({ name, kind: 'boolean', default: def, label, ...more(folder) });
 // A choice among the entries of one of a look's slots; the slot's first is the default.
 const slot = (name, label = name, from = name) => ({
-  name, kind: 'choice', default: SLOTS[from][0].name, label, group: 'look', choices: listed(SLOTS[from].map((entry) => entry.name)),
+  name, kind: 'choice', default: LISTED[from][0].name, label, group: 'look', choices: listed(LISTED[from].map((entry) => entry.name)),
 });
 // The filters' kinds, each in the order it is offered in. A list of filters is none, then
 // each kind in turn under a heading of its own.
-const FILTER_KINDS = KINDS.map(({ label, entries }) => ({ label, choices: listed(entries.map((entry) => entry.name)) }));
+const FILTER_KINDS = KINDS.map(({ label, names }) => ({ label, choices: listed(names) }));
 // The lines in two groups: those for the ridge on its own (2D), and those the scenes take
 // (3D), each a whole surface with a finish of its own and the heaviest lines to draw.
-export const SCENE_LINES = [...new Set(SLOTS.scene.flatMap((entry) => entry.lines ?? []))];
+export const SCENE_LINES = [...new Set(LISTED.scene.flatMap((entry) => entry.lines ?? []))];
 const LINE_KINDS = [
-  { label: '2D', choices: listed(SLOTS.line.map((entry) => entry.name).filter((name) => !SCENE_LINES.includes(name))) },
+  { label: '2D', choices: listed(LISTED.line.map((entry) => entry.name).filter((name) => !SCENE_LINES.includes(name))) },
   { label: '3D', choices: listed(SCENE_LINES) },
 ];
 const filters = (name, label = name) => ({
@@ -91,7 +90,7 @@ export const SETTINGS = [
   filters('filter'),
   filters('filter2', 'second filter'),
   // How many of each object a scene has in it: none to begin with.
-  ...SLOTS.object.map(({ name, most }) => ({
+  ...LISTED.object.map(({ name, most }) => ({
     name, kind: 'number', default: 0, min: 0, max: most, step: 1, label: name, group: 'objects',
   })),
   num('peak', 0.25, 0.05, 1.5, 0.01, 'height'),
@@ -187,12 +186,12 @@ const HELP = {
   demoWidth: 'cover only: how wide the made-up peaks are',
   demoRate: 'cover only: how fast the made-up peaks flicker',
   demoSparse: 'cover only: how seldom each made-up peak is up',
-  ...Object.fromEntries(SLOTS.object.map(({ name }) => [name, `how many ${name} are in the scene`])),
+  ...Object.fromEntries(LISTED.object.map(({ name }) => [name, `how many ${name} are in the scene`])),
 };
 for (const s of SETTINGS) s.help = HELP[s.name];
 
 // The objects, each a setting of its own name.
-export const OBJECTS = SLOTS.object.map((entry) => entry.name);
+export const OBJECTS = LISTED.object.map((entry) => entry.name);
 
 // pulsr's own shape and view.
 const IMMERSIVE = {
@@ -712,12 +711,12 @@ const LIMITED = {
 // and what is left is in the order the setting offers it in.
 export function allowed(values, name) {
   if (!Object.hasOwn(LIMITED, name)) return null;
-  const scene = findEntry('scene', values.scene);
+  const scene = listedAs('scene', values.scene);
   const [slot, list] = LIMITED[name];
   if (scene.name === 'none') return null;
-  const fits = SLOTS[slot].filter((entry) => entry.scene !== false).map((entry) => entry.name);
+  const fits = LISTED[slot].filter((entry) => entry.scene !== false).map((entry) => entry.name);
   if (!scene[list]) {
-    if (fits.length === SLOTS[slot].length) return null;
+    if (fits.length === LISTED[slot].length) return null;
     return SETTINGS.find((s) => s.name === name).choices.filter((n) => fits.includes(n));
   }
   const names = scene[list].filter((n) => fits.includes(n));
@@ -729,11 +728,11 @@ export function allowed(values, name) {
 // object that needs a surface); the backdrop is, in a scene with no sky of its own. What is
 // out of use keeps its value, for when it is in use again.
 export function inUse(values, name) {
-  const scene = findEntry('scene', values.scene);
+  const scene = listedAs('scene', values.scene);
   if (OBJECTS.includes(name)) {
     if (!scene.objects?.includes(name)) return false;
-    const object = findEntry('object', name);
-    return object.needs !== 'surface' || Boolean(findEntry('shape', values.shape).faces);
+    const object = listedAs('object', name);
+    return object.needs !== 'surface' || Boolean(listedAs('shape', values.shape).faces);
   }
   if (name === 'backdrop') return scene.name === 'none' || Boolean(scene.backdrops);
   return true;

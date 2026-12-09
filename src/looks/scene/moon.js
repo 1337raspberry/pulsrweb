@@ -6,7 +6,7 @@
 //
 // What a scene takes is listed by slot, as in sea.js.
 import { DUST, SUN, SUN_SIDE, browShadow, dust } from '../lib/dust.js';
-import { SEEN, beyond, ease, land, landRules } from '../lib/land-kit.js';
+import { LEAST, SEEN, beyond, ease, land, landRules, rolling, rounded } from '../lib/land-kit.js';
 
 const GROUND = 0;
 // How heavy things are, in world units a second squared: about a third of what they are
@@ -49,29 +49,33 @@ const MOUNTAINS = [
 const WAVES = [[230, 90, 0.7], [-120, 310, 2.6], [170, -260, 4.1]];
 const SWELL = 7;
 
+// The craters as the ground's height reads them: each one's middle, one over its radius,
+// and how far from its middle its rim still adds `LEAST` to the ground, in world units,
+// squared.
+const BOWLS = CRATERS.map(({ at, radius, deep, rim }) => {
+  const reach = Math.min(3, 1 + RIM_WIDE * Math.sqrt(Math.log(rim / LEAST)));
+  return { x: at[0], z: at[1], per: 1 / radius, reach: (reach * radius) ** 2, deep, rim };
+});
+const mountains = rounded(MOUNTAINS);
+const waves = rolling(WAVES);
+
 // The ground's height at the world x, z: level on the plain, and beyond it the craters,
 // the mountains and the swell.
 export function moonAt(x, z) {
-  const out = beyond(PLAIN, x, z);
-  const rise = ease(RISE[0], RISE[1], out);
+  const rise = ease(RISE[0], RISE[1], beyond(PLAIN, x, z));
   if (rise <= 0) return GROUND;
-  let high = 0;
-  for (const crater of CRATERS) {
-    const far = Math.hypot(x - crater.at[0], z - crater.at[1]) / crater.radius;
-    if (far > 3) continue;
-    if (far < 1) high -= crater.deep * (1 - far * far);
-    high += crater.rim * Math.exp(-(((far - 1) / RIM_WIDE) ** 2));
+  let high = mountains(x, z) + SWELL * (waves(x, z) / WAVES.length);
+  for (let i = 0; i < BOWLS.length; i++) {
+    const bowl = BOWLS[i];
+    const dx = x - bowl.x;
+    const dz = z - bowl.z;
+    const square = dx * dx + dz * dz;
+    if (square > bowl.reach) continue;
+    const far = Math.sqrt(square) * bowl.per;
+    if (far < 1) high -= bowl.deep * (1 - far * far);
+    const off = (far - 1) / RIM_WIDE;
+    high += bowl.rim * Math.exp(-(off * off));
   }
-  for (const mountain of MOUNTAINS) {
-    const dx = x - mountain.at[0];
-    const dz = z - mountain.at[1];
-    const along = (dx * Math.cos(mountain.turn) + dz * Math.sin(mountain.turn)) / mountain.size[0];
-    const across = (dz * Math.cos(mountain.turn) - dx * Math.sin(mountain.turn)) / mountain.size[1];
-    high += mountain.high * Math.exp(-(along * along + across * across));
-  }
-  let swell = 0;
-  for (const [wx, wz, phase] of WAVES) swell += Math.sin(((x * wx + z * wz) / (wx * wx + wz * wz)) * 2 * Math.PI + phase);
-  high += SWELL * (swell / WAVES.length);
   return GROUND + high * rise;
 }
 

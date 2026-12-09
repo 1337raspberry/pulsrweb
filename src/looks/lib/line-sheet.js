@@ -1,8 +1,8 @@
 // The ridge as one sheet, for line styles: a skin joins every row to the next, smooth across
 // the joins, and a finish says what the sheet is made of (liquid metal in line-metal.js,
 // short matte fibres in line-flock.js).
-import { DoubleSide, Group, HalfFloatType, InstancedMesh, LinearFilter, MeshBasicNodeMaterial, QuadMesh, RenderTarget } from 'three/webgpu';
-import { Fn, Loop, clamp, cross, float, floor, instanceIndex, int, length, max, min, mix, modelWorldMatrix, positionGeometry, round, select, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { DoubleSide, FloatType, Group, HalfFloatType, InstancedMesh, LinearFilter, MeshBasicNodeMaterial, NearestFilter, QuadMesh, RenderTarget } from 'three/webgpu';
+import { Fn, Loop, clamp, cross, float, floor, instanceIndex, int, ivec2, length, max, min, mix, modelWorldMatrix, positionGeometry, round, select, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { BLUR, smoothLevel } from './line-kit.js';
 import { flatSheet, meshOver, rowsOver } from './metal-views.js';
 
@@ -62,6 +62,12 @@ const ebbOf = (depth, shown, away, ebb) => {
 // to the rows and lower than the brow, does not reach the point: what stands in the way
 // throws its shadow there. The brows are worked out once a frame into a table of their
 // own, a few points apart along each row, which the sheet then reads.
+//
+// The sheet's levels are worked out once a frame as well, into a table with a texel for
+// every point of every row of the sheet. Each vertex needs its own level and those of the
+// four points round it, for its normal, and every picture the sheet is drawn in (the
+// frame's own, and those its surroundings are mirrored from) needs them again: read from
+// the table, each is one texel in place of the whole of the smoothing.
 export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
   // The sheet may be put on in another view, for inspecting it (see metal-views.js).
   const view = c.inspect?.sheet ?? 'metal';
@@ -103,8 +109,33 @@ export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
   // How much of its height the sheet keeps at its row `v`, under the ebb.
   const drawn = max(round(c.u.rows), 1);
   const kept = (v) => ebbOf(rowOf(v).depth, drawn, away, ebb);
-  const mixed = (v, j) => along(prevV(v), j).add(along(v, j).mul(2)).add(along(nextV(v), j)).div(4);
-  const sheetLevel = (v, j) => (ebb > 0 ? mixed(v, j).mul(kept(v)) : mixed(v, j));
+
+  // The table of levels, a line for each row of the sheet and a column for each point. A
+  // texel holds the sheet's level there, and beside it the row's own, smoothed along the
+  // row but not with the rows either side, for the brows. Whole floats: the sheet's
+  // normals are differences of neighbouring levels, which anything coarser shows as facets.
+  const lines = c.count + A;
+  const levels = new RenderTarget(c.points, lines, { type: FloatType, depthBuffer: false, magFilter: NearestFilter, minFilter: NearestFilter });
+  const smoothed = Fn(() => {
+    const v = min(int(floor(uv().y.mul(lines))), lines - 1).toVar();
+    const j = min(int(floor(uv().x.mul(c.points))), last).toVar();
+    // The row before, the row itself, counted twice, and the row after.
+    const sum = float(0).toVar();
+    const own = float(0).toVar();
+    Loop({ start: int(0), end: int(3), type: 'int', condition: '<' }, ({ i: n }) => {
+      const middle = n.equal(1);
+      const level = along(select(middle, v, select(n.equal(0), prevV(v), nextV(v))).toVar(), j).toVar();
+      own.assign(select(middle, level, own));
+      sum.addAssign(level.mul(select(middle, 2, 1)));
+    });
+    const held = ebb > 0 ? kept(v) : float(1);
+    return vec4(sum.div(4).mul(held), own.mul(held), 0, 1);
+  });
+  const levelling = new MeshBasicNodeMaterial();
+  levelling.colorNode = smoothed();
+  const tables = [{ table: levels, quad: new QuadMesh(levelling), material: levelling }];
+  const sheetLevel = (v, j) => textureLoad(levels.texture, ivec2(j, v)).x;
+  const rowLevel = (v, j) => textureLoad(levels.texture, ivec2(j, v)).y;
   const levelAt = (k, j) => sheetLevel(k.add(A), j);
   const point = (v, j) => {
     const r = rowOf(v);
@@ -146,19 +177,18 @@ export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
 
   // The brows: a table with a column for every few points of a row and a line for every
   // row of the sheet, each worked out from the row's own levels, smoothed along the row as
-  // the sheet's are, and read by each vertex between the two columns nearest it.
+  // the sheet's are, and read by each vertex between the two columns nearest it. It is
+  // drawn after the table of levels, which it reads.
   let vBrow = null;
-  let brows = null;
   if (brow) {
     const columns = Math.ceil(last / BROW_EVERY) + 1;
-    const lines = c.count + A;
     const steps = Math.ceil((brow.reach * last) / BROW_STRIDE);
     const table = new RenderTarget(columns, lines, { type: HalfFloatType, depthBuffer: false, magFilter: LinearFilter, minFilter: LinearFilter });
     const steepest = Fn(() => {
       const v = int(floor(uv().y.mul(lines))).toVar();
       const at = min(int(floor(uv().x.mul(columns))).mul(BROW_EVERY), last).toVar();
       const row = rowOf(v);
-      const levelOn = (j) => (ebb > 0 ? along(v, j).mul(kept(v)) : along(v, j));
+      const levelOn = (j) => rowLevel(v, j);
       const from = c.place(c.alongAt(at), levelOn(at).mul(row.rise), row).toVar();
       const most = float(0).toVar();
       Loop({ start: int(1), end: int(steps + 1), type: 'int', condition: '<' }, ({ i: n }) => {
@@ -170,25 +200,24 @@ export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
     });
     const working = new MeshBasicNodeMaterial();
     working.colorNode = vec4(steepest(), 0, 0, 1);
-    const quad = new QuadMesh(working);
-    brows = {
-      frame({ renderer }) {
-        if (!renderer) return;
-        const target = renderer.getRenderTarget();
-        const mrt = renderer.getMRT();
-        renderer.setMRT(null);
-        renderer.setRenderTarget(table);
-        quad.render(renderer);
-        renderer.setRenderTarget(target);
-        renderer.setMRT(mrt);
-      },
-      dispose() {
-        table.dispose();
-        working.dispose();
-      },
-    };
+    tables.push({ table, quad: new QuadMesh(working), material: working });
     vBrow = varying(texture(table.texture, vec2(float(i).div(BROW_EVERY).add(0.5).div(columns), float(k).add(0.5).div(lines)), 0).x);
   }
+
+  // Draws the tables, in the order they were made. Before anything of the frame that shows
+  // the sheet, and once while a look is made ready ahead of time, which compiles them.
+  const tabulate = ({ renderer }) => {
+    if (!renderer) return;
+    const target = renderer.getRenderTarget();
+    const mrt = renderer.getMRT();
+    renderer.setMRT(null);
+    for (const { table, quad } of tables) {
+      renderer.setRenderTarget(table);
+      quad.render(renderer);
+    }
+    renderer.setRenderTarget(target);
+    renderer.setMRT(mrt);
+  };
 
   const dressed = dress({ normal: vNormal, world: vWorld, height, fade, tint, ebb, brow: vBrow });
   const viewed = (colour) => {
@@ -229,9 +258,13 @@ export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
       material,
       plain,
       setRows: (rows) => { for (const skin of sheets.children) skin.count = Math.max(rows - 1, 0) + A; },
-      ...(brows && { frame: brows.frame }),
+      frame: tabulate,
+      ready: tabulate,
       dispose: () => {
-        brows?.dispose();
+        for (const { table, material: working } of tables) {
+          table.dispose();
+          working.dispose();
+        }
         for (const off of unread) off?.();
         for (const skin of sheets.children) skin.dispose();
         material.dispose();

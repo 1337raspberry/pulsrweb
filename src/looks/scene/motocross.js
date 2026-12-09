@@ -10,7 +10,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { attribute, float, floor, fract, mix, mx_noise_float, positionLocal, positionWorld, select, sin, smoothstep, step, vec3 } from 'three/tsl';
 import { DIRT, GRASS, flockColour } from '../lib/flock.js';
-import { SEEN, ease, land, landRules } from '../lib/land-kit.js';
+import { SEEN, ease, land, landRules, rolling, rounded } from '../lib/land-kit.js';
 import { shiny } from '../lib/object-kit.js';
 
 const GROUND = 0;
@@ -109,6 +109,9 @@ const jumpAt = (z) => {
   return high;
 };
 
+const hillsAt = rounded(HILLS);
+const waves = rolling(WAVES);
+
 // The land's height at the world x, z: the track, level where the ridge can be and with
 // jumps of its own past that, the banks beside it, and the hills beyond them.
 export function trackAt(x, z) {
@@ -118,17 +121,7 @@ export function trackAt(x, z) {
   let high = BANK * ease(BANK_OVER[0], BANK_OVER[1], out);
   const rise = ease(RISE[0], RISE[1], out);
   if (rise > 0) {
-    let hills = 0;
-    for (const hill of HILLS) {
-      const dx = x - hill.at[0];
-      const dz = z - hill.at[1];
-      const along = (dx * Math.cos(hill.turn) + dz * Math.sin(hill.turn)) / hill.size[0];
-      const across = (dz * Math.cos(hill.turn) - dx * Math.sin(hill.turn)) / hill.size[1];
-      hills += hill.high * Math.exp(-(along * along + across * across));
-    }
-    let roll = 0;
-    for (const [wx, wz, phase] of WAVES) roll += Math.sin(((x * wx + z * wz) / (wx * wx + wz * wz)) * 2 * Math.PI + phase);
-    hills += ROLL * (roll / WAVES.length * 0.5 + 0.5) * ease(ROLL_FROM[0], ROLL_FROM[1], out);
+    const hills = hillsAt(x, z) + ROLL * (waves(x, z) / WAVES.length * 0.5 + 0.5) * ease(ROLL_FROM[0], ROLL_FROM[1], out);
     high += hills * rise;
   }
   return GROUND + jump * (1 - ease(0, JUMP_ENDS, out)) + high;

@@ -19,13 +19,13 @@ import { createBank, readBank, writeBank } from './bank.js';
 import { createPrefs } from './prefs.js';
 import { createAuto, readAuto } from './auto.js';
 import { createTaps } from './tempo.js';
-import { createRecorder } from './record.js';
 import { readTarget, targets, valueAt } from './control/targets.js';
 import { createMapping, createMidi, createPresses, keyOf } from './control/midi.js';
 import { routeOsc } from './control/osc-route.js';
 import { QUIET_KEYS, arrowsOwned, fieldOwns, keyAction } from './control/keys.js';
 import { createWaiting } from './control/waiting.js';
-import { findEntry } from './looks/index.js';
+import { listedAs } from './looks/manifest.js';
+import { entryOf, fetchEntries, fetchRest, fetched } from './looks/entries.js';
 import { SHEET_VIEWS } from './looks/lib/metal-views.js';
 import { createShared } from './looks/shared.js';
 import { createBackdrop } from './scene/backdrop.js';
@@ -54,6 +54,11 @@ const TO_COVER_SECONDS = 1.4;
 // has arrived for this long, in ms.
 const SILENT_PEAK = 0.001;
 const PAUSE_AFTER_MS = 1000;
+// How long after a look's entries could not be fetched they are asked for again, in ms.
+const FETCH_AGAIN_MS = 5000;
+// How long the page has been drawing before the entries it has not needed yet start to be
+// fetched in the background, in ms.
+const FETCH_REST_AFTER_MS = 1500;
 // How far an arrow key moves through a file.
 const SEEK_STEP_SEC = 10;
 // World height the cover allows for peaks above its back row, for the poster's shape.
@@ -644,7 +649,7 @@ function set(name, value, kept = NOTHING) {
 // A sleeve layout is fitted to the poster and seen flat on the cover; the others are open.
 // A shape that is not the flat ridge brings its own, and a scene may.
 const layout = () => {
-  const own = findEntry('shape', values.shape).layout ?? findEntry('scene', values.scene).layout;
+  const own = listedAs('shape', values.shape).layout ?? listedAs('scene', values.scene).layout;
   const staged = LAYOUTS[values.preset] ?? LAYOUTS.division;
   // A shape's own layout is tuned for a long lens; a preset with a wide one stands back from it.
   return own ? { ...own, framing: own.framing * (staged.back ?? 1) } : staged;
@@ -696,9 +701,9 @@ function applyLayout() {
 // Makes what is behind the ridge for the settings `of`: the scene, standing under the
 // backdrop as its sky where it takes one, or with no scene the backdrop alone.
 function makeBehind(of) {
-  const scene = findEntry('scene', of.scene);
+  const scene = entryOf('scene', of.scene);
   // A backdrop that is a scene's sky is pinned to the world, as the scene under it is.
-  const sky = scene.name === 'none' || scene.backdrops ? backdrop.make(findEntry('backdrop', of.backdrop), null, { pinned: scene.name !== 'none' }) : null;
+  const sky = scene.name === 'none' || scene.backdrops ? backdrop.make(entryOf('backdrop', of.backdrop), null, { pinned: scene.name !== 'none' }) : null;
   if (scene.name === 'none') return sky;
   try {
     return backdrop.make(scene, sky);
@@ -711,12 +716,12 @@ function makeBehind(of) {
 // Puts the ridge together from the look's slots.
 function applyLook() {
   staleLook = false;
-  const look = { shape: findEntry('shape', values.shape), line: findEntry('line', values.line), tint: findEntry('tint', values.tint) };
+  const look = { shape: entryOf('shape', values.shape), line: entryOf('line', values.line), tint: entryOf('tint', values.tint) };
   // An entry may have changed the palette's colours as it went; with a change of entries
   // they start again from the palette's own. A backdrop that is out of use (in a scene
   // with no sky) does nothing.
-  const sky = inUse(values, 'backdrop') ? findEntry('backdrop', values.backdrop) : null;
-  const entries = [...Object.values(look), sky, findEntry('scene', values.scene)];
+  const sky = inUse(values, 'backdrop') ? entryOf('backdrop', values.backdrop) : null;
+  const entries = [...Object.values(look), sky, entryOf('scene', values.scene)];
   if (entries.some((entry, i) => entry !== looking[i])) applyPalette();
   looking = entries;
   staleLook = false;
@@ -745,7 +750,7 @@ const filterContext = (of, ground) => ({ ...shared, ground, scenic: of.scene !==
 
 function applyFilters() {
   staleFilters = false;
-  filtering = [findEntry('filter', values.filter), findEntry('filter', values.filter2)];
+  filtering = [entryOf('filter', values.filter), entryOf('filter', values.filter2)];
   if (chainAhead) stage.putFilters(chainAhead.chain);
   else stage.setFilters(filtering, filterContext(values, groundAt));
   chainAhead = null;
@@ -789,9 +794,11 @@ function settle(set) {
 }
 
 // The shape's faces, for the ridge's surface as things stand on it: as wide as its rows
-// are laid, which with a span past 1 is wider where the shape's rows can grow.
+// are laid, which with a span past 1 is wider where the shape's rows can grow. The shape
+// is the one that is on, which is not yet the one the settings name while a new look waits.
 function layFaces() {
-  const shape = findEntry('shape', values.shape);
+  const shape = looking[0];
+  if (!shape) return;
   const wide = shape.widens ? Math.max(values.span, 1) : 1;
   faces = shape.faces?.({ WIDTH: ROW_WIDTH * wide }) ?? null;
 }
@@ -823,7 +830,7 @@ function makeThing(name, set) {
       apron: set.ridge?.apron ?? 0,
       reflect: surroundings.reflect, look: surroundings.look, reader: surroundings.reader,
     };
-    return findEntry('object', name).build(o);
+    return entryOf('object', name).build(o);
   } catch (error) {
     for (const body of added) world.remove(body);
     log(`the ${name} could not be made: ${error && error.message}`);
@@ -843,6 +850,49 @@ function buildThing(name) {
 
 // The objects the settings `of` have on, in the order they are listed.
 const thingsOn = (of) => OBJECTS.filter((name) => inUse(of, name) && of[name] > 0);
+
+// The entries the look in the settings `of` is made from, as `[slot, name]` pairs: one for
+// each slot in use, and each object it has on.
+const entriesFor = (of) => [
+  ['scene', of.scene], ['shape', of.shape], ['line', of.line], ['tint', of.tint],
+  ...(inUse(of, 'backdrop') ? [['backdrop', of.backdrop]] : []),
+  ['filter', of.filter], ['filter', of.filter2],
+  ...thingsOn(of).map((name) => ['object', name]),
+];
+
+// What has been asked for and is not here: each list of entries by its names, with 0 while
+// it is on its way or else when it failed, in ms.
+const asked = new Map();
+
+// Fetches the entries in `wanted`, unless they are on their way already or failed a moment
+// ago. Nothing waits on it: whoever needs them looks again the frame after.
+function ask(wanted) {
+  const key = wanted.map((pair) => pair.join('/')).join(' ');
+  const since = asked.get(key);
+  if (since === 0 || (since && performance.now() - since < FETCH_AGAIN_MS)) return;
+  asked.set(key, 0);
+  fetchEntries(wanted).then(
+    () => { asked.delete(key); },
+    (error) => {
+      asked.set(key, performance.now());
+      log(`a look could not be fetched (${key}): ${error && error.message}`);
+      notify('That look could not be fetched');
+    },
+  );
+}
+
+// Whether every entry of the look the settings name is here to be built. Where one is not,
+// they are fetched, and the look that is on stays on until they have come: the settings
+// may change again meanwhile, and it is the look they name by then that is put on.
+function arrived() {
+  const wanted = entriesFor(values);
+  if (fetched(wanted)) return true;
+  ask(wanted);
+  return false;
+}
+
+// The entries of every preset's own look, in the order the presets are listed.
+const presetEntries = () => SETTING.get('preset').choices.flatMap((preset) => entriesFor(defaults(preset)));
 
 // Takes in the objects made ahead with the look just put on, `made` by name. One already
 // built meanwhile is kept as it is, and the one made ahead let go.
@@ -865,10 +915,16 @@ function stepWorld(tick) {
   let bodies = false;
   if (scenery) {
     for (const name of OBJECTS) {
-      const count = inUse(values, name) ? values[name] : 0;
-      // Nothing is built while a new look waits to be put on: it may bring the thing made
-      // ahead, or a new scene with rules of its own.
-      const thing = things.get(name) ?? (count > 0 && !staleLook ? buildThing(name) : null);
+      // While a new look waits to be put on, each thing keeps to the count it has, and
+      // nothing is built: the look may bring the thing made ahead, or a new scene with rules
+      // of its own.
+      const count = staleLook ? things.get(name)?.count ?? 0 : inUse(values, name) ? values[name] : 0;
+      let thing = things.get(name);
+      if (!thing && count > 0) {
+        // An object turned up by itself, with no change of look, is fetched first.
+        if (fetched([['object', name]])) thing = buildThing(name);
+        else ask([['object', name]]);
+      }
       if (!thing?.made) continue;
       if (thing.count !== count) {
         thing.made.setCount(count);
@@ -876,7 +932,7 @@ function stepWorld(tick) {
       }
       // A thing told to go may take a while over it.
       if (count > 0 || thing.made.leaving?.()) any = true;
-      if (count > 0 && !findEntry('object', name).weightless) bodies = true;
+      if (count > 0 && !listedAs('object', name).weightless) bodies = true;
     }
   }
   // Once the last body has gone, the world is stepped once more, so the dark patches
@@ -888,7 +944,7 @@ function stepWorld(tick) {
     surface.update({
       rising: values.rising,
       faces,
-      smoothing: findEntry('line', values.line).surface ?? null,
+      smoothing: looking[1]?.surface ?? null,
       apron: scenery.ridge?.apron ?? 0,
       ebb: scenery.ridge?.ebb ?? 0,
       ground: scenery.rules.ground ?? null,
@@ -947,7 +1003,7 @@ let chainAhead = null;
 const SLOT_OF = { scene: 'scene', shape: 'shape', line: 'line', tint: 'tint', backdrop: 'backdrop', filter: 'filter', filter2: 'filter' };
 // What a look is made from: its seven entries, the objects it has on, whether it is
 // built for a light background, and the view its metal sheet is put on in.
-const lookKey = (of, light) => [...Object.keys(SLOT_OF).map((name) => findEntry(SLOT_OF[name], of[name]).name), thingsOn(of).join('+') || '-', light, shared.inspect.sheet].join(' ');
+const lookKey = (of, light) => [...Object.keys(SLOT_OF).map((name) => listedAs(SLOT_OF[name], of[name]).name), thingsOn(of).join('+') || '-', light, shared.inspect.sheet].join(' ');
 const lightOf = (colour) => (0.2126 * colour.r + 0.7152 * colour.g + 0.0722 * colour.b > 0.18 ? 1 : 0);
 
 // Lets go of what was made ahead for a look that is not put on: its scene or backdrop,
@@ -977,8 +1033,9 @@ function dropAhead() {
   else letGo(made.parts);
 }
 
-// Makes the look that `after` describes (every setting as it will be) and starts
-// compiling it. `plan` is the change it is made for.
+// Makes the look that `given` describes (every setting as it will be) and starts
+// compiling it. `plan` is the change it is made for. Entries it needs that are not here
+// are fetched first, and the change waits for them as it waits for the compiling.
 function makeAhead(plan, given) {
   // As set() will leave them: in a scene, only what it takes.
   const after = fitted(given);
@@ -987,16 +1044,39 @@ function makeAhead(plan, given) {
   const light = lightOf(shared.background.value.clone().set(gradient.background));
   const made = { plan, key: lookKey(after, light), parts: null, ready: false, busy: false, dropped: false };
   ahead = made;
+  const wanted = entriesFor(after);
+  if (fetched(wanted)) {
+    buildAhead(made, after, light);
+    return;
+  }
+  made.busy = true;
+  fetchEntries(wanted).then(
+    () => {
+      made.busy = false;
+      // Given up meanwhile, or the look has changed and it was made for another.
+      if (ahead === made) buildAhead(made, after, light);
+    },
+    (error) => {
+      // Left in place with nothing made, so that it is not tried again before the change.
+      made.busy = false;
+      log(`a look could not be fetched ahead: ${error && error.message}`);
+    },
+  );
+}
+
+// Builds the look made ahead as `made` from the settings `after`, for a light background
+// or a dark one, and starts compiling it. Its entries are here.
+function buildAhead(made, after, light) {
   const lightNow = shared.light.value;
   shared.light.value = light;
   try {
     made.parts = stage.atFullSize(() => {
-      const look = { shape: findEntry('shape', after.shape), line: findEntry('line', after.line), tint: findEntry('tint', after.tint) };
+      const look = { shape: entryOf('shape', after.shape), line: entryOf('line', after.line), tint: entryOf('tint', after.tint) };
       const behind = makeBehind(after);
       let ridged = null;
       try {
         ridged = mesh.makeLook(ridgeLook(look, behind));
-        const chain = stage.makeFilters([findEntry('filter', after.filter), findEntry('filter', after.filter2)], filterContext(after, behind.groundAt));
+        const chain = stage.makeFilters([entryOf('filter', after.filter), entryOf('filter', after.filter2)], filterContext(after, behind.groundAt));
         // The objects it will have on that are not built already, kept out of the scene
         // until the look is put on. The things in use belong to the scene that is on, so
         // a look in another scene has every one of its own made.
@@ -1030,6 +1110,7 @@ function makeAhead(plan, given) {
     // back where the scene that is on has them, for the frame's own picture.
     const was = surroundings.placed();
     parts.behind.frame(tick);
+    parts.ridge.ready(tick);
     surroundings.frame(tick.camera);
     surroundings.place(was);
   }).then(
@@ -1526,28 +1607,35 @@ async function saveTake({ blob, name, ending, text }) {
 }
 
 const SITE = 'https://pulsrviz.app/';
-const recorder = createRecorder({
-  canvas,
-  log,
-  // The picture is held back to meet the sound as it is heard; the take is too.
-  lag: () => ring.hold,
-  describe: () => ({
-    look: [values.shape, values.line, values.palette].join('-'),
-    text: `${lookText()}\n\n${SITE}#${encode(values, viewNow())}\n`,
-  }),
-  save: saveTake,
-  onState(state, detail) {
-    document.body.classList.toggle('recording', state === 'recording');
-    const standing = {
-      armed: 'Armed: open or drop a sound to record it (C to cancel)',
-      recording: 'Recording (C to throw it away)',
-      saving: 'Saving the take',
-    };
-    status.stand(standing[state] ?? '');
-    if (state === 'saved') status.hint(`Saved ${detail}`);
-    if (state === 'failed') status.hint(`Not recorded: ${detail}`);
-  },
-});
+// The recorder of takes. Its encoder is large, so it is fetched only by a build that has
+// takes, once the page is up; until then, and in any other build, nothing records.
+let recorder = { state: 'off', arm() {}, cancel() {}, heard: () => false, frame() {} };
+if (__PULSR_TAKES__) {
+  import('./record.js').then(({ createRecorder }) => {
+    recorder = createRecorder({
+      canvas,
+      log,
+      // The picture is held back to meet the sound as it is heard; the take is too.
+      lag: () => ring.hold,
+      describe: () => ({
+        look: [values.shape, values.line, values.palette].join('-'),
+        text: `${lookText()}\n\n${SITE}#${encode(values, viewNow())}\n`,
+      }),
+      save: saveTake,
+      onState(state, detail) {
+        document.body.classList.toggle('recording', state === 'recording');
+        const standing = {
+          armed: 'Armed: open or drop a sound to record it (C to cancel)',
+          recording: 'Recording (C to throw it away)',
+          saving: 'Saving the take',
+        };
+        status.stand(standing[state] ?? '');
+        if (state === 'saved') status.hint(`Saved ${detail}`);
+        if (state === 'failed') status.hint(`Not recorded: ${detail}`);
+      },
+    });
+  }, (error) => log(`take recording could not be fetched: ${error && error.message}`));
+}
 
 // C arms a take, or calls off one that is armed or under way.
 function switchTake() {
@@ -1890,16 +1978,20 @@ function frame(stamp) {
   lastStamp = stamp;
   ring.hold += Math.min(Math.max(hold - ring.hold, -step * HOLD_EASE), step * HOLD_EASE);
   if (!held) ridge.advance(stamp / 1000, made ? demo : idle ? quiet : ring);
+  // A new look is put on once its entries are here; until then the one that is on is drawn.
+  const due = (staleLook || staleFilters) && arrived();
   // A new look starts at full resolution, whatever the last one needed.
-  if ((staleLook || staleFilters) && pace.reset()) scaleDue = 1;
+  if (due && pace.reset()) scaleDue = 1;
   if (scaleDue !== null) {
     stage.setScale(scaleDue);
     scaleDue = null;
   }
-  // A look made ahead is put on whole, though only its filters differ from the one that is on.
-  if (staleFilters && !staleLook && ahead?.ready && ahead.key === lookKey(values, shared.light.value)) staleLook = true;
-  if (staleLook) applyLook();
-  if (staleFilters) applyFilters();
+  if (due) {
+    // A look made ahead is put on whole, though only its filters differ from the one that is on.
+    if (staleFilters && !staleLook && ahead?.ready && ahead.key === lookKey(values, shared.light.value)) staleLook = true;
+    if (staleLook) applyLook();
+    if (staleFilters) applyFilters();
+  }
   // The change a look was made ahead for has been and gone without it.
   if (ahead?.due) dropAhead();
   const seconds = stamp / 1000;
@@ -2112,13 +2204,19 @@ log(
     .join(', ') || 'none of the capture ones'}`,
 );
 
+// The entries of the look the page opens on are fetched while the graphics start.
+const fetching = fetchEntries(entriesFor(values)).then(() => null, (error) => error);
 try {
   stage = await createStage(canvas, { forceWebGL: query.has('webgl'), onLost: lost });
 } catch (error) {
   log(`graphics did not start: ${error && error.message}`);
   giveUp('This browser could not start its graphics, so there is nothing to draw the ridge with.');
 }
-if (stage) start();
+const missing = await fetching;
+if (stage && missing) {
+  log(`the opening look could not be fetched: ${missing.message}`);
+  giveUp('Part of the page did not arrive, so there is nothing to draw the ridge with. Reload the page to try again.');
+} else if (stage) start();
 
 // Everything past here needs the stage.
 function start() {
@@ -2203,6 +2301,10 @@ function start() {
   setInterval(showStats, 500);
   setInterval(showProgress, 250);
   stage.renderer.setAnimationLoop(frame);
+  // Once the page is drawing, the entries it has not needed yet are fetched in the
+  // background, the presets' first, so that a change of look finds them here. Not where
+  // the visitor has asked to save data: there each look is fetched as it is asked for.
+  if (!navigator.connection?.saveData) setTimeout(() => fetchRest(presetEntries()), FETCH_REST_AFTER_MS);
   // Why the desktop app did something other than was asked, such as opening here when it
   // was left in output mode.
   desktop?.onNotice?.((text) => status.hint(text));
