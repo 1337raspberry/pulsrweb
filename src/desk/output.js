@@ -77,6 +77,9 @@ export function createOutput({ desktop, sender }) {
       current = facts.size.name;
       if (!asking) select.value = current;
       $('output-name').textContent = `${sender} on · "${facts.name}" · ${FRAME_RATE} fps`;
+      // The graphics adapters, with the one drawn on marked where there are two.
+      $('output-graphics').textContent = facts.graphics ? `graphics: ${facts.graphics}` : '';
+      $('output-graphics').hidden = !facts.graphics;
       // The rate beside the projector is the one it shows frames at, which a slow look or
       // a busy computer can bring below the rate sent.
       shownOn = facts.projector ? String(facts.projector.id) : '';

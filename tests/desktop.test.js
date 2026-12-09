@@ -189,6 +189,10 @@ function electron(options = {}) {
       },
       whenReady: () => Promise.resolve(),
       getVersion: () => '1.2.3-rc4',
+      // A laptop's two graphics adapters, unless a test has the question fail.
+      getGPUInfo: () => (options.gpu === 'unknown'
+        ? Promise.reject(new Error('the GPU is disabled'))
+        : Promise.resolve({ gpuDevice: [{ active: false, vendorId: 0x8086, deviceId: 0xa7a0 }, { active: true, vendorId: 0x10de, deviceId: 0x28e0 }] })),
       getPath: (name) => (name === 'userData' ? seen.userData : path.join(seen.userData, name)),
     },
     BrowserWindow,
@@ -675,6 +679,8 @@ test('the desk\'s drag reaches the hidden page at output pixels, with the wheel 
   expect([output.getBounds().width, output.getBounds().height]).toEqual([1280, 720]);
   expect(sentOn(output, 'facts').at(-1).size).toEqual({ name: '1280x720', width: 1280, height: 720 });
   expect(sentOn(desk, 'facts').at(-1)).toMatchObject({ name: 'pulsr', projector: null, failure: null });
+  // The desk is told which graphics adapter the app draws on.
+  expect(sentOn(desk, 'facts').at(-1).graphics).toBe('Intel a7a0, NVIDIA 28e0 (in use)');
   expect(readMode(seen.userData).size).toBe('1280x720');
   // A paint still at the old size is let go, unsent.
   output.webContents.emit('paint', { texture: { textureInfo: { codedSize: { width: 1920, height: 1080 } }, release() {} } });
@@ -1277,12 +1283,29 @@ test('the help menu says which version this is and where newer ones are, in eith
     expect(seen.boxes, mode).toHaveLength(1);
     expect(seen.boxes[0].message).toBe('pulsr 1.2.3-rc4');
     expect(seen.boxes[0].detail).toContain('https://github.com/1337raspberry/pulsrweb/releases');
+    // And which graphics adapter the app draws on, for a computer with two.
+    expect(seen.boxes[0].detail).toContain('Graphics: Intel a7a0, NVIDIA 28e0 (in use)');
     // Closing it goes nowhere; its first button opens the releases in the visitor's browser.
     expect(seen.visited).toEqual([]);
     seen.answer = 0;
     await about.click();
     expect(seen.visited).toEqual(['https://github.com/1337raspberry/pulsrweb/releases']);
   }
+});
+
+test('the about box does without the graphics adapter where it cannot be found out', async () => {
+  const seen = await start({ mode: 'single', gpu: 'unknown' });
+  await seen.menu.find((item) => item.role === 'help').submenu.find((item) => item.label === 'About pulsr').click();
+  expect(seen.boxes[0].detail).toMatch(/^Newer versions are on GitHub/);
+});
+
+test('the Windows installer asks for the high-performance graphics adapter, and leaves a choice already made', () => {
+  const config = readFileSync(new URL('../electron-builder.yml', import.meta.url), 'utf8');
+  expect(config).toMatch(/^nsis:\n(?:\s+#.*\n)*\s+include: scripts\/installer\.nsh$/m);
+  const script = readFileSync(new URL('../scripts/installer.nsh', import.meta.url), 'utf8');
+  expect(script).toContain('Software\\Microsoft\\DirectX\\UserGpuPreferences');
+  expect(script).toMatch(/\$\{If\} \$0 == ""\s+WriteRegStr HKCU .*"GpuPreference=2;"/);
+  expect(script).toMatch(/\$\{IfNot\} \$\{isUpdated\}\s+DeleteRegValue HKCU/);
 });
 
 test('the help menu opens the third-party notices, from the app\'s resources once packaged', async () => {

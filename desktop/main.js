@@ -154,6 +154,9 @@ const loaded = { output: false, desk: false };
 // The binding, once it has been loaded, and the facts timer while output mode is on.
 let bridge = null;
 let facts = null;
+// The graphics adapters as `graphics()` gives them, asked for when output mode starts and
+// shown by the desk.
+let drawnOn = '';
 // A question put to the page that owns the state, waiting on its answer.
 let asking = null;
 let switching = false;
@@ -168,14 +171,36 @@ const startArguments = () => (offered(process.platform) ? ['--pulsr-output-offer
 // What the picture goes out through here, for telling a page why something did not happen.
 const sender = () => senderName(process.platform);
 
+// The makers of graphics adapters, by the vendor number an adapter gives.
+const GPU_MAKERS = { 0x10de: 'NVIDIA', 0x8086: 'Intel', 0x1002: 'AMD', 0x106b: 'Apple', 0x1414: 'Microsoft' };
+
+// The computer's graphics adapters and the one the app draws on, such as
+// "Intel a7a0, NVIDIA 28e0 (in use)", or '' where that cannot be found out. On a computer with two, a Spout receiver gets the picture
+// only when it runs on the same one.
+async function graphics() {
+  try {
+    const { gpuDevice: devices = [] } = await app.getGPUInfo('basic');
+    const named = devices.map(({ vendorId, deviceId, active }) => {
+      // Apple's own chips give no device number.
+      const maker = GPU_MAKERS[vendorId] ?? `vendor ${vendorId.toString(16)}`;
+      const name = deviceId ? `${maker} ${deviceId.toString(16).padStart(4, '0')}` : maker;
+      return active && devices.length > 1 ? `${name} (in use)` : name;
+    });
+    return named.join(', ');
+  } catch {
+    return '';
+  }
+}
+
 // Says which version this is and where newer ones are, from the Help menu, whichever of
 // the app's windows are open.
 async function about() {
+  const drawnOn = await graphics();
   const { response } = await dialog.showMessageBox({
     type: 'info',
     title: 'About pulsr',
     message: `pulsr ${app.getVersion()}`,
-    detail: `Newer versions are on GitHub:\n${RELEASES}`,
+    detail: `${drawnOn ? `Graphics: ${drawnOn}\n\n` : ''}Newer versions are on GitHub:\n${RELEASES}`,
     buttons: ['Open GitHub', 'Close'],
     defaultId: 1,
     cancelId: 1,
@@ -289,7 +314,7 @@ function factsNow() {
 }
 
 function sendFacts() {
-  const now = factsNow();
+  const now = { ...factsNow(), graphics: drawnOn };
   for (const window of [output?.window, desk]) if (window && !window.isDestroyed()) window.webContents.send('facts', now);
 }
 
@@ -466,6 +491,9 @@ async function openOutput(look = {}) {
   }
   openDesk();
   tellOnLoad(desk, notice);
+  graphics().then((found) => {
+    drawnOn = found;
+  });
   facts = setInterval(sendFacts, FACTS_MS);
   facts.unref?.();
   return null;

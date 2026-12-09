@@ -65,6 +65,10 @@ win:
     - target: nsis
       arch: x64
 
+nsis:
+  # Asks Windows to run the app on the high-performance graphics adapter, where there are two.
+  include: scripts/installer.nsh
+
 # A .deb for Debian, Ubuntu and their relatives and an .rpm for Fedora, openSUSE and theirs,
 # each for Intel and for ARM machines. They install like any other package, and the .deb
 # sets up what Ubuntu needs before it lets the app's sandbox run. Building the .rpm needs
