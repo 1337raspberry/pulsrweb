@@ -20,6 +20,7 @@ npmRebuild: false
 # each system's installer is built on that system.
 files:
   - dist/**
+  - desktop/adapter.js
   - desktop/main.js
   - desktop/mode.js
   - desktop/osc.js

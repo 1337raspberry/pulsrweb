@@ -30,6 +30,8 @@ The desktop app can send its picture to other software, such as Resolume, VDMX, 
 
 The desk takes the place of the window: a preview of what goes out, the sound, the look's settings, the bank, auto mode and MIDI and OSC, with the keys working as before. Its projector list shows the picture full screen on another display, for a show with no other software. Closing the desk, or "back to the single window", leaves output mode; to quit from it on Windows, use Exit in the File menu.
 
+**No picture on a Windows laptop?** If the other software lists `pulsr` and shows nothing, the two are most likely on different graphics adapters. A laptop often has two, one built into the processor and a separate card, and Spout cannot pass the picture from one to the other. The installer asks Windows to run pulsr on the card (high performance), which is where VJ software usually runs. On a computer with two, the desk's output section says which one pulsr is on, and its "draw on" list moves it to the other; that restarts pulsr. Windows keeps the same choice for every program in Settings > System > Display > Graphics, where the other software can be set to match.
+
 MIDI and OSC are in the options' control folder. MIDI pads on notes 36 to 51 put on the bank's slots, and anything else can be tied with learn. OSC listens on port 9000 unless changed; let pulsr through the firewall the first time it asks.
 
 "control list" in the options shows every key, MIDI default, OSC address and setting, and each release comes with it as a PDF. It is here too:

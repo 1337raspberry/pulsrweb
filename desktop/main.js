@@ -13,9 +13,11 @@
 // between runs.
 
 import { app, BrowserWindow, dialog, ipcMain, Menu, MessageChannelMain, net, powerSaveBlocker, protocol, screen, session, shell } from 'electron';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PREFERENCES, readPreference, writePreference } from './adapter.js';
 import { offered, readMode, senderName, writeMode } from './mode.js';
 import { createOutput, displaysFor } from './output.js';
 import { listenOsc } from './osc.js';
@@ -157,6 +159,9 @@ let facts = null;
 // The graphics adapters as `graphics()` gives them, asked for when output mode starts and
 // shown by the desk.
 let drawnOn = '';
+// Which adapter Windows is asked to run the app on (one of adapter.js's PREFERENCES), for
+// the desk to show and change: null anywhere but on Windows with two adapters or more.
+let adapterChoice = null;
 // A question put to the page that owns the state, waiting on its answer.
 let asking = null;
 let switching = false;
@@ -172,35 +177,100 @@ const startArguments = () => (offered(process.platform) ? ['--pulsr-output-offer
 const sender = () => senderName(process.platform);
 
 // The makers of graphics adapters, by the vendor number an adapter gives.
-const GPU_MAKERS = { 0x10de: 'NVIDIA', 0x8086: 'Intel', 0x1002: 'AMD', 0x106b: 'Apple', 0x1414: 'Microsoft' };
+const GPU_MAKERS = { 0x10de: 'NVIDIA', 0x8086: 'Intel', 0x1002: 'AMD', 0x106b: 'Apple' };
+// The vendor number of Windows' own software adapter (the Basic Render Driver), which is
+// on every computer and which nothing here is drawn on.
+const SOFTWARE_ADAPTER = 0x1414;
 
-// The computer's graphics adapters and the one the app draws on, such as
-// "Intel a7a0, NVIDIA 28e0 (in use)", or '' where that cannot be found out. On a computer with two, a Spout receiver gets the picture
-// only when it runs on the same one.
-async function graphics() {
+// The computer's graphics adapters, each once, as [{ name, used }]: `used` on the one the
+// app draws on.
+//
+// `devices` is the `gpuDevice` list of Electron's GPU information. An adapter can be in it
+// more than once (a virtual display that draws through it is listed as it is), and
+// Windows' software adapter is left out. The one in use is the one marked `active`; on
+// Windows none may be marked, and there the list starts with the one the app was given,
+// which is the one in use.
+function adaptersOf(devices) {
+  const seen = new Set();
+  const real = devices.filter(({ vendorId, deviceId }) => {
+    const key = `${vendorId}:${deviceId}`;
+    if (vendorId === SOFTWARE_ADAPTER || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const used = real.find(({ active }) => active) ?? real[0];
+  return real.map((device) => {
+    // Apple's own chips give no device number.
+    const maker = GPU_MAKERS[device.vendorId] ?? `vendor ${device.vendorId.toString(16)}`;
+    return { name: device.deviceId ? `${maker} ${device.deviceId.toString(16).padStart(4, '0')}` : maker, used: device === used };
+  });
+}
+
+// Resolves to those adapters, or to none where they cannot be found out.
+async function adapters() {
   try {
     const { gpuDevice: devices = [] } = await app.getGPUInfo('basic');
-    const named = devices.map(({ vendorId, deviceId, active }) => {
-      // Apple's own chips give no device number.
-      const maker = GPU_MAKERS[vendorId] ?? `vendor ${vendorId.toString(16)}`;
-      const name = deviceId ? `${maker} ${deviceId.toString(16).padStart(4, '0')}` : maker;
-      return active && devices.length > 1 ? `${name} (in use)` : name;
-    });
-    return named.join(', ');
+    return adaptersOf(devices);
   } catch {
-    return '';
+    return [];
   }
+}
+
+// The adapters in a line, such as "NVIDIA 28e0 (in use), Intel a7a0", or '' for none. On a
+// computer with two, a Spout receiver gets the picture only when it runs on the same one.
+const graphicsLine = (list) => list.map(({ name, used }) => (used && list.length > 1 ? `${name} (in use)` : name)).join(', ');
+
+// Finds out what the desk shows of the graphics adapters: the line, and on Windows with
+// more than one adapter the choice kept for the app, which the desk may change.
+async function findGraphics() {
+  const list = await adapters();
+  drawnOn = graphicsLine(list);
+  adapterChoice = process.platform === 'win32' && list.length > 1 ? (await readPreference(process.execPath)).preference : null;
+  sendFacts();
+}
+
+// Where the look and sound are kept over a restart of the whole app, in the user data
+// folder: written just before one, and read and removed by the start that follows.
+const RESUME_FILE = 'pulsr-resume.json';
+
+// The look and sound a restart of the app left to open on, or null; the file is removed.
+function takeResume() {
+  const file = path.join(dataDir(), RESUME_FILE);
+  try {
+    const kept = JSON.parse(readFileSync(file, 'utf8'));
+    rmSync(file, { force: true });
+    return readKept(kept);
+  } catch {
+    return null;
+  }
+}
+
+// Asks Windows to run the app on another adapter, and starts the app again so that it
+// does: a program is given its adapter when it starts. Output mode opens again on the look
+// and sound it had. Resolves to { ok } or { ok: false, why }.
+async function chooseAdapter(preference) {
+  if (adapterChoice === null) return { ok: false, why: 'there is one graphics adapter here' };
+  if (!PREFERENCES.includes(preference)) return { ok: false, why: 'not a choice Windows has' };
+  if (!(await writePreference(process.execPath, preference))) return { ok: false, why: 'Windows would not keep the choice' };
+  try {
+    writeFileSync(path.join(dataDir(), RESUME_FILE), JSON.stringify(outputLook));
+  } catch {
+    // Without it the app opens on its opening look.
+  }
+  app.relaunch();
+  app.quit();
+  return { ok: true };
 }
 
 // Says which version this is and where newer ones are, from the Help menu, whichever of
 // the app's windows are open.
 async function about() {
-  const drawnOn = await graphics();
+  const shown = graphicsLine(await adapters());
   const { response } = await dialog.showMessageBox({
     type: 'info',
     title: 'About pulsr',
     message: `pulsr ${app.getVersion()}`,
-    detail: `${drawnOn ? `Graphics: ${drawnOn}\n\n` : ''}Newer versions are on GitHub:\n${RELEASES}`,
+    detail: `${shown ? `Graphics: ${shown}\n\n` : ''}Newer versions are on GitHub:\n${RELEASES}`,
     buttons: ['Open GitHub', 'Close'],
     defaultId: 1,
     cancelId: 1,
@@ -314,7 +384,7 @@ function factsNow() {
 }
 
 function sendFacts() {
-  const now = { ...factsNow(), graphics: drawnOn };
+  const now = { ...factsNow(), graphics: drawnOn, adapter: adapterChoice };
   for (const window of [output?.window, desk]) if (window && !window.isDestroyed()) window.webContents.send('facts', now);
 }
 
@@ -491,9 +561,7 @@ async function openOutput(look = {}) {
   }
   openDesk();
   tellOnLoad(desk, notice);
-  graphics().then((found) => {
-    drawnOn = found;
-  });
+  findGraphics();
   facts = setInterval(sendFacts, FACTS_MS);
   facts.unref?.();
   return null;
@@ -586,7 +654,7 @@ async function begin() {
   const kept = readMode(dataDir());
   size = sizeOf(kept.size);
   if (kept.mode === 'output') {
-    const why = await openOutput();
+    const why = await openOutput(takeResume() ?? undefined);
     if (!why) {
       mode = 'output';
       Menu.setApplicationMenu(menu());
@@ -707,6 +775,13 @@ if (first) app.whenReady().then(() => {
     return { ok: true };
   });
   // The displays the desk may offer the projector on: every one but its own.
+  // The graphics adapter Windows runs the app on, changed from the desk: the app starts again.
+  ipcMain.handle('adapter:set', async (event, preference) => {
+    if (!fromDesk(event)) return { ok: false, why: 'not allowed' };
+    const result = await chooseAdapter(preference);
+    if (!result.ok) tellDesk(`The graphics adapter was not changed: ${result.why}.`);
+    return result;
+  });
   ipcMain.handle('output:displays', (event) => (fromDesk(event) ? projectorDisplays() : []));
   // Whenever a display comes, goes or changes, the desk may have been moved with it.
   for (const change of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(change, displaysChanged);

@@ -83,7 +83,9 @@ const api = {
   // 0 to 1 of the picture, `button` a pointer event's and the deltas a wheel event's.
   drag: (event) => ipcRenderer.send('output:drag', event),
   // `handler` is called every second, and on any change, with the output's facts:
-  // { size: { name, width, height }, name, fps, projector, failure }.
+  // { size: { name, width, height }, name, fps, projector, failure, graphics, adapter },
+  // with `graphics` the graphics adapters in a line and `adapter` the one Windows is asked
+  // for (0, 1 or 2), or null where there is no choice to make.
   onFacts: (handler) => {
     ipcRenderer.on('facts', (_event, facts) => handler(facts));
   },
@@ -96,6 +98,10 @@ const api = {
   // `projector` a display's id to open the projector on, or null to close it. Resolves to
   // { ok } or { ok: false, why }.
   setOutput: ({ size, projector } = {}) => ipcRenderer.invoke('output:set', { size, projector }),
+  // Asks Windows to run the app on another graphics adapter, and starts the app again so
+  // that it does: `preference` is 0 (Windows decides), 1 (power saving) or 2 (high
+  // performance). Resolves to { ok } or { ok: false, why }.
+  setAdapter: (preference) => ipcRenderer.invoke('adapter:set', preference),
   // Resolves to the displays the projector may be opened on, [{ id, label }]: every one
   // but the desk's.
   displays: () => ipcRenderer.invoke('output:displays'),

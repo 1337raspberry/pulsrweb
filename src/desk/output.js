@@ -16,6 +16,12 @@ export const sizeLabel = ({ width, height }) => `${width}×${height}${height > w
 // opened on (every one but the desk's): '' while there is one.
 export const projectorNone = (displays, sender) => (displays.length ? '' : `No other display, so the picture is going out to ${senderName(sender)} only.`);
 
+// What the output section says under the adapter's list, on a computer with two graphics
+// adapters: why another program might list the picture and not get it.
+export const adapterHint = (sender) => `No picture in other software? It has to run on the same graphics adapter as pulsr: ${senderName(sender)} cannot pass the picture from one to the other.`;
+// What the desk asks before it changes the adapter, since the picture stops meanwhile.
+export const ADAPTER_ASK = 'Restart pulsr to draw on another graphics adapter? The picture stops going out for a few seconds.';
+
 // `desktop` is the app's `pulsrDesktop`, and `sender` 'syphon' or 'spout'. Returns
 // `{ facts(facts) }`, to be handed each report on the output as it comes.
 export function createOutput({ desktop, sender }) {
@@ -71,6 +77,31 @@ export function createOutput({ desktop, sender }) {
     }
   });
 
+  // The graphics adapter Windows runs the app on, where there are two: a change of it
+  // starts the app again, so it is asked first.
+  const adapter = $('adapter');
+  let chosen = null;
+  $('adapter-hint').textContent = adapterHint(sender);
+  adapter.addEventListener('change', async () => {
+    const back = () => {
+      if (chosen !== null) adapter.value = String(chosen);
+    };
+    if (!window.confirm(ADAPTER_ASK)) {
+      back();
+      return;
+    }
+    adapter.disabled = true;
+    try {
+      // On a yes the app goes; one that is refused says why in a notice.
+      const result = await desktop.setAdapter(Number(adapter.value));
+      if (!result?.ok) back();
+    } catch {
+      back();
+    } finally {
+      adapter.disabled = false;
+    }
+  });
+
   return {
     facts(facts) {
       if (!facts?.size) return;
@@ -80,6 +111,13 @@ export function createOutput({ desktop, sender }) {
       // The graphics adapters, with the one drawn on marked where there are two.
       $('output-graphics').textContent = facts.graphics ? `graphics: ${facts.graphics}` : '';
       $('output-graphics').hidden = !facts.graphics;
+      const choice = Number.isInteger(facts.adapter);
+      $('adapter-row').hidden = !choice;
+      $('adapter-hint').hidden = !choice;
+      if (choice && chosen !== facts.adapter && !adapter.disabled) {
+        chosen = facts.adapter;
+        adapter.value = String(chosen);
+      }
       // The rate beside the projector is the one it shows frames at, which a slow look or
       // a busy computer can bring below the rate sent.
       shownOn = facts.projector ? String(facts.projector.id) : '';

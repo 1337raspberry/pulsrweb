@@ -19,8 +19,8 @@ import { DEFAULT_SIZE, OUTPUT_SIZES, sizeOf } from '../desktop/sizes.js';
 function electron(options = {}) {
   const { packaged = true, alone = true, bridge = 'works' } = options;
   const seen = {
-    quits: 0, served: [], loaded: [], opened: [], boxes: [], visited: [], answer: 1, windows: [], app: {}, ipc: {}, permissions: null, displayMedia: null,
-    userData: mkdtempSync(path.join(tmpdir(), 'pulsr-desktop-')), bridgeLoaded: false, senders: [], sent: [], defect: null, throwing: false, refused: options.refused ?? [], room: options.room ?? null, swell: options.swell ?? null, channels: [], menu: null,
+    quits: 0, relaunches: 0, preference: options.preference ?? 0, preferences: [], served: [], loaded: [], opened: [], boxes: [], visited: [], answer: 1, windows: [], app: {}, ipc: {}, permissions: null, displayMedia: null,
+    userData: options.userData ?? mkdtempSync(path.join(tmpdir(), 'pulsr-desktop-')), bridgeLoaded: false, senders: [], sent: [], defect: null, throwing: false, refused: options.refused ?? [], room: options.room ?? null, swell: options.swell ?? null, channels: [], menu: null,
     // The displays attached, the power save blockers started, and the frames forwarded to
     // the projector, each with the function that settles it.
     displays: options.displays ?? [BUILT_IN], blockers: [], forwards: [],
@@ -181,6 +181,9 @@ function electron(options = {}) {
       isPackaged: packaged,
       commandLine: { appendSwitch() {} },
       requestSingleInstanceLock: () => alone,
+      relaunch: () => {
+        seen.relaunches += 1;
+      },
       quit: () => {
         seen.quits += 1;
       },
@@ -189,10 +192,10 @@ function electron(options = {}) {
       },
       whenReady: () => Promise.resolve(),
       getVersion: () => '1.2.3-rc4',
-      // A laptop's two graphics adapters, unless a test has the question fail.
+      // A laptop's two graphics adapters, unless a test gives its own or has the question fail.
       getGPUInfo: () => (options.gpu === 'unknown'
         ? Promise.reject(new Error('the GPU is disabled'))
-        : Promise.resolve({ gpuDevice: [{ active: false, vendorId: 0x8086, deviceId: 0xa7a0 }, { active: true, vendorId: 0x10de, deviceId: 0x28e0 }] })),
+        : Promise.resolve({ gpuDevice: Array.isArray(options.gpu) ? options.gpu : [{ active: false, vendorId: 0x8086, deviceId: 0xa7a0 }, { active: true, vendorId: 0x10de, deviceId: 0x28e0 }] })),
       getPath: (name) => (name === 'userData' ? seen.userData : path.join(seen.userData, name)),
     },
     BrowserWindow,
@@ -279,6 +282,17 @@ async function start(options = {}, argv = []) {
     return binding;
   });
   vi.doMock('@napolab/texture-bridge-core/electron', () => forwarding);
+  // Windows' choice of graphics adapter for the app: read from `seen.preference`, and a
+  // write is kept in `seen.preferences` unless the test has Windows refuse it.
+  vi.doMock('../desktop/adapter.js', () => ({
+    PREFERENCES: [0, 1, 2],
+    readPreference: async () => ({ data: '', preference: seen.preference }),
+    writePreference: async (exe, preference) => {
+      if (options.preference === 'refused') return false;
+      seen.preferences.push([exe, preference]);
+      return true;
+    },
+  }));
   const before = process.argv;
   process.argv = [...before, ...argv];
   if (options.platform) Object.defineProperty(process, 'platform', { ...HOST, value: options.platform });
@@ -1297,6 +1311,60 @@ test('the about box does without the graphics adapter where it cannot be found o
   const seen = await start({ mode: 'single', gpu: 'unknown' });
   await seen.menu.find((item) => item.role === 'help').submenu.find((item) => item.label === 'About pulsr').click();
   expect(seen.boxes[0].detail).toMatch(/^Newer versions are on GitHub/);
+});
+
+test('the graphics line names each adapter once, and the first as the one in use where none is marked', async () => {
+  const line = async (gpu) => {
+    const seen = await start({ mode: 'single', gpu });
+    await seen.menu.find((item) => item.role === 'help').submenu.find((item) => item.label === 'About pulsr').click();
+    return seen.boxes[0].detail.split('\n')[0];
+  };
+  const nvidia = { active: false, vendorId: 0x10de, deviceId: 0x2c02 };
+  const amd = { active: false, vendorId: 0x1002, deviceId: 0x13c0 };
+  const software = { active: false, vendorId: 0x1414, deviceId: 0x8c };
+  // A desktop with virtual displays on its card: Windows marks none, repeats the card and
+  // lists its own software adapter.
+  expect(await line([nvidia, amd, nvidia, nvidia, software])).toBe('Graphics: NVIDIA 2c02 (in use), AMD 13c0');
+  expect(await line([amd, nvidia, nvidia, nvidia, software])).toBe('Graphics: AMD 13c0 (in use), NVIDIA 2c02');
+  // One adapter is in use without saying so; Apple's chips give no device number.
+  expect(await line([nvidia, software])).toBe('Graphics: NVIDIA 2c02');
+  expect(await line([{ active: true, vendorId: 0x106b, deviceId: 0 }])).toBe('Graphics: Apple');
+});
+
+test('on Windows with two adapters the desk may change the one pulsr runs on, which starts the app again on its look', async () => {
+  const seen = await start({ mode: 'output', platform: 'win32', preference: 2 });
+  const [output, desk] = seen.windows;
+  const asking = from(desk, `${PAGE}desk.html`);
+  await until(() => sentOn(desk, 'facts').at(-1)?.adapter === 2);
+  // Only the desk may ask, and only for a choice Windows has.
+  expect(await seen.ipc['adapter:set'](from(output, `${PAGE}?output`), 1)).toEqual({ ok: false, why: 'not allowed' });
+  expect(await seen.ipc['adapter:set'](asking, 5)).toMatchObject({ ok: false });
+  expect(sentOn(desk, 'notice').at(-1)).toMatch(/graphics adapter was not changed/);
+  expect([seen.preferences, seen.relaunches]).toEqual([[], 0]);
+  // The look and sound the output page last reported are kept for the start that follows.
+  seen.ipc['output:look']({ sender: output.webContents, senderFrame: { url: `${PAGE}?output` } }, { fragment: 'preset=division&palette=solarized', sound: { route: 'test' } });
+  expect(await seen.ipc['adapter:set'](asking, 1)).toEqual({ ok: true });
+  expect(seen.preferences).toEqual([[process.execPath, 1]]);
+  expect([seen.relaunches, seen.quits]).toEqual([1, 1]);
+  const again = await start({ mode: 'output', platform: 'win32', preference: 1, userData: seen.userData });
+  expect(again.loaded[0]).toBe(`${PAGE}?output&sound=test#preset=division&palette=solarized`);
+  // It is used once: the start after that opens as usual.
+  const later = await start({ mode: 'output', platform: 'win32', preference: 1, userData: seen.userData });
+  expect(later.loaded[0]).toBe(`${PAGE}?output`);
+});
+
+test('the desk is offered no choice of adapter where there is one, off Windows, or when Windows refuses', async () => {
+  const one = await start({ mode: 'output', platform: 'win32', gpu: [{ active: false, vendorId: 0x10de, deviceId: 0x2c02 }, { active: false, vendorId: 0x1414, deviceId: 0x8c }] });
+  await until(() => sentOn(one.windows[1], 'facts').at(-1)?.graphics === 'NVIDIA 2c02');
+  expect(sentOn(one.windows[1], 'facts').at(-1).adapter).toBe(null);
+  expect(await one.ipc['adapter:set'](from(one.windows[1], `${PAGE}desk.html`), 1)).toMatchObject({ ok: false });
+  const mac = await start({ mode: 'output', platform: 'darwin' });
+  await until(() => Boolean(sentOn(mac.windows[1], 'facts').at(-1)?.graphics));
+  expect(sentOn(mac.windows[1], 'facts').at(-1).adapter).toBe(null);
+  const refused = await start({ mode: 'output', platform: 'win32', preference: 'refused' });
+  await until(() => sentOn(refused.windows[1], 'facts').at(-1)?.adapter !== null && sentOn(refused.windows[1], 'facts').at(-1)?.adapter !== undefined);
+  expect(await refused.ipc['adapter:set'](from(refused.windows[1], `${PAGE}desk.html`), 1)).toEqual({ ok: false, why: 'Windows would not keep the choice' });
+  expect([refused.relaunches, refused.quits]).toEqual([0, 0]);
 });
 
 test('the Windows installer asks for the high-performance graphics adapter, and leaves a choice already made', () => {

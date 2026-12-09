@@ -48,7 +48,13 @@
     <section id="output" aria-labelledby="output-title">
       <h2 id="output-title">output</h2>
       <p id="output-name">waiting for the app</p>
-      <p id="output-graphics" class="aside" title="the graphics adapter pulsr draws on. on a computer with two, a receiver gets the picture only when it runs on the same one" hidden></p>
+      <p id="output-graphics" class="aside" hidden></p>
+      <label class="row" id="adapter-row" title="the graphics adapter Windows runs pulsr on. changing it restarts pulsr" hidden>draw on <select id="adapter">
+        <option value="2">high performance</option>
+        <option value="1">power saving</option>
+        <option value="0">windows decides</option>
+      </select></label>
+      <p id="adapter-hint" class="aside" hidden></p>
       <label class="row">size <select id="output-size"></select></label>
       <label class="row">projector <select id="projector" disabled><option value="">off</option></select> <span id="projector-rate"></span></label>
       <p id="projector-none" class="aside" hidden></p>
