@@ -8,7 +8,7 @@ import { load } from 'js-yaml';
 import { afterEach, expect, test, vi } from 'vitest';
 import { MODE_FILE, offered, readMode, writeMode } from '../desktop/mode.js';
 import { listenOsc } from '../desktop/osc.js';
-import { displaysFor } from '../desktop/output.js';
+import { displaysFor, FIT_MS, FIT_TRIES } from '../desktop/output.js';
 import { paintStep } from '../desktop/paint.js';
 import { DEFAULT_SIZE, OUTPUT_SIZES, sizeOf } from '../desktop/sizes.js';
 
@@ -20,7 +20,7 @@ function electron(options = {}) {
   const { packaged = true, alone = true, bridge = 'works' } = options;
   const seen = {
     quits: 0, served: [], loaded: [], opened: [], boxes: [], visited: [], answer: 1, windows: [], app: {}, ipc: {}, permissions: null, displayMedia: null,
-    userData: mkdtempSync(path.join(tmpdir(), 'pulsr-desktop-')), bridgeLoaded: false, senders: [], sent: [], defect: null, throwing: false, refused: options.refused ?? [], room: options.room ?? null, channels: [], menu: null,
+    userData: mkdtempSync(path.join(tmpdir(), 'pulsr-desktop-')), bridgeLoaded: false, senders: [], sent: [], defect: null, throwing: false, refused: options.refused ?? [], room: options.room ?? null, swell: options.swell ?? null, channels: [], menu: null,
     // The displays attached, the power save blockers started, and the frames forwarded to
     // the projector, each with the function that settles it.
     displays: options.displays ?? [BUILT_IN], blockers: [], forwards: [],
@@ -87,7 +87,8 @@ function electron(options = {}) {
       const room = process.platform === 'win32' ? seen.room : null;
       const width = room ? Math.min(options.width, room.width) : options.width;
       const height = room ? Math.min(options.height, room.height) : options.height;
-      this.bounds = { x: options.x ?? 100, y: options.y ?? 100, width, height };
+      this.bounds = { x: options.x ?? 100, y: options.y ?? 100, ...this.swollen(width, height) };
+      this.asked = [];
       this.destroyed = false;
       this.minimized = false;
       this.restored = 0;
@@ -111,8 +112,15 @@ function electron(options = {}) {
     getBounds() {
       return { ...this.bounds };
     }
+    // At some display scales Windows makes a window a pixel or two larger than it is asked
+    // to be: `seen.swell` is by how much, where a test gives one.
+    swollen(width, height) {
+      const swell = process.platform === 'win32' ? seen.swell : null;
+      return { width: width + (swell?.width ?? 0), height: height + (swell?.height ?? 0) };
+    }
     setSize(width, height) {
-      this.bounds = { ...this.bounds, width, height };
+      this.asked.push([width, height]);
+      this.bounds = { ...this.bounds, ...this.swollen(width, height) };
     }
     setAlwaysOnTop(flag, level) {
       this.onTop = flag ? level : null;
@@ -592,6 +600,10 @@ test('a paint that cannot be used is told of, with why', () => {
   paintStep(sinks, paint(1294, 727));
   paintStep(sinks, {});
   expect(skips).toEqual(['at 1294×727', 'with no texture']);
+  // One at another size comes with that size.
+  const sizes = [];
+  paintStep({ ...sinks, onSkip: (_why, size) => sizes.push(size) }, paint(1921, 1081));
+  expect(sizes).toEqual([{ width: 1921, height: 1081 }]);
   // Telling of it never breaks the paint, and nothing is told once output is stopping.
   sinks.onSkip = () => {
     throw new Error('nobody listening');
@@ -936,6 +948,50 @@ test('on Windows the hidden window is the output size even where the screen has 
   // A restart makes the window again, and it is set again.
   await seen.ipc['output:restart'](from(desk, `${PAGE}desk.html`));
   expect([seen.windows.at(-1).getBounds().width, seen.windows.at(-1).getBounds().height]).toEqual([1920, 1080]);
+});
+
+test('a hidden window that comes out larger than asked is asked for that much less', async () => {
+  const seen = await start({ mode: 'output', platform: 'win32', swell: { width: 1, height: 2 } });
+  const [output, desk] = seen.windows;
+  expect(output.asked.at(-1)).toEqual([1919, 1078]);
+  expect([output.getBounds().width, output.getBounds().height]).toEqual([1920, 1080]);
+  // A change of size is corrected in the same way.
+  expect(await seen.ipc['output:set'](from(desk, `${PAGE}desk.html`), { size: '1280x720' })).toEqual({ ok: true });
+  expect([output.getBounds().width, output.getBounds().height]).toEqual([1280, 720]);
+});
+
+test('paints a little off the output size correct the window, a few times and not at once', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+  try {
+    const seen = await start({ mode: 'output', platform: 'win32' });
+    const [output] = seen.windows;
+    const paint = (width, height) => output.webContents.emit('paint', { texture: { textureInfo: { codedSize: { width, height } }, release() {} } });
+    // The window says it is the size asked, but its paints say otherwise.
+    paint(1921, 1081);
+    expect(output.asked).toEqual([[1919, 1079]]);
+    // Paints already on their way are not counted again.
+    paint(1921, 1081);
+    expect(output.asked).toHaveLength(1);
+    vi.advanceTimersByTime(FIT_MS);
+    paint(1921, 1080);
+    expect(output.asked.at(-1)).toEqual([1918, 1079]);
+    // One far from the output size is not the system's rounding, and is left alone.
+    vi.advanceTimersByTime(FIT_MS);
+    paint(1280, 720);
+    expect(output.asked).toHaveLength(2);
+    // It gives up after a time, and starts again once a frame has gone out.
+    for (let tries = 0; tries < FIT_TRIES + 4; tries += 1) {
+      vi.advanceTimersByTime(FIT_MS);
+      paint(1921, 1080);
+    }
+    expect(output.asked).toHaveLength(FIT_TRIES);
+    paint(1920, 1080);
+    vi.advanceTimersByTime(FIT_MS);
+    paint(1921, 1080);
+    expect(output.asked).toHaveLength(FIT_TRIES + 1);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('on Windows a change of size keeps the name, and a refused size puts a sender back at the size that worked', async () => {

@@ -9,7 +9,8 @@
 // - `sender.send(info)`: sends it to Syphon or Spout;
 // - `preview(info)`: the preview's own step for a frame, or null;
 // - `onFrame()`: told that a frame went out;
-// - `onSkip(why)`: told of a paint that could not be used, and why;
+// - `onSkip(why, size)`: told of a paint that could not be used, and why; one at another
+//   size than the output's comes with that size, `{ width, height }`;
 // - `report(sink, error)`: told when a sink throws, once until it next works.
 //
 // The texture is released whatever happens, since Chromium holds every frame until it is,
@@ -36,9 +37,9 @@ function attempt(sinks, name, run) {
 }
 
 // Tells of a paint that was not used. A throw here must not reach the paint.
-function skipped(sinks, why) {
+function skipped(sinks, why, size) {
   try {
-    sinks.onSkip?.(why);
+    sinks.onSkip?.(why, size);
   } catch {
     // Nothing depends on this being heard.
   }
@@ -55,7 +56,7 @@ export function paintStep(sinks, event) {
     const info = texture.textureInfo;
     const { width, height } = info?.codedSize ?? {};
     if (width !== sinks.size.width || height !== sinks.size.height) {
-      skipped(sinks, `at ${width}×${height}`);
+      skipped(sinks, `at ${width}×${height}`, { width, height });
       return;
     }
     const run = {

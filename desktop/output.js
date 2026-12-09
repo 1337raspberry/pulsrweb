@@ -35,6 +35,16 @@ export const RATE_MS = 1000;
 // comes while that many are still on their way is not forwarded, so a projector that
 // stalls skips ahead to a newer frame instead of piling them up, each holding a texture.
 export const FORWARDS_IN_FLIGHT = 2;
+// The furthest, in pixels each way, a window or a paint may be from the output size and
+// still be taken for the system's rounding, which the window's size is then corrected for.
+// Anything further off is something else, such as a paint still at the size before a change.
+export const FIT_REACH = 8;
+// The most corrections made from paints before a frame goes out, and the milliseconds
+// left between them, for the paints at the corrected size to start coming.
+export const FIT_TRIES = 8;
+export const FIT_MS = 300;
+// The most corrections made at once from the size the window says it is.
+const FIT_AT_ONCE = 3;
 // The level the projector's window is kept at: above the menu bar and the Dock of its
 // display, or the taskbar, so that it fills the whole screen.
 const PROJECTOR_LEVEL = 'screen-saver';
@@ -85,6 +95,12 @@ export function createOutput({
   // last one could not.
   let skips = 0;
   let skipWhy = '';
+  // The size the hidden window is asked to be, which is the output size unless the system
+  // makes the window another size than it is asked for; how many times that has been
+  // corrected from paints since a frame last went out, and when it was last set.
+  let asked = { ...size };
+  let fits = 0;
+  let fitAt = 0;
   // The mouse button held down in a drag from the desk.
   let held = null;
   // The projector while it is open: its window, the display it is on, its power save
@@ -171,10 +187,15 @@ export function createOutput({
       frameAt = Date.now();
       arrived += 1;
       skips = 0;
+      fits = 0;
     },
-    onSkip: (why) => {
+    onSkip: (why, painted) => {
       skips += 1;
       skipWhy = why;
+      // A paint a little off the output size: the window is not the size it was asked to
+      // be, and is asked again for as much less or more.
+      if (!painted || fits >= FIT_TRIES || Date.now() - fitAt < FIT_MS) return;
+      if (correct(painted)) fits += 1;
     },
     report: (sink, error) => {
       if (sink === 'sender') fail('sender', error.message);
@@ -203,11 +224,35 @@ export function createOutput({
       additionalArguments,
     },
   });
+  // Asks the window for a size that makes up for how far `got`, the size it or one of its
+  // paints came out at, is from the output's. Says whether it asked.
+  function correct(got) {
+    if (window.isDestroyed()) return false;
+    const wide = sinks.size.width - got.width;
+    const high = sinks.size.height - got.height;
+    if ((wide === 0 && high === 0) || Math.abs(wide) > FIT_REACH || Math.abs(high) > FIT_REACH) return false;
+    asked = { width: asked.width + wide, height: asked.height + high };
+    window.setSize(asked.width, asked.height);
+    fitAt = Date.now();
+    return true;
+  }
+
+  // Makes the window the size `next`, so that the page is painted at it.
+  //
   // Windows makes no window larger than the screen has room for, whatever size is asked
-  // for, though it lets one be set larger afterwards. A window left smaller would draw at
-  // its own size, and none of its frames would be the output's.
-  const opened = window.getBounds();
-  if (opened.width !== size.width || opened.height !== size.height) window.setSize(size.width, size.height);
+  // for, though it lets one be set larger afterwards: a window left as made would draw at
+  // its own size, and none of its frames would be the output's. At some display scales it
+  // also rounds a window's size to a pixel or two more than was asked, so the size the
+  // window says it has is checked, and the window asked again for that much less. Where
+  // the paints still come at another size, they correct it in the same way (`onSkip`).
+  function resize(next) {
+    asked = { ...next };
+    fits = 0;
+    const made = window.getBounds();
+    if (made.width !== next.width || made.height !== next.height) window.setSize(next.width, next.height);
+    for (let tries = 0; tries < FIT_AT_ONCE && correct(window.getBounds()); tries += 1);
+  }
+  resize(size);
   const page = window.webContents;
   page.setFrameRate(FRAME_RATE);
   page.on('paint', (event) => paintStep(sinks, event));
@@ -221,7 +266,12 @@ export function createOutput({
   function unused() {
     if (skips === 0) return 'the page painted nothing';
     const { width, height } = window.isDestroyed() ? {} : window.getBounds();
-    return `${skips} paints came ${skipWhy}, for an output of ${sinks.size.width}×${sinks.size.height} from a window of ${width}×${height}`;
+    const displays = (screen?.getAllDisplays?.() ?? []).map((display) => {
+      const { width: wide, height: high } = display.size ?? display.bounds ?? {};
+      return `${wide}×${high} at ${Math.round((display.scaleFactor ?? 1) * 100)}%`;
+    });
+    const on = displays.length ? `, on ${displays.length === 1 ? 'a display' : 'displays'} of ${displays.join(' and ')}` : '';
+    return `${skips} paints came ${skipWhy}, for an output of ${sinks.size.width}×${sinks.size.height} from a window of ${width}×${height} asked to be ${asked.width}×${asked.height}${on}`;
   }
 
   // Whether frames are going out, and how fast.
@@ -360,7 +410,11 @@ export function createOutput({
       }
       use(made);
       sinks.size = next;
-      if (!window.isDestroyed()) window.setSize(next.width, next.height);
+      if (!window.isDestroyed()) {
+        resize(next);
+        // Paints at the old size may still come for a moment, and say nothing of the new.
+        fitAt = Date.now();
+      }
       if (!stopFirst) stopSender(old);
       return { ok: true };
     },
