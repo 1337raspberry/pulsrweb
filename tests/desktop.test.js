@@ -713,7 +713,12 @@ test('closing the desk asks the output page for its look and opens the single wi
   expect(desk.destroyed).toBe(false);
 
   await seen.ipc['mode:switch'](from(output, `${PAGE}?output`), { mode: 'single', fragment: 'preset=moon', sound: { route: 'system' } });
-  expect(seen.loaded.at(-1)).toBe(`${PAGE}#preset=moon`);
+  // The single window opens past its cover, on the sound that was playing.
+  expect(seen.loaded.at(-1)).toBe(`${PAGE}?playing&sound=system#preset=moon`);
+  // The test signal is carried there too, though not into output mode.
+  const tested = await start({ mode: 'output', platform: 'darwin' });
+  await tested.ipc['mode:switch'](from(tested.windows[0], `${PAGE}?output`), { mode: 'single', fragment: '', sound: { route: 'test' } });
+  expect(tested.loaded.at(-1)).toBe(`${PAGE}?playing&sound=test`);
   expect([output.destroyed, desk.destroyed]).toEqual([true, true]);
   expect(seen.senders[0].stopped).toBe(true);
   expect(readMode(seen.userData)).toMatchObject({ mode: 'single', desk: desk.getBounds() });
@@ -730,7 +735,7 @@ test('closing the desk asks the output page for its look and opens the single wi
   const again = seen.windows.at(-2);
   seen.windows.at(-1).emit('close', closing);
   await seen.ipc['mode:switch'](from(again, `${PAGE}?output`), { mode: 'single', fragment: '', sound: null });
-  expect(seen.loaded.at(-1)).toBe(PAGE);
+  expect(seen.loaded.at(-1)).toBe(`${PAGE}?playing`);
   await seen.ipc['mode:switch'](from(seen.windows.at(-1), PAGE), { mode: 'output', fragment: 'preset=sea', sound: { route: 'system' } });
   expect(seen.loaded.at(-2)).toBe(`${PAGE}?output&sound=system#preset=sea`);
 });
@@ -746,7 +751,7 @@ test('on Windows, output mode opens as on the Mac, and closing the desk does not
   await seen.ipc['mode:switch'](from(output, `${PAGE}?output`), { mode: 'single', fragment: 'preset=moon', sound: null });
   expect([output.destroyed, desk.destroyed]).toEqual([true, true]);
   expect(seen.quits).toBe(0);
-  expect(seen.loaded.at(-1)).toBe(`${PAGE}#preset=moon`);
+  expect(seen.loaded.at(-1)).toBe(`${PAGE}?playing#preset=moon`);
   expect(readMode(seen.userData).mode).toBe('single');
   // The single window closed in its turn is the end of the app.
   seen.windows.at(-1).destroy();
@@ -759,7 +764,7 @@ test('a desk that goes without asking still takes the app back to the single win
   desk.destroy();
   expect(sentOn(output, 'mode:ask')).toEqual([{ mode: 'single' }]);
   await seen.ipc['mode:switch'](from(output, `${PAGE}?output`), { mode: 'single', fragment: 'preset=moon', sound: null });
-  expect(seen.loaded.at(-1)).toBe(`${PAGE}#preset=moon`);
+  expect(seen.loaded.at(-1)).toBe(`${PAGE}?playing#preset=moon`);
   expect(output.destroyed).toBe(true);
 });
 
@@ -774,10 +779,10 @@ test('a page that does not answer in time is switched anyway, with no fragment',
   vi.advanceTimersByTime(1);
   vi.useRealTimers();
   await until(() => output.destroyed);
-  expect(seen.loaded.at(-1)).toBe(PAGE);
+  expect(seen.loaded.at(-1)).toBe(`${PAGE}?playing`);
   // An answer that comes too late changes nothing.
   await seen.ipc['mode:switch'](from(output, `${PAGE}?output`), { mode: 'single', fragment: 'preset=moon', sound: null });
-  expect(seen.loaded.at(-1)).toBe(PAGE);
+  expect(seen.loaded.at(-1)).toBe(`${PAGE}?playing`);
 });
 
 test('osc in output mode reaches the output page, not the desk', async () => {
@@ -1060,7 +1065,7 @@ test('a sender that throws as it stops still lets output mode close, and quittin
   try {
     await seen.ipc['mode:switch'](from(output, `${PAGE}?output`), { mode: 'single', fragment: 'preset=moon', sound: null });
     expect([output.destroyed, desk.destroyed]).toEqual([true, true]);
-    expect(seen.loaded.at(-1)).toBe(`${PAGE}#preset=moon`);
+    expect(seen.loaded.at(-1)).toBe(`${PAGE}?playing#preset=moon`);
     expect(readMode(seen.userData).mode).toBe('single');
     expect(sentOn(desk, 'facts').at(-1).failure).toMatchObject({ kind: 'sender', detail: expect.stringMatching(/would not stop/) });
     // And again from output mode, at quit.

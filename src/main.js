@@ -73,6 +73,9 @@ const canShare = offer.ways.includes('tab');
 const desktop = window.pulsrDesktop ?? null;
 // Whether this is the desktop app's hidden output page, whose picture goes to other software.
 const OUTPUT = !!desktop && desktop.mode === 'output' && query.has('output');
+// Whether the desktop app opened this page from output mode, to carry on where that was:
+// it then opens past its cover.
+const PLAYING = !!desktop && !OUTPUT && query.has('playing');
 // For the styles that differ on the output page.
 if (OUTPUT) document.documentElement.dataset.page = 'output';
 // The output page's channel to its control desk, once the app has handed one over, and what
@@ -1822,7 +1825,8 @@ function soundToKeep() {
 
 // Switches the desktop app to `mode` ('single' or 'output'), carrying the look and the sound.
 function switchMode(mode) {
-  desktop?.switchMode?.({ mode, fragment: encode(values, viewNow()), sound: soundToCarry() });
+  // The single window carries on with the test signal too; output mode opens without it.
+  desktop?.switchMode?.({ mode, fragment: encode(values, viewNow()), sound: mode === 'single' ? soundToKeep() : soundToCarry() });
 }
 
 // The app asks for the look and the sound before it switches mode, from its menu or the desk.
@@ -2056,7 +2060,11 @@ function linkDesk(opening) {
     kept = text;
     desktop.keepLook?.(look);
   }, KEEP_LOOK_MS);
-  // The sound the page was opened to carry on with, from a switch of mode or a restart.
+  beginCarried();
+}
+
+// Starts the sound the page was opened to carry on with, from a switch of mode or a restart.
+function beginCarried() {
   const carried = query.get('sound');
   if (carried === 'system') begin('system');
   else if (carried === 'mic') begin('mic', query.get('input') || undefined);
@@ -2084,7 +2092,12 @@ window.addEventListener('hashchange', () => {
   openLook(decode(location.hash.slice(1)), STICKY);
 });
 if (OUTPUT) toWaiting();
-else toCover();
+else if (PLAYING) {
+  // Opened from output mode: past the cover, on the sound that was playing there, or
+  // stopped and ready where there was none to carry (files are picked again).
+  toStopped();
+  beginCarried();
+} else toCover();
 diagnostics.toggle(query.has('debug'));
 
 const supported = navigator.mediaDevices ? navigator.mediaDevices.getSupportedConstraints() : {};

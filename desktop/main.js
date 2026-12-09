@@ -326,7 +326,9 @@ function tellOnLoad(window, text) {
 }
 
 // The single window, opening on `fragment`, the look as a link gives it, if there is one.
-function openSingle({ fragment = '', notice = '' } = {}) {
+// `playing` opens it past its cover, as it is opened from output mode, where the sound has
+// been chosen already: on the `sound` it is handed, or stopped and ready to start.
+function openSingle({ fragment = '', notice = '', playing = false, sound = null } = {}) {
   const window = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -347,16 +349,20 @@ function openSingle({ fragment = '', notice = '' } = {}) {
   window.once('ready-to-show', () => window.show());
   keepOnPage(window);
   tellOnLoad(window, notice);
-  window.loadURL(fragment ? `${START}#${fragment}` : START);
+  window.loadURL(`${START}${playing ? `?playing${soundQuery(sound)}` : ''}${fragment ? `#${fragment}` : ''}`);
+}
+
+// The sound a page is to start with, as the part of its address that says so.
+function soundQuery(sound) {
+  if (sound?.route === 'system') return '&sound=system';
+  if (sound?.route === 'test') return '&sound=test';
+  if (sound?.route === 'mic') return `&sound=mic${sound.input ? `&input=${encodeURIComponent(sound.input)}` : ''}`;
+  return '';
 }
 
 // The output page's address: the hidden page, the sound to start with, and the look.
 function outputAddress({ fragment = '', sound = null } = {}) {
-  let query = '?output';
-  if (sound?.route === 'system') query += '&sound=system';
-  if (sound?.route === 'test') query += '&sound=test';
-  if (sound?.route === 'mic') query += `&sound=mic${sound.input ? `&input=${encodeURIComponent(sound.input)}` : ''}`;
-  return `${START}${query}${fragment ? `#${fragment}` : ''}`;
+  return `${START}?output${soundQuery(sound)}${fragment ? `#${fragment}` : ''}`;
 }
 
 // Loads the binding, the first time output mode starts. Resolves to null, or to why output
@@ -600,7 +606,7 @@ async function switchTo(to, look = {}) {
     } else {
       closeOutput();
       mode = 'single';
-      openSingle({ fragment: look.fragment });
+      openSingle({ fragment: look.fragment, playing: true, sound: look.sound });
     }
     writeMode(dataDir(), { mode, size: size.name });
     return { ok: true };
@@ -637,7 +643,8 @@ function readSound(sound, routes) {
 function readSwitch(answer) {
   if (!answer || typeof answer !== 'object' || !['single', 'output'].includes(answer.mode)) return null;
   const fragment = typeof answer.fragment === 'string' && answer.fragment.length <= MOST_FRAGMENT ? answer.fragment : '';
-  return { mode: answer.mode, fragment, sound: readSound(answer.sound, ['system', 'mic']) };
+  // The test signal is carried to the single window, which needs nothing picked for it.
+  return { mode: answer.mode, fragment, sound: readSound(answer.sound, answer.mode === 'single' ? ['system', 'mic', 'test'] : ['system', 'mic']) };
 }
 
 // What the output page reports keeping, for a restart, if it is that: the look as a link's
