@@ -19,7 +19,7 @@ import { DEFAULT_SIZE, OUTPUT_SIZES, sizeOf } from '../desktop/sizes.js';
 function electron(options = {}) {
   const { packaged = true, alone = true, bridge = 'works' } = options;
   const seen = {
-    quits: 0, relaunches: 0, preference: options.preference ?? 0, preferences: [], served: [], loaded: [], opened: [], boxes: [], visited: [], answer: 1, windows: [], app: {}, ipc: {}, permissions: null, displayMedia: null,
+    quits: 0, relaunches: 0, preference: options.preference ?? 0, preferences: [], served: [], loaded: [], opened: [], boxes: [], visited: [], answer: 1, requests: 0, forward: null, windows: [], app: {}, ipc: {}, permissions: null, displayMedia: null,
     userData: options.userData ?? mkdtempSync(path.join(tmpdir(), 'pulsr-desktop-')), bridgeLoaded: false, senders: [], sent: [], defect: null, throwing: false, refused: options.refused ?? [], room: options.room ?? null, swell: options.swell ?? null, channels: [], menu: null,
     // The displays attached, the power save blockers started, and the frames forwarded to
     // the projector, each with the function that settles it.
@@ -214,7 +214,23 @@ function electron(options = {}) {
         seen.menu = menu;
       },
     },
-    net: { fetch() {} },
+    // The network. A request is sent on to the address in `seen.forward`, or fails where
+    // that is null, and is counted in `seen.requests`.
+    net: {
+      fetch() {},
+      request: () => {
+        const heard = {};
+        return {
+          on: (event, hear) => { heard[event] = hear; },
+          abort() {},
+          end: () => {
+            seen.requests += 1;
+            if (seen.forward) heard.redirect(302, 'GET', seen.forward);
+            else heard.error(new Error('offline'));
+          },
+        };
+      },
+    },
     powerSaveBlocker: {
       start: (type) => {
         seen.blockers.push({ type, stopped: false });
@@ -1294,22 +1310,63 @@ test('the packaged app carries the Syphon and Spout binding and nothing else fro
   });
 });
 
+test('the installers carry every file of the app that another of them loads', () => {
+  const config = load(readFileSync(new URL('../electron-builder.yml', import.meta.url), 'utf8'));
+  const packed = config.files.filter((file) => /^desktop\/[\w-]+\.c?js$/.test(file));
+  expect(packed).toContain('desktop/main.js');
+  for (const file of packed) {
+    const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    for (const [, loaded] of source.matchAll(/from '\.\/([\w-]+\.c?js)'/g)) expect(config.files, `${file} loads ${loaded}`).toContain(`desktop/${loaded}`);
+  }
+});
+
 test('the help menu says which version this is and where newer ones are, in either mode', async () => {
   for (const mode of ['single', 'output']) {
     const seen = await start({ mode });
     const about = seen.menu.find((item) => item.role === 'help').submenu.find((item) => item.label === 'About pulsr');
+    seen.answer = 2;
     await about.click();
     expect(seen.boxes, mode).toHaveLength(1);
     expect(seen.boxes[0].message).toBe('pulsr 1.2.3-rc4');
     expect(seen.boxes[0].detail).toContain('https://github.com/1337raspberry/pulsrweb/releases');
     // And which graphics adapter the app draws on, for a computer with two.
     expect(seen.boxes[0].detail).toContain('Graphics: Intel a7a0, NVIDIA 28e0 (in use)');
-    // Closing it goes nowhere; its first button opens the releases in the visitor's browser.
+    // Closing it goes nowhere, and asks nothing of the network; its second button opens
+    // the releases in the visitor's browser.
+    expect(seen.boxes[0].buttons).toEqual(['Check for updates', 'Open GitHub', 'Close']);
+    seen.answer = 2;
+    await about.click();
     expect(seen.visited).toEqual([]);
-    seen.answer = 0;
+    seen.answer = 1;
     await about.click();
     expect(seen.visited).toEqual(['https://github.com/1337raspberry/pulsrweb/releases']);
+    expect(seen.requests).toBe(0);
   }
+});
+
+test('newer versions are looked for only from the about box, and a newer one is a button away', async () => {
+  const seen = await start({ mode: 'single' });
+  const about = seen.menu.find((item) => item.role === 'help').submenu.find((item) => item.label === 'About pulsr');
+  const page = (tag) => `https://github.com/1337raspberry/pulsrweb/releases/tag/${tag}`;
+  // Both boxes are answered with their first button: the check, then what it offers.
+  seen.answer = 0;
+  seen.forward = page('v1.2.3');
+  await about.click();
+  expect(seen.boxes[1]).toMatchObject({ message: 'pulsr 1.2.3 is available', buttons: ['Download', 'Close'] });
+  expect(seen.visited).toEqual(['https://github.com/1337raspberry/pulsrweb/releases/tag/v1.2.3']);
+
+  // The release this version already is, or an older one, offers nothing to open.
+  seen.forward = page('v1.2.2');
+  await about.click();
+  expect(seen.boxes[3]).toMatchObject({ message: 'pulsr is up to date', buttons: ['Close'] });
+  expect(seen.boxes[3].detail).toContain('1.2.3-rc4');
+  expect(seen.visited).toHaveLength(1);
+
+  // With no answer, the list of releases is still a button away.
+  seen.forward = null;
+  await about.click();
+  expect(seen.boxes[5]).toMatchObject({ message: 'Could not check for updates', buttons: ['Open GitHub', 'Close'] });
+  expect(seen.visited[1]).toBe('https://github.com/1337raspberry/pulsrweb/releases');
 });
 
 test('the about box does without the graphics adapter where it cannot be found out', async () => {

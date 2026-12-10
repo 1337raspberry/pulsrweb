@@ -209,6 +209,8 @@ npm run desktop:pack   # build an installer for this system into release/
 
 The installers are not signed, so each system warns the first time: on a Mac, allow it under System Settings, Privacy & Security, "Open Anyway"; on Windows, "More info" and then "Run anyway". The Mac app needs Apple silicon (0.2.0 and earlier also ran on Intel Macs), and hearing the computer's sound on it needs macOS 14.2 or later. On Linux the command is `pulsrgui`.
 
+The app never looks for updates by itself. Help, About pulsr has "Check for updates", which asks GitHub which the latest release is and, when it is newer, opens its page for the download.
+
 ## Tests
 
 ```

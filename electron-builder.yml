@@ -29,6 +29,7 @@ files:
   - desktop/preload.cjs
   - desktop/sizes.js
   - desktop/takes.js
+  - desktop/updates.js
   - package.json
   - "!node_modules/**"
   - node_modules/@napolab/**
