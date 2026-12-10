@@ -23,6 +23,7 @@ import { createOutput, displaysFor } from './output.js';
 import { listenOsc } from './osc.js';
 import { DEFAULT_SIZE, sizeOf } from './sizes.js';
 import { keepTake } from './takes.js';
+import { check, forwardOf, RELEASES } from './updates.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BUILT = path.join(HERE, '..', 'dist');
@@ -47,8 +48,6 @@ const PRELOAD = path.join(HERE, 'preload.cjs');
 // once packaged, and in the source tree otherwise.
 const noticesFolder = () => (app.isPackaged ? path.join(process.resourcesPath, 'notices') : path.join(HERE, 'notices'));
 // The desk's size the first time it opens, in points.
-// Where newer versions of the app are to be had.
-const RELEASES = 'https://github.com/1337raspberry/pulsrweb/releases';
 const DESK_WIDTH = 1440;
 const DESK_HEIGHT = 900;
 // Milliseconds a page is given to answer with its look before the mode is switched anyway.
@@ -272,7 +271,7 @@ async function chooseAdapter(preference) {
 }
 
 // Says which version this is and where newer ones are, from the Help menu, whichever of
-// the app's windows are open.
+// the app's windows are open. Newer versions are looked for only when asked.
 async function about() {
   const shown = graphicsLine(await adapters());
   const { response } = await dialog.showMessageBox({
@@ -280,11 +279,34 @@ async function about() {
     title: 'About pulsr',
     message: `pulsr ${app.getVersion()}`,
     detail: `${shown ? `Graphics: ${shown}\n\n` : ''}Newer versions are on GitHub:\n${RELEASES}`,
-    buttons: ['Open GitHub', 'Close'],
-    defaultId: 1,
-    cancelId: 1,
+    buttons: ['Check for updates', 'Open GitHub', 'Close'],
+    defaultId: 2,
+    cancelId: 2,
   });
-  if (response === 0) shell.openExternal(RELEASES);
+  if (response === 0) await checkUpdates();
+  if (response === 1) shell.openExternal(RELEASES);
+}
+
+// Asks GitHub which the newest release is and says how this version stands to it, with the way
+// to that release's page when it is newer. Nothing is downloaded or installed here.
+async function checkUpdates() {
+  const current = app.getVersion();
+  const found = await check(current, (address) => forwardOf(net, address));
+  const said = {
+    newer: { message: `pulsr ${found.version} is available`, detail: `This is pulsr ${current}. The download is on the release's page.`, button: 'Download' },
+    current: { message: 'pulsr is up to date', detail: `This is pulsr ${current}. The latest release is ${found.version}.` },
+    unknown: { message: 'Could not check for updates', detail: `GitHub could not be reached. Newer versions are listed at:\n${RELEASES}`, button: 'Open GitHub' },
+  }[found.state];
+  const { response } = await dialog.showMessageBox({
+    type: 'info',
+    title: 'Check for updates',
+    message: said.message,
+    detail: said.detail,
+    buttons: said.button ? [said.button, 'Close'] : ['Close'],
+    defaultId: 0,
+    cancelId: said.button ? 1 : 0,
+  });
+  if (said.button && response === 0) shell.openExternal(found.url ?? RELEASES);
 }
 
 function menu() {
