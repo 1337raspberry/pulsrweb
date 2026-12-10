@@ -229,9 +229,22 @@ async function findGraphics() {
   sendFacts();
 }
 
-// Where the look and sound are kept over a restart of the whole app, in the user data
-// folder: written just before one, and read and removed by the start that follows.
+// Where output mode's look and sound are kept from one run of the app to the next, in the
+// user data folder: written as the app closes in output mode, and read and removed by the
+// start that follows, which opens on them.
 const RESUME_FILE = 'pulsr-resume.json';
+
+// Keeps the look and sound the output page last reported, for the next start. Only output
+// mode has them to keep; a file that cannot be written leaves the app to open on its
+// opening look.
+function keepResume() {
+  if (mode !== 'output') return;
+  try {
+    writeFileSync(path.join(dataDir(), RESUME_FILE), JSON.stringify(outputLook));
+  } catch {
+    // Nothing depends on it.
+  }
+}
 
 // The look and sound a restart of the app left to open on, or null; the file is removed.
 function takeResume() {
@@ -252,11 +265,7 @@ async function chooseAdapter(preference) {
   if (adapterChoice === null) return { ok: false, why: 'there is one graphics adapter here' };
   if (!PREFERENCES.includes(preference)) return { ok: false, why: 'not a choice Windows has' };
   if (!(await writePreference(process.execPath, preference))) return { ok: false, why: 'Windows would not keep the choice' };
-  try {
-    writeFileSync(path.join(dataDir(), RESUME_FILE), JSON.stringify(outputLook));
-  } catch {
-    // Without it the app opens on its opening look.
-  }
+  keepResume();
   app.relaunch();
   app.quit();
   return { ok: true };
@@ -520,12 +529,15 @@ function openDesk() {
     displaysChanged();
   });
   window.on('resized', keepDeskPlace);
-  // Closing the desk goes back to the single window, with the look; quitting quits.
-  window.on('close', (event) => {
+  // Closing the desk closes the app and leaves it in output mode, so that it opens on the
+  // desk again, with the look and the sound it had. The way back to the single window is
+  // the desk's own button for it, and the menu.
+  window.on('close', () => {
     keepDeskPlace();
     if (quitting || switching) return;
-    event.preventDefault();
-    askSwitch('single');
+    quitting = true;
+    keepResume();
+    app.quit();
   });
   // A desk that went without asking, as a page's own `window.close()` does, still leaves
   // output mode: the app is never left with a hidden picture and no window.
@@ -696,6 +708,7 @@ app.on('second-instance', () => {
 app.on('before-quit', () => {
   quitting = true;
   keepDeskPlace();
+  keepResume();
 });
 app.on('will-quit', () => {
   clearInterval(facts);

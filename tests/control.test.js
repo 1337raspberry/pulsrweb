@@ -88,7 +88,12 @@ test('an auto setup read from storage is put right', () => {
 });
 
 test('every lock covers settings a roll sets, and no lock holds the preset', () => {
-  for (const names of Object.values(LOCKS)) for (const name of names) expect(ROLLED).toContain(name);
+  // A roll that puts a look together sets the ROLLED names; one that lands on a whole preset
+  // sets every setting a preset may change, and a lock holds against both.
+  const set = new Set([...ROLLED, ...SETTINGS.filter((s) => !s.sticky).map((s) => s.name)]);
+  for (const names of Object.values(LOCKS)) for (const name of names) expect(set.has(name), name).toBe(true);
+  // "keep shape" holds the height and the shape folder's sliders with the shape itself.
+  for (const name of ['shape', 'peak', 'lineWidth', 'spread', 'trench']) expect(LOCKS.shape).toContain(name);
   const all = lockedNames(Object.keys(LOCKS));
   expect(all.has('preset')).toBe(false);
   expect(ROLLED_WILD.filter((name) => !all.has(name)).length).toBeGreaterThan(3);

@@ -27,7 +27,8 @@ export const ROLLED_WILD = [...ROLLED, 'flow', 'rising', ...STRAYED];
 export const LOCKS = {
   colours: ['palette', 'colours'],
   scene: ['scene'],
-  shape: ['shape'],
+  // The shape and how it is drawn: the height and the sliders of the options' shape folder.
+  shape: ['shape', 'peak', ...SETTINGS.filter((s) => s.folder === 'shape').map((s) => s.name)],
   line: ['line'],
   tint: ['tint'],
   backdrop: ['backdrop'],

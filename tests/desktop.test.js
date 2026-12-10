@@ -703,12 +703,29 @@ test('the desk\'s drag reaches the hidden page at output pixels, with the wheel 
   expect(output.webContents.inputs.at(-1)).toMatchObject({ x: 640, y: 360 });
 });
 
-test('closing the desk asks the output page for its look and opens the single window with it', async () => {
+test('closing the desk closes the app in output mode, which opens again on the look and sound it had', async () => {
+  for (const platform of ['darwin', 'win32']) {
+    const seen = await start({ mode: 'output', platform });
+    const [output, desk] = seen.windows;
+    seen.ipc['output:look']({ sender: output.webContents, senderFrame: { url: `${PAGE}?output` } }, { fragment: 'preset=sea&palette=solarized', sound: { route: 'system' } });
+    const closing = { prevented: false, preventDefault() { this.prevented = true; } };
+    desk.emit('close', closing);
+    // The close goes ahead, the output page is asked nothing, and the mode is kept.
+    expect([closing.prevented, seen.quits], platform).toEqual([false, 1]);
+    expect(sentOn(output, 'mode:ask')).toEqual([]);
+    expect(readMode(seen.userData)).toMatchObject({ mode: 'output', desk: desk.getBounds() });
+    const again = await start({ platform, userData: seen.userData });
+    expect(again.loaded, platform).toEqual([`${PAGE}?output&sound=system#preset=sea&palette=solarized`, `${PAGE}desk.html`]);
+    // What was kept is used once.
+    const later = await start({ platform, userData: seen.userData });
+    expect(later.loaded[0]).toBe(`${PAGE}?output`);
+  }
+});
+
+test('the desk\'s way back asks the output page for its look and opens the single window with it', async () => {
   const seen = await start({ mode: 'output', platform: 'darwin' });
   const [output, desk] = seen.windows;
-  const closing = { prevented: false, preventDefault() { this.prevented = true; } };
-  desk.emit('close', closing);
-  expect(closing.prevented).toBe(true);
+  seen.ipc['mode:switch'](from(desk, `${PAGE}desk.html`), { mode: 'single' });
   expect(sentOn(output, 'mode:ask')).toEqual([{ mode: 'single' }]);
   expect(desk.destroyed).toBe(false);
 
@@ -733,21 +750,21 @@ test('closing the desk asks the output page for its look and opens the single wi
   expect(seen.windows.at(-1).options).toMatchObject(desk.getBounds());
   // The computer's own sound goes as `sound=system`.
   const again = seen.windows.at(-2);
-  seen.windows.at(-1).emit('close', closing);
+  seen.ipc['mode:switch'](from(seen.windows.at(-1), `${PAGE}desk.html`), { mode: 'single' });
   await seen.ipc['mode:switch'](from(again, `${PAGE}?output`), { mode: 'single', fragment: '', sound: null });
   expect(seen.loaded.at(-1)).toBe(`${PAGE}?playing`);
   await seen.ipc['mode:switch'](from(seen.windows.at(-1), PAGE), { mode: 'output', fragment: 'preset=sea', sound: { route: 'system' } });
   expect(seen.loaded.at(-2)).toBe(`${PAGE}?output&sound=system#preset=sea`);
 });
 
-test('on Windows, output mode opens as on the Mac, and closing the desk does not quit the app', async () => {
+test('on Windows, output mode opens as on the Mac, and going back to the single window does not quit the app', async () => {
   const seen = await start({ mode: 'output', platform: 'win32' });
   expect(seen.loaded).toEqual([`${PAGE}?output`, `${PAGE}desk.html`]);
   const [output, desk] = seen.windows;
   expect(seen.senders.map((s) => [s.name, s.width, s.height])).toEqual([['pulsr', 1920, 1080]]);
   // Between the desk closing and the single window opening no window is open, which
   // Electron reports; anywhere but on a Mac that would otherwise be taken as the end.
-  desk.emit('close', { preventDefault() {} });
+  seen.ipc['mode:switch'](from(desk, `${PAGE}desk.html`), { mode: 'single' });
   await seen.ipc['mode:switch'](from(output, `${PAGE}?output`), { mode: 'single', fragment: 'preset=moon', sound: null });
   expect([output.destroyed, desk.destroyed]).toEqual([true, true]);
   expect(seen.quits).toBe(0);
@@ -772,7 +789,7 @@ test('a page that does not answer in time is switched anyway, with no fragment',
   const seen = await start({ mode: 'output', platform: 'darwin' });
   const [output, desk] = seen.windows;
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  desk.emit('close', { preventDefault() {} });
+  seen.ipc['mode:switch'](from(desk, `${PAGE}desk.html`), { mode: 'single' });
   expect(sentOn(output, 'mode:ask')).toEqual([{ mode: 'single' }]);
   vi.advanceTimersByTime(1999);
   expect(output.destroyed).toBe(false);
@@ -896,7 +913,7 @@ test('a restart with nothing kept yet opens the output on the look and sound the
   expect(await seen.ipc['output:restart'](from(desk, `${PAGE}desk.html`))).toEqual({ ok: true });
   expect(seen.loaded.at(-1)).toBe(`${PAGE}?output&sound=mic&input=line%202#preset=hallway`);
   // The test signal is no sound to carry across a switch of mode, only across a restart.
-  desk.emit('close', { preventDefault() {} });
+  seen.ipc['mode:switch'](from(desk, `${PAGE}desk.html`), { mode: 'single' });
   const output = seen.windows.at(-1);
   await seen.ipc['mode:switch'](from(output, `${PAGE}?output`), { mode: 'single', fragment: '', sound: null });
   await seen.ipc['mode:switch'](from(seen.windows.at(-1), PAGE), { mode: 'output', fragment: 'preset=sea', sound: { route: 'test' } });
