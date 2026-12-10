@@ -18,7 +18,7 @@ export const COPIED = {
   tint: [],
   backdrop: [],
   filter: ['scene'],
-  scene: ['shapes', 'lines', 'backdrops', 'objects', 'layout'],
+  scene: ['shapes', 'lines', 'backdrops', 'sky', 'flat', 'objects', 'layout'],
   object: ['most', 'chance', 'needs', 'weightless'],
 };
 

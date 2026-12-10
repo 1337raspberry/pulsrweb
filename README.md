@@ -113,13 +113,13 @@ Numbers can be whole or decimal. Names are sent as text.
 
 | setting | in the options | takes |
 | --- | --- | --- |
-| `preset` | visual preset | division, 3ddvd, 4am, bart, blip, bold, borealis, bside, camino, cathode, diorama, dmg, elevate, fizzy, flashy, floob, funnies, harmonics, heatgraph, helltube, lido, lighthole, lightspeed, llama, magma, mirrorhole, moshtext, nosta, obi, og, openlate, p100, polygraph, pulse, redpill, runner, saver, snowday, spacecam, spacedots, struggler, sub, sumi, tower, tspin, ttyl, ttyworld, vlookup, walldots, woims, bathtime, bliss, dunes, hellscape, moon, motocross, northpole, snare, vapor |
+| `preset` | visual preset | division, 3ddvd, 4am, bart, blip, bold, borealis, bside, camino, cathode, diorama, dmg, elevate, fizzy, flashy, floob, funnies, harmonics, heatgraph, helltube, highway, lido, lighthole, lightspeed, llama, magma, mirrorhole, moshtext, nosta, obi, og, openlate, p100, polygraph, pulse, redpill, runner, saver, snowday, spacecam, spacedots, struggler, sub, sumi, tower, tspin, ttyl, ttyworld, vlookup, walldots, woims, bathtime, bliss, dunes, hellscape, moon, motocross, northpole, snare, vapor |
 | `palette` | palette | ayu, catppuccin, dracula, everforest, gotham, greyscale, gruvbox, kanagawa, nord, one-dark, rose-pine, solarized, tokyo-night |
 | `colours` | colours | a name from the colours list of the palette that is on |
-| `scene` | 3d scene | none, dunes, hellscape, hills, moon, motocross, northpole, sea, snare, vapor |
-| `shape` | shape | barrel, bounce, bundle, canyon, drum, flat, galaxy, hallway, joyride, marble, meander, mobius, plumbing, puddle, radar, rollup, sandwich, smallworld, totem, twirl, vinyl, wormhole |
-| `line` | line | area, bricks, chrome, clay, dashed, dots, drip, fairy, flames, glass, grid, neon, nib, papercut, ribbon, scope, sketch, skyline, solid, sparks, traces, veils, wireframe, yarn, zap, dirt, dust, lava, mercury, petrol, sand, skin, snow, tiles, turf |
-| `tint` | tint | none, borealis, chameleon, crest, embers, flashbulb, glitter, haze, oilslick, onetwo, p7, prism, recede, redline, redshift, relief, series, sonar, swell, teletext, thermal, tidelines, wake |
+| `scene` | 3d scene | none, dunes, hellscape, highway, hills, moon, motocross, northpole, sea, snare, vapor |
+| `shape` | shape | barrel, bounce, bundle, canyon, drum, flat, galaxy, hallway, joyride, marble, meander, mobius, plumbing, puddle, radar, rollup, sandwich, smallworld, totem, traces, twirl, vinyl, wormhole |
+| `line` | line | area, bricks, chrome, clay, dashed, dots, drip, fairy, flames, glass, grid, neon, nib, papercut, ribbon, scope, sketch, skyline, solid, sparks, string, veils, wireframe, yarn, zap, dirt, dust, lava, mercury, petrol, sand, skin, snow, tiles, turf |
+| `tint` | tint | none, borealis, chameleon, crest, embers, flashbulb, frets, glitter, haze, oilslick, onetwo, p7, prism, recede, redline, redshift, relief, series, sonar, swell, teletext, thermal, tidelines, wake |
 | `backdrop` | backdrop | aurora, channels, cinders, cityglow, daydream, dusk, earthrise, eclipse, gasgiant, glyphfall, graticule, maze, moons, nebula, pipes, plain, retrosun, ricochet, smokies, spreadsheet, stargazer, studio, summer |
 | `filter` | filter | none, bleed, bonfire, deepend, echo, foil, fringe, glowup, haze, solarise, spot, tiltshift, tubes, vignette, arcade, blueprint, bodycam, cctv, cel, flurry, fpv, holo, ledwall, mirage, nightsight, onebit, pixelart, plotarea, pocket, pressrun, ps1, scope, stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, windowpane, xerox, braille, teletext, tty, typewriter, fluted, kaleido, mirror, mosh, vortex |
 | `filter2` | second filter | none, bleed, bonfire, deepend, echo, foil, fringe, glowup, haze, solarise, spot, tiltshift, tubes, vignette, arcade, blueprint, bodycam, cctv, cel, flurry, fpv, holo, ledwall, mirage, nightsight, onebit, pixelart, plotarea, pocket, pressrun, ps1, scope, stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, windowpane, xerox, braille, teletext, tty, typewriter, fluted, kaleido, mirror, mosh, vortex |
@@ -151,6 +151,7 @@ Numbers can be whole or decimal. Names are sent as text.
 | `skulls` | skulls | 0 to 8 |
 | `spires` | spires | 0 to 10 |
 | `ribs` | ribs | 0 to 2 |
+| `notes` | notes | 0 to 24 |
 | `sparks` | sparks | 0 to 6 |
 | `peak` | height | 0.05 to 1.5 |
 | `speed` | speed | 2 to 80 |
@@ -173,13 +174,19 @@ Numbers can be whole or decimal. Names are sent as text.
 | `edgeTaper` | edgeTaper | 0 to 0.5 |
 | `axisCurve` | axisCurve | 0.4 to 1.2 |
 | `trench` | trench | 0 to 0.6 |
-| `spacing` | spacing | 0.05 to 0.6 |
+| `spacing` | spacing | 0.05 to 2 |
 | `depthScale` | depthScale | 0.2 to 1.5 |
 | `fadeCurve` | fadeCurve | 0 to 3 |
 | `alpha` | alpha | 0.1 to 1 |
 | `fov` | fov | 15 to 75 |
 | `tilt` | tilt | 2 to 75 |
 | `drift` | drift | 0 or 1 |
+| `lensFocus` | focus height | 0 to 1 |
+| `lensDepth` | focus depth | 0 to 0.5 |
+| `lensAngle` | angle | -60 to 60 |
+| `lensBlur` | blur | 0 to 2 |
+| `lensRamp` | falloff | 0.05 to 1 |
+| `lensSway` | sway | 0 to 1 |
 
 </details>
 

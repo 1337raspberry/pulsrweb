@@ -675,6 +675,9 @@ function toFront() {
 const LINE_AT_POSTER = 560;
 
 function applyValues() {
+  Object.assign(shared.lens, {
+    focus: values.lensFocus, depth: values.lensDepth, angle: values.lensAngle, blur: values.lensBlur, ramp: values.lensRamp, sway: values.lensSway,
+  });
   if (!mesh) return;
   const scale = Math.min(1.6, Math.max(0.7, posterWidth(window.innerWidth, window.innerHeight) / LINE_AT_POSTER));
   mesh.setValues({ ...values, flow: FLOWS.indexOf(values.flow), lineWidth: values.lineWidth * (isSleeve() ? scale : 1) });
@@ -702,8 +705,10 @@ function applyLayout() {
 // backdrop as its sky where it takes one, or with no scene the backdrop alone.
 function makeBehind(of) {
   const scene = entryOf('scene', of.scene);
-  // A backdrop that is a scene's sky is pinned to the world, as the scene under it is.
-  const sky = scene.name === 'none' || scene.backdrops ? backdrop.make(entryOf('backdrop', of.backdrop), null, { pinned: scene.name !== 'none' }) : null;
+  // A backdrop that is a scene's sky is pinned to the world, as the scene under it is;
+  // a scene that asks for its sky on the screen has the backdrop as it is with no scene.
+  const flat = scene.name === 'none' || scene.sky === 'screen';
+  const sky = flat || scene.backdrops ? backdrop.make(entryOf('backdrop', of.backdrop), null, { pinned: !flat }) : null;
   if (scene.name === 'none') return sky;
   try {
     return backdrop.make(scene, sky);
@@ -787,6 +792,8 @@ function settle(set) {
   if (values.scene !== worldScene) {
     leaveWorld();
     worldScene = values.scene;
+    // A scene may keep something for as long as it is on, across its rebuilds.
+    set.ridge?.entered?.();
   }
   scenery = set;
   world.setRules(set.rules ?? {});

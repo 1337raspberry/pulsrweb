@@ -310,7 +310,9 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
     curtainMaterial.polygonOffsetFactor = 1;
     curtainMaterial.polygonOffsetUnits = 1;
 
-    // One pair of meshes for each copy of the ridge the shape draws.
+    // One pair of meshes for each copy of the ridge the shape draws. A shape that draws in
+    // place of the ridge (`ridge: false`) shows none of them, nor what the line style adds.
+    const stands = look.shape.ridge !== false;
     const group = new Group();
     const meshes = [];
     for (let i = 0; i < (look.shape.copies ?? 1); i++) {
@@ -318,7 +320,7 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
         const mesh = new InstancedMesh(geometry, material, count);
         mesh.frustumCulled = false;
         mesh.userData.copy = i;
-        mesh.visible = visible;
+        mesh.visible = visible && stands;
         meshes.push(mesh);
         group.add(mesh);
       }
@@ -326,7 +328,7 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
     // Whatever else the line style and the shape draw, each `{ object, frame?, ready?,
     // setRows?, dispose? }`. `ready(tick)` draws what an extra keeps in pictures of its own,
     // for those to be compiled while the look is made ready ahead of time.
-    const extras = [...(style.extras ?? []), ...(look.shape.extras?.(c) ?? [])];
+    const extras = [...(stands ? style.extras ?? [] : []), ...(look.shape.extras?.(c) ?? [])];
     for (const extra of extras) group.add(extra.object);
 
     return {

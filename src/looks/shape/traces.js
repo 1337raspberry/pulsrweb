@@ -4,14 +4,14 @@
 // trace, its frequencies running up the lane from the lowest at the bottom and its peaks
 // pushing out sideways, towards the lane's bar. The last few moments hang behind the live
 // trace as fading echoes, as a scope's phosphor holds its light. It is drawn flat on the
-// screen, whatever the shape, and lines up with the `channels` backdrop (the layout is in
-// lib/channels.js).
+// screen, whatever the line style, and lines up with the `channels` backdrop (the layout is
+// in lib/channels.js). It is the `polygraph` preset's own shape.
 //
 // The levels are the ridge's own, so the music reactivity settings shape them as they
 // shape any ridge. Each lane is scaled by its band's own recent loudest, so a quiet band
 // fills its lane as a loud one does, and `peak` sets how far the peaks push out.
 import { DoubleSide, Mesh, NodeMaterial, PlaneGeometry, Vector2 } from 'three/webgpu';
-import { abs, clamp, exp, float, floor, int, ivec2, max, mix, positionGeometry, select, smoothstep, sqrt, textureLoad, uniform, uv, vec4 } from 'three/tsl';
+import { abs, clamp, exp, float, floor, int, ivec2, max, mix, positionGeometry, select, smoothstep, sqrt, textureLoad, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { hex } from '../lib/colour.js';
 import { ACROSS, BANDS, REACH, REST } from '../lib/channels.js';
 
@@ -63,7 +63,11 @@ function rangesOf(axis, bands, out) {
 
 export default {
   name: 'traces',
-  build: (c) => {
+  // The ridge and its line are not drawn: the scopes stand in for them.
+  ridge: false,
+  // The rows are laid out as the plain ridge's are, though nothing of them shows.
+  place: ({ along, height, row, WIDTH }) => vec3(along.sub(0.5).mul(WIDTH), height, row.z),
+  extras: (c) => {
     const lanes = BANDS.length;
     const { texture, newest, capacity, points } = c.ridge;
     // Each lane's first and last point, and what its levels are scaled by.
@@ -143,31 +147,27 @@ export default {
 
     const found = BANDS.map(() => new Vector2());
     const loudest = BANDS.map(() => LEAST);
-    return {
-      line: false,
-      curtain: false,
-      extras: [{
-        object: scopes,
-        material,
-        // The ridge's frequency axis follows its settings, so each lane's points are found
-        // again every frame.
-        frame: ({ dt }, ridge) => {
-          if (!ridge) return;
-          rangesOf(ridge.axis, ridge.bands, found);
-          const forget = Math.exp(-Math.max(dt, 0) / FORGET);
-          found.forEach((r, b) => {
-            ranges[b].value.copy(r);
-            let most = 0;
-            for (let j = Math.floor(r.x); j <= Math.ceil(r.y); j++) most = Math.max(most, ridge.grained[j] ?? 0);
-            loudest[b] = Math.max(most, loudest[b] * forget, LEAST);
-            gains[b].value = 1 / loudest[b];
-          });
-        },
-        dispose: () => {
-          sheet.dispose();
-          material.dispose();
-        },
-      }],
-    };
+    return [{
+      object: scopes,
+      material,
+      // The ridge's frequency axis follows its settings, so each lane's points are found
+      // again every frame.
+      frame: ({ dt }, ridge) => {
+        if (!ridge) return;
+        rangesOf(ridge.axis, ridge.bands, found);
+        const forget = Math.exp(-Math.max(dt, 0) / FORGET);
+        found.forEach((r, b) => {
+          ranges[b].value.copy(r);
+          let most = 0;
+          for (let j = Math.floor(r.x); j <= Math.ceil(r.y); j++) most = Math.max(most, ridge.grained[j] ?? 0);
+          loudest[b] = Math.max(most, loudest[b] * forget, LEAST);
+          gains[b].value = 1 / loudest[b];
+        });
+      },
+      dispose: () => {
+        sheet.dispose();
+        material.dispose();
+      },
+    }];
   },
 };

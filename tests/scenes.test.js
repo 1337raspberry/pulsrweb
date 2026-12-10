@@ -13,8 +13,8 @@ import { RING_FADE, RING_SPEED } from '../src/scene/ripples.js';
 
 test('the registries', () => {
   expect(SLOTS.scene[0].name).toBe('none');
-  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape']);
-  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'riders', 'baubles', 'presents', 'candycanes', 'firs', 'snowmen', 'sleigh', 'skulls', 'spires', 'ribs', 'sparks']);
+  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'hills', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'highway']);
+  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'riders', 'baubles', 'presents', 'candycanes', 'firs', 'snowmen', 'sleigh', 'skulls', 'spires', 'ribs', 'notes', 'sparks']);
   // An object is a setting of its own name, so the names must not meet.
   const names = SETTINGS.map((s) => s.name);
   expect(new Set(names).size).toBe(names.length);
@@ -502,4 +502,16 @@ test('the hellscape is level along its river, with cliffs beside it, a volcano b
   expect(walls.maxX).toBeLessThan(19);
   expect(hell.rules.liquid).toBe(false);
   expect(hell.rules.gravity).toBe(SLOTS.scene.find((e) => e.name === 'hills').rules.gravity);
+});
+
+test('the highway takes its string and its gems, and nothing that needs ground', () => {
+  const highway = SLOTS.scene.find((e) => e.name === 'highway');
+  expect(allowed({ scene: 'highway' }, 'line')).toEqual(['string']);
+  expect(allowed({ scene: 'highway' }, 'shape')).toEqual(['flat']);
+  expect(highway.objects).toEqual(['notes']);
+  expect(highway.rules).toBeUndefined();
+  expect(inUse({ ...defaults('immersive'), scene: 'highway', shape: 'flat' }, 'notes')).toBe(true);
+  expect(inUse({ ...defaults('immersive'), scene: 'highway', shape: 'flat' }, 'balls')).toBe(false);
+  // No other scene takes the gems.
+  for (const scene of SLOTS.scene) if (scene.name !== 'highway') expect(scene.objects ?? []).not.toContain('notes');
 });

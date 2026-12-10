@@ -8,8 +8,8 @@ import { SLOTS, findEntry } from '../src/looks/index.js';
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
 
-test('the table has the 73 settings', () => {
-  expect(SETTINGS.length).toBe(73);
+test('the table has the 80 settings', () => {
+  expect(SETTINGS.length).toBe(80);
   expect(byName.peak).toMatchObject({ default: 0.25, min: 0.05, max: 1.5, step: 0.01, label: 'height', group: 'basic' });
   expect(byName.gamma).toMatchObject({ group: 'more', folder: 'music reactivity' });
   expect(byName.lineWidth).toMatchObject({ label: 'line width', group: 'more', folder: 'shape' });
@@ -141,6 +141,17 @@ test('the northpole preset is the pole at Christmas with snow falling, and its l
   expect(encode(defaults('northpole'), null)).toBe('preset=northpole');
   expect(decode('preset=northpole&sleigh=0').values.sleigh).toBe(0);
   expect(LAYOUTS.northpole).toEqual({ sleeve: false, framing: 12.7 });
+});
+
+test('the highway preset is the note board with its string, its five colours and its gems, and its link is its name alone', () => {
+  expect(PRESETS).toContain('highway');
+  expect(defaults('highway')).toMatchObject({
+    scene: 'highway', line: 'string', tint: 'frets', backdrop: 'eclipse', grain: 0,
+    notes: 14, balls: 0, rows: 80, spacing: 2, speed: 54, palette: 'tokyo-night', colours: 'teal-blue', filter2: 'tiltshift', lensFocus: 0.75, lensSway: 0,
+  });
+  expect(encode(defaults('highway'), null)).toBe('preset=highway');
+  expect(decode('preset=highway&notes=4').values.notes).toBe(4);
+  expect(LAYOUTS.highway).toEqual({ sleeve: false, framing: 23, view: { position: [0.18, 8.58, 23.29], target: [0.03, 2.25, -6.13] } });
 });
 
 test('the hellscape preset is the river of lava with skulls dropping in, and its link is its name alone', () => {
@@ -400,7 +411,8 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
   // The opening preset heads the list, where every visit starts.
   expect(choices[0]).toBe('division');
   expect(groups[0].choices[0]).toBe('division');
-  for (const preset of groups[0].choices) expect(defaults(preset).scene, preset).toBe('none');
+  // The 2D presets have no scene, or one that is itself flat.
+  for (const preset of groups[0].choices) expect(['none', 'highway'], preset).toContain(defaults(preset).scene);
   for (const preset of groups[1].choices) expect(defaults(preset).scene, preset).not.toBe('none');
   expect(groups[1].choices).toEqual(['bathtime', 'bliss', 'dunes', 'hellscape', 'moon', 'motocross', 'northpole', 'snare', 'vapor']);
   // The lines are in two groups: for the ridge on its own, then those the scenes take.
@@ -408,7 +420,8 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
   expect(lines.groups.map((group) => group.label)).toEqual(['2D', '3D']);
   expect([...lines.choices].sort()).toEqual(SLOTS.line.map((entry) => entry.name).sort());
   expect(lines.groups[1].choices).toEqual(['dirt', 'dust', 'lava', 'mercury', 'petrol', 'sand', 'skin', 'snow', 'tiles', 'turf']);
-  for (const scene of SLOTS.scene) for (const line of scene.lines ?? []) expect(lines.groups[1].choices, scene.name).toContain(line);
+  // A flat scene's lines are with the 2D ones.
+  for (const scene of SLOTS.scene) for (const line of scene.lines ?? []) expect(lines.groups[scene.flat ? 0 : 1].choices, scene.name).toContain(line);
   // The two lists of filters are in the filters' four kinds, every filter in one of them.
   for (const name of ['filter', 'filter2']) {
     const filters = SETTINGS.find((s) => s.name === name);
@@ -447,4 +460,17 @@ test('a link naming a backdrop that became a filter opens with that filter', () 
   // With both slots taken, or the filter already on, nothing is added.
   expect(decode('backdrop=deepend&filter=vignette&filter2=fringe').values).toEqual({ backdrop: 'plain', filter: 'vignette', filter2: 'fringe' });
   expect(decode('preset=snowday&backdrop=flurry').values).toEqual({ preset: 'snowday', backdrop: 'plain' });
+});
+
+test('a link that names a line style that is a shape now opens that shape', () => {
+  expect(SETTINGS.find((s) => s.name === 'line').choices).not.toContain('traces');
+  expect(SETTINGS.find((s) => s.name === 'shape').choices).toContain('traces');
+  // The shape the link names gives way, in either order, and the line is left plain.
+  for (const link of ['line=traces', 'line=traces&shape=vinyl', 'shape=vinyl&line=traces']) {
+    const { values } = decode(link);
+    expect(values.shape, link).toBe('traces');
+    expect(values.line, link).toBeUndefined();
+  }
+  expect(defaults('polygraph').shape).toBe('traces');
+  expect(defaults('polygraph').line).toBe(defaults('division').line);
 });
