@@ -13,6 +13,8 @@ import { PYRAMID_SOFTNESS, createPyramid } from '../lib/filter-tiltshift-blur.js
 // times as fast as its first. The clock starts again from nothing every hour, so each pace
 // makes a whole number of turns in an hour and the band does not jump when it does.
 const FOCUS = 0.56;
+// The lens as it is set where nothing says otherwise: the settings' own defaults.
+const LENS = { focus: FOCUS, depth: 0.06, angle: 0, blur: 1, ramp: 0.3, sway: 1 };
 const DRIFT = 0.075;
 const TILT = 0.06;
 const DRIFT_PACE = 0.035;
@@ -35,6 +37,8 @@ const STANDOUT = 0.3;
 const SATURATE = 0.4;
 const CONTRAST = 0.2;
 const VIGNETTE = 0.22;
+// Where across the screen, and down it, a scene's backdrop is read for its overall colour.
+const SPREAD = [0.15, 0.5, 0.85];
 // A beat draws the focus in for a moment: the share of the band's depth it takes, and
 // how fast that comes back (seconds).
 const PULL = 0.25;
@@ -44,19 +48,33 @@ export default {
   name: 'tiltshift',
   build: (context) => {
     const { colour, uv, resolution, pixelRatio, light } = context;
-    const ground = groundOf(context);
+    // What the marks are made to stand out from. With no scene that is the backdrop behind
+    // each point. In a scene the backdrop is not behind everything, and its picture would
+    // be carried onto whatever stands in front of it; there it is one colour for the whole
+    // screen, the backdrop's own taken at points spread over it.
+    const behindEach = groundOf(context);
+    const overall = () => {
+      let sum = vec3(0);
+      for (const y of SPREAD) for (const x of SPREAD) sum = sum.add(behindEach(vec2(x, y)));
+      return sum.div(SPREAD.length ** 2);
+    };
+    const whole = context.scenic ? overall() : null;
+    const ground = whole ? () => whole : behindEach;
     const pyramid = createPyramid((p) => colour.sample(p));
     // Set each frame: where the band is and how far it tilts, and its half-depth.
     const focus = uniform(FOCUS);
     const tilt = uniform(0);
     const depth = uniform(DEPTH);
+    // How far beyond the band the blur grows to its widest, and how wide that is.
+    const ramp = uniform(RAMP);
+    const widest = uniform(WIDEST);
 
     const aspect = resolution.x.div(resolution.y);
     // How soft the picture is at screen point `at`, in CSS pixels.
     const softness = (at) => {
       const off = at.y.sub(focus).mul(cos(tilt)).sub(at.x.sub(0.5).mul(aspect).mul(sin(tilt))).abs();
-      const grown = clamp(off.sub(depth).div(RAMP), 0, 1).pow(CURVE);
-      return grown.mul(WIDEST).mul(resolution.y).div(pixelRatio);
+      const grown = clamp(off.sub(depth).div(ramp), 0, 1).pow(CURVE);
+      return grown.mul(widest).mul(resolution.y).div(pixelRatio);
     };
 
     // The lens's picture of `sharp` at `at`, with `levels` the same picture blurred.
@@ -105,12 +123,15 @@ export default {
       const s = shared.signals;
       const clock = s.clock?.value ?? 0;
       const turn = 2 * Math.PI * clock;
-      focus.value = FOCUS + DRIFT * (0.7 * Math.sin(turn * DRIFT_PACE) + 0.3 * Math.sin(turn * DRIFT_PACE * SECOND + 1.3));
-      tilt.value = TILT * Math.sin(turn * TILT_PACE + 2.1);
+      const lens = shared.lens ?? LENS;
+      ramp.value = lens.ramp;
+      widest.value = WIDEST * lens.blur;
+      focus.value = lens.focus + lens.sway * DRIFT * (0.7 * Math.sin(turn * DRIFT_PACE) + 0.3 * Math.sin(turn * DRIFT_PACE * SECOND + 1.3));
+      tilt.value = (lens.angle * Math.PI) / 180 + lens.sway * TILT * Math.sin(turn * TILT_PACE + 2.1);
       shallow += ((s.bass?.value ?? 0) - shallow) * (1 - Math.exp(-dt / SHALLOW_SECONDS));
       const still = (shared.still?.value ?? 0) > 0.5;
       pulled = Math.max(pulled * Math.exp(-dt / PULL_SECONDS), still ? 0 : s.beat?.value ?? 0);
-      depth.value = DEPTH * (1 - SHALLOW * shallow) * (1 - PULL * pulled);
+      depth.value = lens.depth * (1 - SHALLOW * shallow) * (1 - PULL * pulled);
     }
 
     return {

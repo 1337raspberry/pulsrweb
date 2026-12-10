@@ -11,5 +11,6 @@ import snare from './snare.js';
 import motocross from './motocross.js';
 import northpole from './northpole.js';
 import hellscape from './hellscape.js';
+import highway from './highway.js';
 
-export default [none, sea, hills, dunes, vapor, moon, snare, motocross, northpole, hellscape];
+export default [none, sea, hills, dunes, vapor, moon, snare, motocross, northpole, hellscape, highway];

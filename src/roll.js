@@ -18,8 +18,9 @@ export const ROLLED = ['preset', 'scene', 'shape', 'line', 'tint', 'backdrop', '
 const STRAYED = SETTINGS.filter((s) => s.kind === 'number' && ['shape', 'depth', 'camera'].includes(s.folder)).map((s) => s.name);
 // The most a roll takes a slider to, where that is short of the slider's own: a span past 1
 // makes the rows wider, which no roll does, and no roll makes the ridge deeper than this
-// many rows, which every look is quick enough to draw.
-export const ROLL_MOST = { span: 1, rows: 120 };
+// many rows, which every look is quick enough to draw. Nor does one set the rows further
+// apart than this, which only a look made for it stands.
+export const ROLL_MOST = { span: 1, rows: 120, spacing: 0.6 };
 // What a wild roll sets, in the order to set it.
 export const ROLLED_WILD = [...ROLLED, 'flow', 'rising', ...STRAYED];
 
@@ -69,7 +70,7 @@ const SCENIC_WILD = 0.5;
 const PRESENT = 0.5;
 
 // Entries made for one preset, which need the rest of that preset's look to make sense.
-const KEPT_OUT = { line: ['traces'], backdrop: ['spreadsheet', 'channels'], filter: ['plotarea', 'teletext'] };
+const KEPT_OUT = { shape: ['traces'], backdrop: ['spreadsheet', 'channels'], filter: ['plotarea', 'teletext'] };
 // The share of rolls that leave a slot at its first, plain entry. A roll then changes a
 // few things about the picture rather than all of them at once.
 const PLAIN = { tint: 0.25, backdrop: 0.4, filter: 0.5 };
@@ -148,11 +149,11 @@ function strayed(name, from, random) {
 const FITS = ['shape', 'line', 'filter', 'filter2', 'backdrop'];
 
 // The scene to roll: the held one, or now and then one of those that every held setting
-// fits, and otherwise none. With `flat`, none unless it is held.
+// fits, and otherwise none. With `flat`, only a scene that is itself flat, unless one is held.
 function rollScene(random, wild, held, flat) {
   if (Object.hasOwn(held, 'scene')) return held.scene;
-  const [none, ...scenes] = LISTED.scene.map((entry) => entry.name);
-  if (flat || random() >= (wild ? SCENIC_WILD : SCENIC)) return none;
+  const [none, ...scenes] = LISTED.scene.filter((entry) => !flat || entry.flat || entry.name === 'none').map((entry) => entry.name);
+  if (random() >= (wild ? SCENIC_WILD : SCENIC)) return none;
   const fits = scenes.filter((scene) => FITS.every((name) => {
     if (!Object.hasOwn(held, name)) return true;
     const list = allowed({ scene }, name);

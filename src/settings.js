@@ -11,13 +11,14 @@ import { PALETTES, findPalette } from './palettes.js';
 import { FILTER_KINDS as KINDS, LISTED, listedAs } from './looks/manifest.js';
 
 // The presets are of two kinds, and are offered as two groups: those that are the ridge
-// on its own, with a backdrop behind it (2D), and those that put it in a scene (3D).
+// on its own, with a backdrop behind it (2D), and those that put it in a scene (3D). A
+// scene that says it is `flat` is a picture more than a place, and its preset is with the 2D.
 export const FLAT_PRESETS = [
   'division', 'immersive', 'closeup',
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
   'lido', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'harmonics', 'polygraph',
   'nosta', 'camino', 'struggler', 'lighthole', 'dmg', 'heatgraph', 'mirrorhole', 'fizzy', 'ttyworld', 'bart', 'helltube', 'sub', 'cathode', 'pulse', 'tower', 'bold', 'moshtext', 'spacedots', '3ddvd',
-  'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy',
+  'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway',
 ];
 export const SCENE_PRESETS = ['bathtime', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -54,7 +55,7 @@ const slot = (name, label = name, from = name) => ({
 const FILTER_KINDS = KINDS.map(({ label, names }) => ({ label, choices: listed(names) }));
 // The lines in two groups: those for the ridge on its own (2D), and those the scenes take
 // (3D), each a whole surface with a finish of its own and the heaviest lines to draw.
-export const SCENE_LINES = [...new Set(LISTED.scene.flatMap((entry) => entry.lines ?? []))];
+export const SCENE_LINES = [...new Set(LISTED.scene.filter((entry) => !entry.flat).flatMap((entry) => entry.lines ?? []))];
 const LINE_KINDS = [
   { label: '2D', choices: listed(LISTED.line.map((entry) => entry.name).filter((name) => !SCENE_LINES.includes(name))) },
   { label: '3D', choices: listed(SCENE_LINES) },
@@ -118,7 +119,7 @@ export const SETTINGS = [
     ['edgeTaper', 0.22, 0, 0.5, 0.01, 'shape'],
     ['axisCurve', 0.75, 0.4, 1.2, 0.01, 'shape'],
     ['trench', 0, 0, 0.6, 0.01, 'shape'],
-    ['spacing', 0.3, 0.05, 0.6, 0.01, 'depth'],
+    ['spacing', 0.3, 0.05, 2, 0.01, 'depth'],
     ['depthScale', 1, 0.2, 1.5, 0.01, 'depth'],
     ['fadeCurve', 0, 0, 3, 0.05, 'depth'],
     ['alpha', 1, 0.1, 1, 0.01, 'depth'],
@@ -126,6 +127,16 @@ export const SETTINGS = [
     ['tilt', 40, 2, 75, 1, 'camera'], // degrees the front view looks down from
     // Off in every preset; the page turns it on for a visit that opens without a link.
     flag('drift', false, 'camera'),
+    // The tiltshift filter's lens: where its band of focus lies (a share of the picture's
+    // height from the top), half how deep the band is, how far it is turned (degrees), how
+    // strong the blur outside it is and how far from the band it takes to get there, and
+    // how much the band moves with the music.
+    ['lensFocus', 0.56, 0, 1, 0.01, 'lens', 'focus height'],
+    ['lensDepth', 0.06, 0, 0.5, 0.01, 'lens', 'focus depth'],
+    ['lensAngle', 0, -60, 60, 1, 'lens', 'angle'],
+    ['lensBlur', 1, 0, 2, 0.05, 'lens', 'blur'],
+    ['lensRamp', 0.3, 0.05, 1, 0.01, 'lens', 'falloff'],
+    ['lensSway', 1, 0, 1, 0.05, 'lens', 'sway'],
     // The made-up signal the cover plays: where its peaks stand and how they move.
     ['demoSpread', 0.27, 0.05, 0.5, 0.01, 'cover', 'spread'],
     ['demoPeaks', 7, 1, 16, 1, 'cover', 'peaks'],
@@ -180,6 +191,12 @@ const HELP = {
   fov: 'the lens angle: wider exaggerates depth, narrower flattens it',
   tilt: 'how steeply the front view looks down on the ridge',
   drift: 'a slow automatic sway of the camera, until you move it',
+  lensFocus: 'where the tiltshift filter is sharp, from the top of the picture to the bottom',
+  lensDepth: 'how deep the tiltshift filter\'s band of sharp focus is',
+  lensAngle: 'how far the tiltshift filter\'s band of focus is turned',
+  lensBlur: 'how strong the tiltshift filter\'s blur is outside its focus',
+  lensRamp: 'how far from its focus the tiltshift filter\'s blur takes to grow',
+  lensSway: 'how much the tiltshift filter\'s focus moves with the music',
   demoSpread: 'cover only: how far from the middle the made-up peaks stand',
   demoPeaks: 'cover only: how many made-up peaks there are',
   demoHeight: 'cover only: how tall the made-up peaks are',
@@ -325,6 +342,13 @@ const PRESET_VALUES = {
     ...IMMERSIVE, scene: 'hellscape', line: 'lava', backdrop: 'cinders', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
     grain: 0, skulls: 6, spires: 10, ribs: 2,
   },
+  // A note highway floating in space: five lanes in their five colours, the live row the
+  // string across its strike line, and gems riding under the rows towards it.
+  highway: {
+    ...IMMERSIVE, scene: 'highway', line: 'string', tint: 'frets', backdrop: 'eclipse', filter: 'glowup', filter2: 'tiltshift',
+    peak: 0.49, rows: 80, spacing: 2, speed: 54, spread: 1.1, fadeCurve: 0.65, alpha: 1, grain: 0, notes: 14,
+    lensFocus: 0.75, lensDepth: 0.12, lensSway: 0,
+  },
   // A tower of lit windows, the history climbing its sides.
   highrise: { ...IMMERSIVE, shape: 'totem', line: 'skyline', filter: 'glowup' },
   // A spreadsheet of the spectrum's figures, with the ridge as an area chart floating over it.
@@ -345,7 +369,7 @@ const PRESET_VALUES = {
   // bass to the treble, and one for the whole of it, each tracing its live spectrum up a lane
   // between bars of slowly turning colour, held to film's frame rate and worn by film and tape.
   polygraph: {
-    ...IMMERSIVE, line: 'traces', backdrop: 'channels', filter: 'cel',
+    ...IMMERSIVE, shape: 'traces', backdrop: 'channels', filter: 'cel',
     speed: 60, peak: 0.5, lineWidth: 2, spread: 0, smooth: 0, grain: 0, noise: 0, edgeTaper: 0, gamma: 3.7,
   },
   // A pencil sketch mirrored in a puddle at dusk, its colours drifting, played back off a
@@ -611,6 +635,7 @@ export const PRESET_COLOURS = {
   motocross: { palette: 'solarized', colours: 'light blue-magenta' },
   northpole: { palette: 'nord', colours: 'frost' },
   hellscape: { palette: 'gruvbox', colours: 'yellow-red' },
+  highway: { palette: 'tokyo-night', colours: 'teal-blue' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
@@ -679,6 +704,7 @@ export const LAYOUTS = {
   motocross: { sleeve: false, framing: 12.7 },
   northpole: { sleeve: false, framing: 12.7 },
   hellscape: { sleeve: false, framing: 12.7 },
+  highway: { sleeve: false, framing: 23, view: { position: [0.18, 8.58, 23.29], target: [0.03, 2.25, -6.13] } },
 };
 
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
@@ -734,7 +760,7 @@ export function inUse(values, name) {
     const object = listedAs('object', name);
     return object.needs !== 'surface' || Boolean(listedAs('shape', values.shape).faces);
   }
-  if (name === 'backdrop') return scene.name === 'none' || Boolean(scene.backdrops);
+  if (name === 'backdrop') return scene.name === 'none' || Boolean(scene.backdrops) || scene.sky === 'screen';
   return true;
 }
 
@@ -824,6 +850,9 @@ function safeDecode(text) {
 
 // Choices that go by another name now, so that links written with the old one still open.
 const RENAMED = { preset: { inyoface: 'closeup' } };
+// Line styles that are shapes now: a link that names one gets the shape, whatever shape it
+// names, and the plain line.
+const TO_SHAPE = ['traces'];
 // Backdrops that are filters now, or were split into a backdrop and a filter: a link that
 // names one gets its filter in the first filter slot left empty (if neither is, it goes
 // without), and the backdrop named here, or the plain one.
@@ -839,6 +868,7 @@ export function decode(fragment) {
   const values = {};
   let view = null;
   let moved = null;
+  let shaped = null;
   const text = typeof fragment === 'string' && fragment.length <= MAX_FRAGMENT ? fragment : '';
   for (const part of text.split('&')) {
     const eq = part.indexOf('=');
@@ -849,6 +879,10 @@ export function decode(fragment) {
     if (name === 'backdrop' && Object.hasOwn(TO_FILTER, written)) {
       moved = TO_FILTER[written];
       values.backdrop = moved.backdrop ?? BY_NAME.get('backdrop').default;
+      continue;
+    }
+    if (name === 'line' && TO_SHAPE.includes(written)) {
+      shaped = written;
       continue;
     }
     const raw = RENAMED[name]?.[written] ?? written;
@@ -869,6 +903,7 @@ export function decode(fragment) {
       values[name] = raw; // checked against the palette below
     }
   }
+  if (shaped) values.shape = shaped;
   if (moved) {
     // A slot is empty where the link, or else the preset, leaves it at none.
     const preset = defaults(values.preset);

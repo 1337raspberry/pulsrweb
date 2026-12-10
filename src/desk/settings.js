@@ -34,7 +34,7 @@ const COLUMNS = {
     { title: 'objects', names: OBJECTS },
   ],
   musicAndMotion: ['music reactivity', 'motion'].map(folder),
-  shapeAndCamera: ['shape', 'depth', 'camera'].map(folder),
+  shapeAndCamera: ['shape', 'depth', 'camera', 'lens'].map(folder),
 };
 // The element each column's pane goes in.
 const PANE_IN = { look: 'look-pane', musicAndMotion: 'motion-pane', shapeAndCamera: 'camera-pane' };

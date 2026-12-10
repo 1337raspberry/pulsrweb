@@ -10,7 +10,7 @@ import { AUTO_EVERY, AUTO_MODES, AUTO_UNITS } from '../auto.js';
 import { targets } from '../control/targets.js';
 import { bindSetting } from './rows.js';
 
-const FOLDERS = ['music reactivity', 'motion', 'shape', 'depth', 'camera'];
+const FOLDERS = ['music reactivity', 'motion', 'shape', 'depth', 'camera', 'lens'];
 // How long the copy button shows what happened, in ms.
 const COPIED_MS = 2000;
 const COLOURS = SETTINGS.find((s) => s.name === 'colours');

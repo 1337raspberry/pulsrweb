@@ -63,6 +63,8 @@ export function createShared(bands) {
     ink: uniform(new Color()),
     light: uniform(0),
     camera,
+    // The tiltshift filter's lens as it is set, plain numbers (see the lens settings).
+    lens: { focus: 0.56, depth: 0.06, angle: 0, blur: 1, ramp: 0.3, sway: 1 },
     // 1 while the visitor has asked their system for less motion, 0 otherwise.
     still: uniform(0),
     // Where the pointer is on the picture, 0 to 1 from the top left.

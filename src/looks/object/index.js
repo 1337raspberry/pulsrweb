@@ -33,6 +33,7 @@ import sleigh from './sleigh.js';
 import skulls from './skulls.js';
 import spires from './spires.js';
 import ribs from './ribs.js';
+import notes from './notes.js';
 import sparks from './sparks.js';
 
-export default [ducks, balls, cubes, torus, tubecube, cones, columns, palms, islands, trees, worms, teapots, prisms, busts, ships, landers, /* sticks, */ plectrums, drumkey, riders, baubles, presents, candycanes, firs, snowmen, sleigh, skulls, spires, ribs, sparks];
+export default [ducks, balls, cubes, torus, tubecube, cones, columns, palms, islands, trees, worms, teapots, prisms, busts, ships, landers, /* sticks, */ plectrums, drumkey, riders, baubles, presents, candycanes, firs, snowmen, sleigh, skulls, spires, ribs, notes, sparks];

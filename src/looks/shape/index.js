@@ -21,5 +21,6 @@ import sandwich from './sandwich.js';
 import bounce from './bounce.js';
 import hallway from './hallway.js';
 import bundle from './bundle.js';
+import traces from './traces.js';
 
-export default [flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing, mobius, sandwich, bounce, hallway, bundle];
+export default [flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing, mobius, sandwich, bounce, hallway, bundle, traces];
