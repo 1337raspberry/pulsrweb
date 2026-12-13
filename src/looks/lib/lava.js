@@ -3,7 +3,8 @@
 // the matte rock of lib/flock.js where it has cooled, and gives off light of its own where
 // it is hot, from dull red through orange to yellow, brighter with the bass. The plates
 // drift along the way the river flows.
-import { clamp, dFdx, dFdy, float, length, max, mix, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_vec2, smoothstep, sqrt, vec2, vec3 } from 'three/tsl';
+import { clamp, dFdx, dFdy, float, length, max, mix, smoothstep, sqrt, vec2, vec3 } from 'three/tsl';
+import { mx_fractal_noise_float, mx_noise_float, mx_worley_noise_vec2 } from './noise.js';
 import { flock } from './flock.js';
 
 // The rock's own colours, as a flock's: where it lies dark and where it is paler.

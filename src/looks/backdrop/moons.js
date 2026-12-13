@@ -2,7 +2,8 @@
 // overhead with the first stars in it, and two moons of different sizes hanging in it,
 // each lit from where the sun went down. The glow swells with the music. On a light
 // palette it is the same sky by day, the moons pale in it.
-import { clamp, dot, exp, length, mix, mx_noise_float, normalize, screenUV, smoothstep, sqrt, uniform, vec2, vec3 } from 'three/tsl';
+import { clamp, dot, exp, length, mix, normalize, screenUV, smoothstep, sqrt, uniform, vec2, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { centred, createView, dither, follow, lift, stars } from '../lib/backdrop-kit.js';
 
 // The moons: where each stands, in picture heights to the right of straight ahead and

@@ -5,7 +5,7 @@
 // haze; a drop makes the picture lose its vertical hold and roll once.
 import { HalfFloatType, Vector2 } from 'three/webgpu';
 import { Fn, abs, clamp, exp, float, floor, length, max, min, mix, mod, rand, rtt, sign, sin, smoothstep, sqrt, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import { gaussianBlur } from '../lib/blur.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { onsetOf, standoutOf } from '../lib/filter-kit.js';
 

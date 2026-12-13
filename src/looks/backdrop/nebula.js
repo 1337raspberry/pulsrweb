@@ -2,7 +2,8 @@
 // one another, dark lanes of dust across them, hot knots that flare with the music, and
 // stars. It stays put in the world as the camera turns, and the ridge hides whatever is
 // behind it. On a light background, a wash of ink.
-import { clamp, float, mix, mx_fractal_noise_float, smoothstep, vec2, vec3 } from 'three/tsl';
+import { clamp, float, mix, smoothstep, vec2, vec3 } from 'three/tsl';
+import { mx_fractal_noise_float } from '../lib/noise.js';
 import { centred, createView, dither, lift, signal, stars } from '../lib/backdrop-kit.js';
 
 // Noise from -1 to 1 turned into 0 to 1.

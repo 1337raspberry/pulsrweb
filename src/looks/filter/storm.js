@@ -4,7 +4,8 @@
 // passes in front of the ridge and behind it, and the bolt shows only where nothing stands
 // in front of it. The rain thickens as the music fills out and leans with the bass.
 import { Vector3 } from 'three/webgpu';
-import { abs, exp, float, fwidth, mix, mx_noise_float, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, exp, float, fwidth, mix, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { follow, hash21, hash22 } from '../lib/backdrop-kit.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { standoutOf } from '../lib/filter-kit.js';

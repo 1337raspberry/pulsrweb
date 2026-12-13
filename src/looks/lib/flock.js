@@ -4,7 +4,8 @@
 // light that wraps round its slopes; and a pale bloom along whatever is seen edge on, where
 // the eye looks through the fibres' tips.
 import { Color } from 'three/webgpu';
-import { cameraPosition, clamp, dFdx, dFdy, dot, float, length, max, mix, mx_noise_float, normalize, select, smoothstep, vec3 } from 'three/tsl';
+import { cameraPosition, clamp, dFdx, dFdy, dot, float, length, max, mix, normalize, select, smoothstep, vec3 } from 'three/tsl';
+import { mx_noise_float } from './noise.js';
 
 // Where the key light stands, in the world: as the metal's (see line-metal.js).
 export const KEY = [-0.3, 0.85, -0.45];

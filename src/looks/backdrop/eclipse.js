@@ -1,7 +1,8 @@
 // A total eclipse over the ridge: a black disc in a pearly corona whose streamers are the
 // live spectrum wrapped around the circle, bass at the bottom and treble at the top. A
 // strong beat flashes a diamond ring on the edge of the disc.
-import { abs, atan, clamp, cos, exp, float, length, max, mix, mx_noise_float, PI, pow, sin, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, atan, clamp, cos, exp, float, length, max, mix, PI, pow, sin, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { centred, createView, dither, follow, recentLevel, stars } from '../lib/backdrop-kit.js';
 
 // The diamond ring fires at most this often, in seconds.

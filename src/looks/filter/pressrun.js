@@ -3,8 +3,9 @@
 // and a beat knocks the plates a little out of register. A backdrop is printed too, at its
 // own strength, while the ridge's thin lines are inked harder so they still show.
 import { Matrix3, Vector2 } from 'three/webgpu';
-import { abs, clamp, float, floor, fract, length, max, mix, mx_fractal_noise_float, sqrt, uniform, vec2, vec3, vec4 } from 'three/tsl';
-import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import { abs, clamp, float, floor, fract, length, max, mix, sqrt, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_fractal_noise_float } from '../lib/noise.js';
+import { gaussianBlur } from '../lib/blur.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { inside, luma, onsetOf, signal, standoutOf } from '../lib/filter-kit.js';
 

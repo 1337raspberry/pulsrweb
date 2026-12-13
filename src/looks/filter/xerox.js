@@ -4,7 +4,8 @@
 // coarser, blotchier and a little more askew, revealed by the copier's light bar passing
 // over; after a few it starts again from a clean copy.
 import { HalfFloatType, Vector2, Vector4 } from 'three/webgpu';
-import { clamp, cos, exp, float, floor, fract, length, max, min, mix, mx_noise_float, rtt, sin, smoothstep, step, uniform, uv as rttUV, vec2, vec3, vec4 } from 'three/tsl';
+import { clamp, cos, exp, float, floor, fract, length, max, min, mix, rtt, sin, smoothstep, step, uniform, uv as rttUV, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { hash21 } from '../lib/backdrop-kit.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { standoutOf, toDisplay, toLinear } from '../lib/filter-kit.js';

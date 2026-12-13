@@ -13,7 +13,8 @@
 // What a scene takes is listed by slot, as in sea.js.
 import { BoxGeometry, CircleGeometry, Color, CylinderGeometry, Group, LatheGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Quaternion, Vector2, Vector3 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { cameraPosition, clamp, dot, exp, float, length, max, mix, mx_noise_float, normalize, positionGeometry, positionView, positionWorld, screenUV, select, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
+import { cameraPosition, clamp, dot, exp, float, length, max, mix, normalize, positionGeometry, positionView, positionWorld, screenUV, select, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { dither } from '../lib/backdrop-kit.js';
 import { COATING, KEY, flock, flockColour } from '../lib/flock.js';
 import { SEEN, ease } from '../lib/land-kit.js';

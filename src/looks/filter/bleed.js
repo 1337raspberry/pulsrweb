@@ -4,7 +4,8 @@
 // paper's grain shows through, with pigment settling in its hollows. A beat wets the paper,
 // so the wet patches swell and the colour runs further; busier music keeps it wetter.
 import { HalfFloatType, UnsignedByteType, Vector2 } from 'three/webgpu';
-import { Fn, clamp, exp, float, length, max, min, mix, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float, rtt, smoothstep, sqrt, uniform, uv as quadUV, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, clamp, exp, float, length, max, min, mix, mx_worley_noise_float, rtt, smoothstep, sqrt, uniform, uv as quadUV, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_fractal_noise_float, mx_noise_float } from '../lib/noise.js';
 import { feedback } from '../lib/filter-feedback.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { fullHueOf, luma, standoutOf, toDisplay, toLinear } from '../lib/filter-kit.js';

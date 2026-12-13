@@ -6,8 +6,9 @@
 // hole through the film from a point, which dies away like an ember before the picture
 // comes back.
 import { Vector2, Vector4 } from 'three/webgpu';
-import { Fn, If, abs, clamp, exp, float, length, max, min, mix, mx_noise_float, rtt, smoothstep, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import { Fn, If, abs, clamp, exp, float, length, max, min, mix, rtt, smoothstep, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
+import { gaussianBlur } from '../lib/blur.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { luma, onsetOf, shoulder, signal, toDisplay, toLinear } from '../lib/filter-kit.js';
 import { AMBER, CHAR, COOKED, LAMP, MOLTEN, SCORCH, dustAt, fibreAt, grainOf, leakAt, scratchAt, turnOf } from '../lib/filter-super8-wear.js';

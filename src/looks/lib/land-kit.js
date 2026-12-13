@@ -4,7 +4,8 @@
 // it is dusted with; the rest is here: the land's mesh, the sky and the air over it, the
 // wind, what it hands the ridge and the things on it, and the rules things on it keep.
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
-import { attribute, cameraPosition, length, max, mix, mx_fractal_noise_float, mx_noise_float, normalWorld, normalize, positionView, positionWorld, screenUV, smoothstep, vec2, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, length, max, mix, normalWorld, normalize, positionView, positionWorld, screenUV, smoothstep, vec2, vec3 } from 'three/tsl';
+import { mx_fractal_noise_float, mx_noise_float } from './noise.js';
 import { dither, signal } from './backdrop-kit.js';
 import { KEY, flock, flockColour } from './flock.js';
 import { calmSky } from './line-metal.js';

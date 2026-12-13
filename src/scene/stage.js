@@ -78,6 +78,15 @@ RTTNode.prototype.setup = function setup(builder) {
   return result;
 };
 
+// Marks a multisampled target's samples as not kept once its pass has resolved them, and
+// its depth too where `depth` says nothing reads it later. Returns the target.
+function unstored(target, depth) {
+  if (!target) return target;
+  target.storeMultisampledColorBuffer = false;
+  if (depth) target.storeMultisampledDepthBuffer = false;
+  return target;
+}
+
 // Starts the renderer on `canvas`; rejects if neither backend starts. `onLost(info)` is
 // called if the graphics device or context is lost later, after which nothing draws.
 export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
@@ -92,6 +101,11 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     throw error;
   }
   const backend = renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
+  // The picture is drawn multisampled into a target of three's own and resolved as the pass
+  // ends; nothing reads its samples or its depth afterwards. Left unstored, a tiled GPU
+  // (Apple's, and most phones') keeps them in tile memory and never writes them out.
+  const frameBufferTarget = renderer._getFrameBufferTarget.bind(renderer);
+  renderer._getFrameBufferTarget = () => unstored(frameBufferTarget(), true);
   // Both backends report a lost device or context through this hook.
   const reportLoss = renderer.onDeviceLost;
   renderer.onDeviceLost = (info) => {
@@ -373,7 +387,12 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   function makeFilters(entries, context) {
     const filters = entries.filter((entry) => entry.build);
     if (filters.length === 0) return null;
-    scenePass ??= pass(scene, camera);
+    if (!scenePass) {
+      scenePass = pass(scene, camera);
+      // The filters read the resolved picture, never its samples; the first may read the
+      // samples' depth, which is kept.
+      unstored(scenePass.renderTarget, false);
+    }
     let colour = scenePass.getTextureNode('output');
     let output = colour;
     // What the filters made beside their output, each `{ frame?, dispose? }`, and the
@@ -670,6 +689,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
       magFilter: NearestFilter,
       generateMipmaps: false,
     });
+    unstored(target, true);
     render(now, placed, target);
     const show = new RenderPipeline(renderer, texture(target.texture));
     show.outputColorTransform = !finished;

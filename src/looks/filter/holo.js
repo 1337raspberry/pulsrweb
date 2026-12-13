@@ -5,7 +5,7 @@
 // drop out for a moment. The louder the music, the brighter the light.
 import { HalfFloatType, Vector4 } from 'three/webgpu';
 import { Fn, abs, cos, exp, float, floor, fract, max, min, mix, rand, rtt, sin, smoothstep, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import { gaussianBlur } from '../lib/blur.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { luma, onsetOf, signal, standoutOf } from '../lib/filter-kit.js';
 

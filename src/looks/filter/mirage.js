@@ -6,7 +6,7 @@
 // heat up.
 import { HalfFloatType, Vector4 } from 'three/webgpu';
 import { Break, Fn, If, Loop, clamp, float, floor, fract, int, ivec2, max, min, mix, mod, rand, rtt, smoothstep, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import { gaussianBlur } from '../lib/blur.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { heatOf, standoutOf } from '../lib/filter-kit.js';
 

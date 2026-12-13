@@ -3,7 +3,8 @@
 // cooler further up. They have no weight and touch nothing.
 import { BufferAttribute, BufferGeometry, Group } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { abs, float, mix, mx_noise_float, positionGeometry, smoothstep, vec3 } from 'three/tsl';
+import { abs, float, mix, positionGeometry, smoothstep, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { BASALT, glowAt } from '../lib/lava.js';
 import { signal } from '../lib/line-kit.js';
 import { shiny, standing } from '../lib/object-kit.js';

@@ -3,7 +3,8 @@
 // through it and springs back up, the two taking turns. They have no weight and touch
 // nothing but the skin.
 import { LatheGeometry, Quaternion, Vector2, Vector3 } from 'three/webgpu';
-import { mix, mx_noise_float, positionGeometry, vec3 } from 'three/tsl';
+import { mix, positionGeometry, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { copies, heightAt, shiny } from '../lib/object-kit.js';
 import { headOf } from '../scene/snare.js';
 

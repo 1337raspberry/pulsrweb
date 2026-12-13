@@ -26,6 +26,7 @@ import { QUIET_KEYS, arrowsOwned, fieldOwns, keyAction } from './control/keys.js
 import { createWaiting } from './control/waiting.js';
 import { listedAs } from './looks/manifest.js';
 import { entryOf, fetchEntries, fetchRest, fetched } from './looks/entries.js';
+import { noiseReady } from './looks/lib/noise.js';
 import { SHEET_VIEWS } from './looks/lib/metal-views.js';
 import { createShared } from './looks/shared.js';
 import { createBackdrop } from './scene/backdrop.js';
@@ -2211,8 +2212,9 @@ log(
     .join(', ') || 'none of the capture ones'}`,
 );
 
-// The entries of the look the page opens on are fetched while the graphics start.
-const fetching = fetchEntries(entriesFor(values)).then(() => null, (error) => error);
+// The entries of the look the page opens on are fetched while the graphics start, and the
+// noise tables the looks read are worked out meanwhile.
+const fetching = Promise.all([fetchEntries(entriesFor(values)), noiseReady]).then(() => null, (error) => error);
 try {
   stage = await createStage(canvas, { forceWebGL: query.has('webgl'), onLost: lost });
 } catch (error) {

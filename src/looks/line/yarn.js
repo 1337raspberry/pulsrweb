@@ -1,7 +1,8 @@
 // Strands of wool yarn: two plies twisted round each other in two tones of the row's
 // colour, softly shaded like a round strand, a little thick and thin, with a halo of stray
 // fibres. It reads best chunky (a line width of 3 or more).
-import { min, mix, mx_noise_float, sin, smoothstep, varying, vec2, vec3 } from 'three/tsl';
+import { min, mix, sin, smoothstep, varying, vec2, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { rowLengths, steadySpacing } from '../lib/line-arc.js';
 import { baseHalf, px, rowGap, seedOf, signal, smoothLift } from '../lib/line-kit.js';
 

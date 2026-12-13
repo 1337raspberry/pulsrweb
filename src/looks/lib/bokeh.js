@@ -1,6 +1,7 @@
 // Lights out of focus: soft discs in depth layers, as a city at night is seen through a
 // lens focused much nearer. Used for views through a window and as a backdrop of its own.
-import { clamp, dot, exp, float, floor, length, mix, mx_noise_float, select, smoothstep, step, vec2, vec3 } from 'three/tsl';
+import { clamp, dot, exp, float, floor, length, mix, select, smoothstep, step, vec2, vec3 } from 'three/tsl';
+import { mx_noise_float } from './noise.js';
 import { hash21, hash22, recentLevel } from './backdrop-kit.js';
 
 // The colours of city light (linear): sodium street lamps, warm white and cool white.

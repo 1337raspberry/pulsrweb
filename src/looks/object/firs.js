@@ -3,7 +3,8 @@
 // weight and touch nothing.
 import { BufferAttribute, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, MeshBasicNodeMaterial, OctahedronGeometry, Shape } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, float, instanceIndex, mix, mx_noise_float, normalWorld, positionWorld, select, sin, smoothstep, varying, vec3 } from 'three/tsl';
+import { attribute, float, instanceIndex, mix, normalWorld, positionWorld, select, sin, smoothstep, varying, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { signal } from '../lib/backdrop-kit.js';
 import { BARK, FIR, SNOW, flockColour } from '../lib/flock.js';
 import { standing } from '../lib/object-kit.js';

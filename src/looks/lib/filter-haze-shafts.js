@@ -11,7 +11,8 @@
 // whatever the scene has at that point of the screen, so no shaft shines across a peak
 // that stands in front of it.
 import { HalfFloatType } from 'three/webgpu';
-import { Fn, abs, clamp, dot, exp, float, length, max, mix, mx_noise_float, rtt, screenCoordinate, smoothstep, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, clamp, dot, exp, float, length, max, mix, rtt, screenCoordinate, smoothstep, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_noise_float } from './noise.js';
 import { hash21 } from './backdrop-kit.js';
 import { standoutOf } from './filter-kit.js';
 

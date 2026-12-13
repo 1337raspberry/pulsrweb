@@ -1,7 +1,8 @@
 // Every row freshly painted: a coat of glossy paint along its top edge that runs down its
 // face in drips, each ending in a round bead, longer the louder the row and the longer it
 // has had to run. The live row is wet paint just laid on.
-import { exp, float, fwidth, length, max, min, mix, modelWorldMatrix, mx_noise_float, positionWorld, select, smoothstep, step as step01, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { exp, float, fwidth, length, max, min, mix, modelWorldMatrix, positionWorld, select, smoothstep, step as step01, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { random, seedOf } from '../lib/line-kit.js';
 
 // Rows back a drip takes to run most of its length: within the few rows nearest the

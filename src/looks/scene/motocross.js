@@ -8,7 +8,8 @@
 // What a scene takes is listed by slot, as in sea.js.
 import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, Quaternion, Vector3 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, float, floor, fract, mix, mx_noise_float, positionLocal, positionWorld, select, sin, smoothstep, step, vec3 } from 'three/tsl';
+import { attribute, float, floor, fract, mix, positionLocal, positionWorld, select, sin, smoothstep, step, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { DIRT, GRASS, flockColour } from '../lib/flock.js';
 import { SEEN, ease, land, landRules, rolling, rounded } from '../lib/land-kit.js';
 import { shiny } from '../lib/object-kit.js';

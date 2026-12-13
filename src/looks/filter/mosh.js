@@ -3,7 +3,8 @@
 // are redrawn from the live picture only now and then, as when a compressed video loses its
 // key frames. The rest of the picture plays clean. A beat drops a key frame: the patches
 // spread and melt harder for a moment; a drop melts all of it, then snaps it back clean.
-import { floor, max, mix, mx_noise_float, rand, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { floor, max, mix, rand, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { feedback } from '../lib/filter-feedback.js';
 import { groundOf } from '../lib/filter-ground.js';
 import { onsetOf, standoutOf } from '../lib/filter-kit.js';

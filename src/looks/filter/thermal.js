@@ -6,7 +6,7 @@
 // the hottest parts.
 import { HalfFloatType } from 'three/webgpu';
 import { clamp, float, floor, max, mix, rand, rtt, smoothstep, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import { gaussianBlur } from '../lib/blur.js';
 import { createCorners } from '../lib/filter-osd.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { standoutOf, toLinear } from '../lib/filter-kit.js';

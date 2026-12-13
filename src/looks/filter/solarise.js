@@ -5,7 +5,7 @@
 // dark round its shielded heart). The threshold breathes with the level and the beat.
 import { HalfFloatType, Vector2 } from 'three/webgpu';
 import { abs, clamp, float, fwidth, max, min, mix, rtt, smoothstep, uniform, uv as rttUV, vec2, vec3, vec4 } from 'three/tsl';
-import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import { gaussianBlur } from '../lib/blur.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { luma, onsetOf, toDisplay, toLinear } from '../lib/filter-kit.js';
 

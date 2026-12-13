@@ -1,7 +1,8 @@
 // A summer's day: clear air, deep blue overhead and paler towards the horizon, and a few
 // bright clouds far overhead, small and close together where they near the horizon. The
 // cloud drifts faster as the music fills out. On a dark palette it is the same sky at night.
-import { clamp, mix, mx_fractal_noise_float, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { clamp, mix, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_fractal_noise_float } from '../lib/noise.js';
 import { centred, createView, dither, skyward } from '../lib/backdrop-kit.js';
 
 // The air takes the palette's first colour: deepened overhead, by raising it to this power,

@@ -4,7 +4,7 @@
 // it comes round again. Rings, cross hairs and ticks are etched on the glass; the arm surges
 // on each beat, and a beat brightens the trace.
 import { abs, atan, clamp, exp, float, floor, fract, max, min, mix, mod, rand, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
-import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import { gaussianBlur } from '../lib/blur.js';
 import { feedback } from '../lib/filter-feedback.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { signal, standoutOf } from '../lib/filter-kit.js';

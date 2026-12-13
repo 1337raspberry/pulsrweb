@@ -3,7 +3,7 @@
 // A backdrop stays on the wall, dimmed, and only the ridge's own lines light up.
 import { clamp, float, max, mix, rtt, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import { gaussianBlur } from '../lib/blur.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { fullHueOf, signal, standoutOf } from '../lib/filter-kit.js';
 

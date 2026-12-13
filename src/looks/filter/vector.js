@@ -5,7 +5,7 @@
 // overshoot, so the picture rings a hair out of place; the bass swells the glow.
 import { CanvasTexture, LinearFilter, NoColorSpace, Vector2 } from 'three/webgpu';
 import { exp, float, max, mix, smoothstep, step, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
-import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import { gaussianBlur } from '../lib/blur.js';
 import { feedback } from '../lib/filter-feedback.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { fullHueOf, onsetOf, standoutOf } from '../lib/filter-kit.js';

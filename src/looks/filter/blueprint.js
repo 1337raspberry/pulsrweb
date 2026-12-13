@@ -4,7 +4,8 @@
 // read live. The paper is unevenly coated and creased where it was folded. The lines swell
 // with the level.
 import { HalfFloatType, UnsignedByteType, Vector2, Vector3 } from 'three/webgpu';
-import { abs, clamp, exp, float, fract, max, min, mix, mx_fractal_noise_float, mx_noise_float, rtt, smoothstep, step, uniform, uv as rttUV, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, clamp, exp, float, fract, max, min, mix, rtt, smoothstep, step, uniform, uv as rttUV, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_fractal_noise_float, mx_noise_float } from '../lib/noise.js';
 import { createSheet, SLOT, TITLE } from '../lib/filter-blueprint-sheet.js';
 import { dimension, unit } from '../lib/filter-blueprint-marks.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';

@@ -2,7 +2,8 @@
 // wobbling a little in its own way and redrawn on every beat and a few times a second, as
 // hand-drawn animation boils.
 import { MultiplyBlending } from 'three/webgpu';
-import { mix, mx_noise_float, screenCoordinate, smoothstep, vec2, vec3 } from 'three/tsl';
+import { mix, screenCoordinate, smoothstep, vec2, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { keepBrightest, seedOf, signal } from '../lib/line-kit.js';
 
 export default {

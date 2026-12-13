@@ -2,7 +2,8 @@
 // of haze and dust across it, shooting stars on the big beats, all turning slowly and
 // staying put in the world as the camera moves. On a light background, a star chart.
 import { Vector2 } from 'three/webgpu';
-import { clamp, dot, exp, length, max, mix, mx_fractal_noise_float, rotate, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
+import { clamp, dot, exp, length, max, mix, rotate, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
+import { mx_fractal_noise_float } from '../lib/noise.js';
 import { centred, createView, dither, gridLine, lift, stars } from '../lib/backdrop-kit.js';
 
 // Seconds at least between shooting stars, and at most without a beat to start one.

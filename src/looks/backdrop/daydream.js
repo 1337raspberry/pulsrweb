@@ -2,7 +2,8 @@
 // far overhead, so that it crowds together and thins to streaks towards the horizon, a low
 // sun in its own glare, and the air paling to haze where it meets the ground. The cloud
 // drifts faster as the music fills out. On a dark palette it is the same sky by moonlight.
-import { clamp, exp, length, mix, mx_fractal_noise_float, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { clamp, exp, length, mix, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_fractal_noise_float } from '../lib/noise.js';
 import { centred, createView, dither, follow, skyward } from '../lib/backdrop-kit.js';
 
 // Where the sun stands: picture heights to the right of straight ahead and above the

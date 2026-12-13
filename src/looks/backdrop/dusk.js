@@ -2,7 +2,8 @@
 // big soft sun sinking into it (a pale moon on a dark palette) and thin streaks of cloud.
 // The sun, its glow and the clouds are far behind the ridge, which hides them wherever it
 // stands in front of them.
-import { clamp, exp, length, mix, mx_fractal_noise_float, screenUV, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
+import { clamp, exp, length, mix, screenUV, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
+import { mx_fractal_noise_float } from '../lib/noise.js';
 import { centred, createView, dither, follow, lift } from '../lib/backdrop-kit.js';
 
 // How far above a scene's horizon the sun is lost in its haze, in heights of the picture.

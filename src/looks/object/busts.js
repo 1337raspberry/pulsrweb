@@ -6,7 +6,8 @@
 // arrived. They have no weight and touch nothing.
 import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Quaternion, Vector3 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { cameraPosition, clamp, dFdx, dFdy, dot, length, max, mix, mx_noise_float, normalWorld, normalize, positionGeometry, positionWorld, smoothstep, vec3 } from 'three/tsl';
+import { cameraPosition, clamp, dFdx, dFdy, dot, length, max, mix, normalWorld, normalize, positionGeometry, positionWorld, smoothstep, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { copies, shiny } from '../lib/object-kit.js';
 
 // A bust on its plinth 1 tall: how high the plinth stands, how wide its shaft is, and its

@@ -1,7 +1,8 @@
 // A worn video tape: colour smeared to the right of the picture, every tape line wobbling a
 // little, white flecks of noise, ragged lines at the bottom where the heads switch, and a
 // band of bad tracking that a beat throws somewhere new.
-import { abs, float, floor, mat3, mix, mx_noise_float, rand, sin, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, float, floor, mat3, mix, rand, sin, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { onsetOf, signal } from '../lib/filter-kit.js';
 

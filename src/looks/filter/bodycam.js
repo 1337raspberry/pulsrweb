@@ -8,7 +8,7 @@
 // swings and the encoder breaking into blocks as it struggles to keep up.
 import { HalfFloatType, Vector2 } from 'three/webgpu';
 import { Fn, Loop, clamp, cos, float, floor, fract, int, ivec2, length, max, min, mix, rand, rtt, smoothstep, tan, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import { gaussianBlur } from '../lib/blur.js';
 import { createBadge } from '../lib/filter-bodycam-badge.js';
 import { createLettering } from '../lib/filter-lettering.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';

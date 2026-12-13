@@ -2,7 +2,8 @@
 // them, flickering and breaking into tongues, cooling as they climb from white-hot through
 // the palette's colours, highest first, to nothing. Louder music feeds taller flames and a
 // beat fans them. On a light background, smoke and ink curl up off the lines instead.
-import { float, max, mix, mx_noise_float, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { float, max, mix, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { feedback } from '../lib/filter-feedback.js';
 import { groundOf } from '../lib/filter-ground.js';
 import { shoulder, standoutOf } from '../lib/filter-kit.js';

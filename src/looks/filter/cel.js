@@ -7,7 +7,7 @@
 // white streaks. Each frame lets through a little more or less light, and a beat pumps it.
 import { Vector2, Vector4 } from 'three/webgpu';
 import { Fn, abs, float, floor, length, mat3, max, mix, rand, rtt, select, smoothstep, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import { gaussianBlur } from '../lib/blur.js';
 import { feedback } from '../lib/filter-feedback.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { luma, onsetOf, shoulder, toDisplay, toLinear } from '../lib/filter-kit.js';

@@ -3,7 +3,8 @@
 // the tips, dying down to a line of glowing embers as the row ages. On a light background
 // the fire is drawn in ink.
 import { DoubleSide, InstancedMesh, MeshBasicNodeMaterial } from 'three/webgpu';
-import { exp, float, fwidth, max, min, mix, mx_noise_float, positionGeometry, select, smoothstep, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { exp, float, fwidth, max, min, mix, positionGeometry, select, smoothstep, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { keepBrightest, random, seedOf, signal, smoothLevel } from '../lib/line-kit.js';
 
 // Fire's own colours, linear: the root, brighter than white so a bloom filter takes it up;

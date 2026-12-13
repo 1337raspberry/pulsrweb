@@ -2,7 +2,7 @@
 // run down it, each a little lens showing the picture upside down, and every running drop
 // wipes a clear streak through the fog that mists over again behind it.
 import { dot, exp, float, length, max, mix, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
-import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import { gaussianBlur } from '../lib/blur.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { runningDrops, stillDrops } from '../lib/filter-rain.js';
 

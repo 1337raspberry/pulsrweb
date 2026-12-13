@@ -1,7 +1,8 @@
 // Rows as layers of cut card in a shadow box: matte layers in a ramp of the palette's
 // colours, each casting a soft shadow onto the layer behind it from a light off to the
 // left, with a faint paper grain and a pale cut edge along every top.
-import { clamp, int, max, min, mix, mx_noise_float, round, select, smoothstep, varying, vec3 } from 'three/tsl';
+import { clamp, int, max, min, mix, round, select, smoothstep, varying, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { seedOf, signal } from '../lib/line-kit.js';
 
 export default {

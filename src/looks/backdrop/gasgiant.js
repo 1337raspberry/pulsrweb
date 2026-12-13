@@ -2,7 +2,8 @@
 // tilted across it and its lower limb sinking into the haze, with stars beyond. The bands
 // slide round as the music plays, and the rings glitter with the treble. On a light
 // background, the planet in ink on the page.
-import { abs, clamp, dot, exp, length, mix, mx_noise_float, normalize, rotate, sin, smoothstep, sqrt, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, clamp, dot, exp, length, mix, normalize, rotate, sin, smoothstep, sqrt, uniform, vec2, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { centred, createView, dither, follow, lift, signal, stars } from '../lib/backdrop-kit.js';
 
 // Where the planet's middle is: picture heights to the right of straight ahead and above

@@ -3,7 +3,8 @@
 // cloud, lit from one side and turning slowly, with a thin shell of air round it that
 // glows with the music. On a light palette it is the same sky drawn on paper, the Earth
 // pale in it.
-import { clamp, cos, dot, exp, length, mix, mx_fractal_noise_float, normalize, screenUV, sin, smoothstep, sqrt, uniform, vec2, vec3 } from 'three/tsl';
+import { clamp, cos, dot, exp, length, mix, normalize, screenUV, sin, smoothstep, sqrt, uniform, vec2, vec3 } from 'three/tsl';
+import { mx_fractal_noise_float } from '../lib/noise.js';
 import { centred, createView, dither, follow, stars } from '../lib/backdrop-kit.js';
 
 // The Earth: where it hangs, in picture heights to the right of straight ahead and above

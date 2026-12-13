@@ -6,7 +6,8 @@
 // the floor. As the first filter it is given the scene's depth, and lays the light on each
 // thing where it stands; after another filter it goes by the picture alone, and lays the
 // light as if everything stood on the floor.
-import { clamp, cross, dFdx, dFdy, exp, float, floor, int, max, mix, mx_noise_float, mx_worley_noise_vec2, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { clamp, cross, dFdx, dFdy, exp, float, floor, int, max, mix, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_noise_float, mx_worley_noise_vec2 } from '../lib/noise.js';
 import { floorHit, follow, gridLine, hash21 } from '../lib/backdrop-kit.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { standoutOf } from '../lib/filter-kit.js';
@@ -39,12 +40,13 @@ export default {
     const sun = mix(vec3(1, 0.98, 0.9), stops[1], 0.15);
     const deep = mix(mix(background, water, 0.35).mul(0.35), mix(background, water, 0.5).mul(0.8), light);
 
-    // The caustic net at the world point whose x and z are `P`, `distance` from the eye:
+    // The caustic net at the world point whose x and z are `P`, before the water dims it:
     // two nets of light drifting across each other, bent by the moving water, so their
     // straight edges curve and pinch. A ring runs out from the front of the ridge after
-    // each beat.
+    // each beat. The net is the dearest part of the filter, so each pixel works it out once
+    // and dims it by its own distance (`dimmed`).
     const since = signals.sinceBeat;
-    const netAt = (P, distance, fading = 0.035) => {
+    const netAt = (P) => {
       const warp = vec2(mx_noise_float(vec3(P.mul(0.55), swim)), mx_noise_float(vec3(P.mul(0.55).add(9), swim))).mul(swirl.mul(1.8));
       const a = mx_worley_noise_vec2(P.mul(1.1).add(warp).add(vec2(swim.mul(0.4), 0)));
       const b = mx_worley_noise_vec2(P.mul(1.45).sub(warp.mul(0.8)).add(vec2(0, swim.mul(0.5))));
@@ -52,8 +54,9 @@ export default {
       const ring = exp(out.sub(since.mul(9)).div(0.8).pow(2).negate()).mul(exp(since.mul(-1.4)));
       // Where the two nets cross the light gathers brightest.
       const strands = smoothstep(0, 0.16, a.y.sub(a.x)).oneMinus().add(smoothstep(0, 0.13, b.y.sub(b.x)).oneMinus());
-      return strands.mul(0.55).pow(1.4).mul(1.7).mul(ring.mul(0.8).add(1)).mul(exp(distance.mul(-fading)));
+      return strands.mul(0.55).pow(1.4).mul(1.7).mul(ring.mul(0.8).add(1));
     };
+    const dimmed = (net, distance, fading = 0.035) => net.mul(exp(distance.mul(-fading)));
 
     // Shafts of light slanting down through the water, fixed to the way they are seen, so
     // they hold still as the camera turns.
@@ -62,50 +65,54 @@ export default {
 
     // What is seen where nothing stands, at screen point `at` with `behind` there: the
     // tiled floor where the eye looks down at it, the water further off, and what is
-    // behind everything only faintly through it.
-    const emptyAt = (at, behind, turn = weather.turn, rise = weather.rise) => {
-      const hit = floorHit(vec2(at.x, at.y.oneMinus()), camera, 0);
+    // behind everything only faintly through it. `hit`, `net` and `shafts` may be handed in
+    // where they are already worked out for the same point.
+    const emptyAt = (at, behind, turn = weather.turn, rise = weather.rise, known = {}) => {
+      const hit = known.hit ?? floorHit(vec2(at.x, at.y.oneMinus()), camera, 0);
       const P = hit.point.xz;
       // Tiles four rows wide, a line of grout under every fourth row.
       const tile = spacing.mul(4);
       const on = vec2(P.x.div(tile), P.y.sub(front).div(tile));
       const grout = max(gridLine(on.x, 1.4), gridLine(on.y, 1.4));
       const shade = hash21(floor(on)).mul(0.06).add(0.97);
-      const net = netAt(P, hit.distance);
+      const net = dimmed(known.net ?? netAt(P), hit.distance);
       const dayTiles = mix(mix(background, water, 0.45), water.mul(0.55), grout.mul(0.5)).mul(shade);
       const nightTiles = mix(mix(background, water, 0.3).mul(0.55), background.mul(0.25), grout.mul(0.6)).mul(shade);
       const lit = mix(nightTiles.add(water.mul(net.mul(0.35))), dayTiles.add(sun.mul(net.mul(0.32))), light);
       const far = mix(deep, behind, BEYOND);
       const seen = mix(far, lit, exp(hit.distance.mul(-MURK)).mul(hit.down.select(1, 0)));
-      return clamp(seen.add(sun.mul(shaftsAt(turn, rise))), 0, 4);
+      return clamp(seen.add(sun.mul(known.shafts ?? shaftsAt(turn, rise))), 0, 4);
     };
 
     // Where something stands: the light on it, and the water between it and the eye.
     const behind = ground(uv);
     const standout = standoutOf(background, stops);
+    const floorSeen = floorHit(vec2(uv.x, uv.y.oneMinus()), camera, 0);
     let empty;
     let distance;
-    let P;
+    let net;
     let facing = float(1);
     if (weather.first) {
       empty = step(0.999999, context.depth.sample(uv).r);
       distance = weather.seen;
       const point = camera.position.add(weather.ray.mul(distance));
-      P = point.xz;
+      // A pixel is wholly floor or wholly thing here, so the net is taken at the one point
+      // it shows.
+      net = netAt(empty.greaterThan(0.5).select(floorSeen.point.xz, point.xz));
       // The light falls from above, so it lies brightest on what faces up.
       const normal = cross(dFdx(point), dFdy(point));
       facing = mix(0.45, 1, smoothstep(0.2, 0.8, normal.y.abs().div(normal.length().max(1e-6))));
     } else {
       empty = float(1).sub(smoothstep(0.02, 0.1, standout(colour.rgb, behind)));
-      const hit = floorHit(vec2(uv.x, uv.y.oneMinus()), camera, 0);
-      distance = hit.down.select(hit.distance, float(40));
-      P = hit.point.xz;
+      distance = floorSeen.down.select(floorSeen.distance, float(40));
+      net = netAt(floorSeen.point.xz);
     }
-    const net = netAt(P, distance, FADING).mul(facing);
-    const thing = colour.rgb.mul(net.mul(mix(BRIGHT[0], BRIGHT[1], light)).add(1)).add(mix(water, sun, light).mul(net.mul(0.06)));
+    const shafts = shaftsAt(weather.turn, weather.rise);
+    const lightOn = dimmed(net, distance, FADING).mul(facing);
+    const thing = colour.rgb.mul(lightOn.mul(mix(BRIGHT[0], BRIGHT[1], light)).add(1)).add(mix(water, sun, light).mul(lightOn.mul(0.06)));
     const murk = float(1).sub(exp(distance.mul(-THINGS[0])));
-    const under = mix(thing, deep, murk.mul(THINGS[1])).add(sun.mul(shaftsAt(weather.turn, weather.rise).mul(murk.mul(0.6).add(0.4))));
-    const output = vec4(mix(clamp(under, 0, 4), emptyAt(uv, behind), empty), 1);
+    const under = mix(thing, deep, murk.mul(THINGS[1])).add(sun.mul(shafts.mul(murk.mul(0.6).add(0.4))));
+    const output = vec4(mix(clamp(under, 0, 4), emptyAt(uv, behind, weather.turn, weather.rise, { hit: floorSeen, net, shafts }), empty), 1);
 
     function frame({ dt, shared }) {
       const s = shared.signals;

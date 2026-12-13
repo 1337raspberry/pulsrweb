@@ -8,7 +8,8 @@
 //
 // What a scene takes is listed by slot, as in sea.js.
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, Quaternion, Vector3 } from 'three/webgpu';
-import { abs, atan, attribute, cameraPosition, cos, cross, float, fract, length, max, mix, mx_noise_float, normalWorld, normalize, positionWorld, sin, smoothstep, vec2, vec3 } from 'three/tsl';
+import { abs, atan, attribute, cameraPosition, cos, cross, float, fract, length, max, mix, normalWorld, normalize, positionWorld, sin, smoothstep, vec2, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { hash21, signal } from '../lib/backdrop-kit.js';
 import { flockColour } from '../lib/flock.js';
 import { SEEN, ease, land, landRules } from '../lib/land-kit.js';

@@ -3,7 +3,8 @@
 // about as it heaves under them. Each is a small ball to the world. Without a solid
 // surface to land on, a shape has none.
 import { ExtrudeGeometry, Shape } from 'three/webgpu';
-import { float, instanceIndex, mix, mx_noise_float, positionGeometry, select, smoothstep, varying, vec3 } from 'three/tsl';
+import { float, instanceIndex, mix, positionGeometry, select, smoothstep, varying, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { laid, shiny } from '../lib/object-kit.js';
 
 // Each plectrum's width, in world units, in the order they are shown, and the radius of

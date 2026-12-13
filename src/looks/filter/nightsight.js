@@ -5,7 +5,7 @@
 // Each beat lands as a surge of gain that the tube clamps down again to protect itself.
 import { HalfFloatType } from 'three/webgpu';
 import { abs, clamp, exp, float, floor, max, min, mix, mod, rand, rtt, smoothstep, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import { gaussianBlur } from '../lib/blur.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { luma, onsetOf, signal, standoutOf } from '../lib/filter-kit.js';
 

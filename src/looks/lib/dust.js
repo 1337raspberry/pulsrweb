@@ -4,7 +4,8 @@
 // so a slope the light only grazes is nearly as bright as one that faces it, as the full
 // moon is as bright at its rim as at its middle. The ground is pocked with small craters,
 // which are only seen by the light and shadow in them.
-import { cameraPosition, clamp, dFdx, dFdy, dot, float, floor, fract, length, max, mix, mx_noise_float, normalize, select, smoothstep, step, vec2, vec3 } from 'three/tsl';
+import { cameraPosition, clamp, dFdx, dFdy, dot, float, floor, fract, length, max, mix, normalize, select, smoothstep, step, vec2, vec3 } from 'three/tsl';
+import { mx_noise_float } from './noise.js';
 import { hash22 } from './backdrop-kit.js';
 import { daylight } from './flock.js';
 

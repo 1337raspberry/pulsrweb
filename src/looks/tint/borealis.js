@@ -1,6 +1,7 @@
 // Green-to-violet light shimmering over the ridge, as if it caught the northern lights:
 // slow folds of colour drift across it, and bright rays flicker with the treble.
-import { clamp, mix, mx_noise_float, smoothstep, vec2 } from 'three/tsl';
+import { clamp, mix, smoothstep, vec2 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { rampN } from '../lib/colour.js';
 
 export default {

@@ -3,7 +3,8 @@
 // flicker along the bottom, under the recorder's own lettering (PLAY, the tape counter, the
 // tape speed) and the camcorder's date stamp. A drop winds the tape on or back for a moment,
 // bars of noise streaking through the picture; a beat knocks the tracking.
-import { abs, clamp, cos, float, floor, fract, mat3, max, mix, mx_noise_float, rand, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, clamp, cos, float, floor, fract, mat3, max, mix, rand, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { createCorners } from '../lib/filter-osd.js';
 import { groundOf, handOn } from '../lib/filter-ground.js';
 import { onsetOf, toDisplay, toLinear } from '../lib/filter-kit.js';

@@ -2,7 +2,8 @@
 // brightest at the line and fading upwards, with fine rays drifting along them and slow
 // folds. On a light background they become coloured gauze that tints what is behind.
 import { AdditiveBlending, DoubleSide, InstancedMesh, MeshBasicNodeMaterial, MultiplyBlending } from 'three/webgpu';
-import { float, mix, mx_noise_float, positionGeometry, select, sin, smoothstep, varying, vec2, vec3 } from 'three/tsl';
+import { float, mix, positionGeometry, select, sin, smoothstep, varying, vec2, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { seedOf, signal, smoothLevel } from '../lib/line-kit.js';
 
 // Only the newest rows carry a veil: enough for a sky, few enough to stay light to draw.

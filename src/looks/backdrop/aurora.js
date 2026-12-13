@@ -1,6 +1,7 @@
 // Northern lights: curtains of light hang in the night sky above the ridge, folding and
 // rippling, and glow brightest over the frequencies that are playing below them.
-import { clamp, exp, int, mix, mx_noise_float, pow, sin, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
+import { clamp, exp, int, mix, pow, sin, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../lib/noise.js';
 import { alongIn, centred, createView, dither, follow, lift, recentLevel, stars } from '../lib/backdrop-kit.js';
 
 export default {
