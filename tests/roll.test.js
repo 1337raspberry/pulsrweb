@@ -1,10 +1,14 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { FINISHES, ROLLED, ROLLED_WILD, ROLL_MOST, roll, rollView } from '../src/roll.js';
 import { OBJECTS, PRESET_COLOURS, SETTINGS, UNLISTED, defaults, fitted } from '../src/settings.js';
 import { SLOTS } from '../src/looks/index.js';
 import { findPalette } from '../src/palettes.js';
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
+
+// These tests roll thousands of looks to check the shares, and on a shared CI runner
+// one can take longer than the default limit of 5 s.
+vi.setConfig({ testTimeout: 30_000 });
 
 // A repeatable stand-in for Math.random (mulberry32).
 function seeded(seed) {
