@@ -55,6 +55,9 @@ const STAGED = 0.75;
 // light second one where it has only one.
 const AS_IS = { flat: 0.3, scenic: 0.1 };
 const WHOLE_FLAT = FLAT_PRESETS.filter((name) => !STAGINGS.includes(name));
+// Those of them with no scene at all, for rolls that keep out of the scenes: a 2D preset
+// may still be in a scene that is `flat`.
+const WHOLE_SCENELESS = WHOLE_FLAT.filter((name) => defaults(name).scene === LISTED.scene[0].name);
 const FILTERED = 0.5;
 
 // The shapes that keep the ridge a plain run of rows or one simple figure, and the share
@@ -150,11 +153,12 @@ function strayed(name, from, random) {
 const FITS = ['shape', 'line', 'filter', 'filter2', 'backdrop'];
 
 // The scene to roll: the held one, or now and then one of those that every held setting
-// fits, and otherwise none. With `flat`, only a scene that is itself flat, unless one is held.
+// fits, and otherwise none. With `flat`, no scene at all unless one is held: a scene that
+// is itself flat would be the only one left, and so most of what such rolls landed in.
 function rollScene(random, wild, held, flat) {
   if (Object.hasOwn(held, 'scene')) return held.scene;
-  const [none, ...scenes] = LISTED.scene.filter((entry) => !flat || entry.flat || entry.name === 'none').map((entry) => entry.name);
-  if (random() >= (wild ? SCENIC_WILD : SCENIC)) return none;
+  const [none, ...scenes] = LISTED.scene.map((entry) => entry.name);
+  if (flat || random() >= (wild ? SCENIC_WILD : SCENIC)) return none;
   const fits = scenes.filter((scene) => FITS.every((name) => {
     if (!Object.hasOwn(held, name)) return true;
     const list = allowed({ scene }, name);
@@ -211,11 +215,12 @@ function rollPreset(preset, random, held) {
 // to 1, as Math.random does. `held` maps each setting a roll is to leave alone to its value
 // now: the scene is one that every held setting fits, and a held scene, slot or object
 // comes back as it is, for the rest to be rolled around. With `flat`, a roll never goes
-// into a scene that is not held, nor takes one of the scenes' lines that is not.
+// into a scene that is not held, a flat one included, nor takes one of the scenes' lines
+// that is not.
 export function roll(random = Math.random, wild = false, held = {}, { flat = false } = {}) {
   if (!wild) {
     const kind = random();
-    const list = kind < AS_IS.scenic ? (flat ? [] : SCENE_PRESETS) : kind < AS_IS.scenic + AS_IS.flat ? WHOLE_FLAT : [];
+    const list = kind < AS_IS.scenic ? (flat ? [] : SCENE_PRESETS) : kind < AS_IS.scenic + AS_IS.flat ? (flat ? WHOLE_SCENELESS : WHOLE_FLAT) : [];
     const fits = presetsFitting(list, held);
     if (fits.length) return { ...rollPreset(pick(fits, random), random, held), whole: true };
   }

@@ -368,14 +368,28 @@ test('rolls that keep out of the 3D scenes never land in one', () => {
   for (let i = 0; i < 2000; i++) {
     for (const wild of [false, true]) {
       const look = roll(random, wild, {}, { flat: true });
-      // The highway is a flat scene, a picture more than a place: these rolls may take it.
-      expect(['none', 'highway']).toContain(look.scene);
+      // Not even a flat scene such as the highway, nor a preset that is in one.
+      expect(look.scene, look.preset).toBe('none');
       // Nor the lines the scenes take, the heaviest to draw.
       expect(['mercury', 'petrol', 'turf', 'sand', 'tiles', 'dust', 'skin', 'dirt', 'snow', 'lava'], `${wild}`).not.toContain(look.line);
-      for (const name of OBJECTS) if (name !== 'sparks' && name !== 'notes') expect(look[name], name).toBe(0);
+      for (const name of OBJECTS) if (name !== 'sparks') expect(look[name], name).toBe(0);
     }
   }
   // A scene or line that is held is held all the same.
   expect(roll(random, false, { scene: 'hills' }, { flat: true }).scene).toBe('hills');
   expect(roll(random, false, { line: 'lava' }, { flat: true }).line).toBe('lava');
+});
+
+test('no scene comes up more often than the others', () => {
+  for (const wild of [false, true]) {
+    const random = seeded(29);
+    const times = {};
+    for (let i = 0; i < 20000; i++) {
+      const { scene } = roll(random, wild);
+      if (scene !== 'none') times[scene] = (times[scene] ?? 0) + 1;
+    }
+    const counts = Object.values(times);
+    expect(Object.keys(times).sort(), `${wild}`).toEqual(SLOTS.scene.map((entry) => entry.name).filter((name) => name !== 'none').sort());
+    expect(Math.max(...counts) / Math.min(...counts), `${wild}`).toBeLessThan(1.6);
+  }
 });
