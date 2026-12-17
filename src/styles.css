@@ -239,13 +239,40 @@ body.portrait #ridge, body.portrait #safe {
   inset: auto; left: 50%; top: 50%; width: calc(var(--frame-h) * 9 / 16); height: var(--frame-h); transform: translate(-50%, -50%);
 }
 body.portrait #ridge { outline: 1px solid rgb(255 255 255 / 0.14); }
-#safe { display: none; position: fixed; pointer-events: none; }
-body.portrait #safe { display: block; }
-body.portrait:is(.recording, .clearing) #safe { display: none; }
-#safe i { position: absolute; border: 1px dashed rgb(255 255 255 / 0.3); background: repeating-linear-gradient(45deg, rgb(255 255 255 / 0.07) 0 6px, transparent 6px 12px); }
-#safe .top { left: 0; right: 0; top: 0; height: 7%; }
-#safe .rail { right: 0; width: 13%; top: 38%; bottom: 18%; }
-#safe .caption { left: 0; right: 0; bottom: 0; height: 18%; }
+/* Where TikTok's own controls sit over a 1080 x 1920 video, measured off an upload in the
+   iPhone app: the top bar (back, search, the feed's tabs) down to 10%, the buttons on the
+   right (profile, like, comment, save, share) in the right 12% from 52% down, and the name,
+   caption and sound across the bottom 14%. Drawn as a difference, so the guides show on a
+   light palette as on a dark one. */
+#safe { display: none; position: fixed; pointer-events: none; mix-blend-mode: difference; }
+body:is(.portrait, .sideways) #safe { display: block; }
+body:is(.portrait, .sideways):is(.recording, .clearing) #safe { display: none; }
+#safe i {
+  position: absolute; border: 1px solid rgb(255 255 255 / 0.4);
+  background: repeating-linear-gradient(45deg, rgb(255 255 255 / 0.1) 0 1px, transparent 1px 8px);
+}
+#safe i::after {
+  content: attr(data-label); position: absolute; left: 6px; top: 5px;
+  font: 10px/1 var(--mono); color: rgb(255 255 255 / 0.6); white-space: nowrap;
+}
+#safe .top { left: 0; right: 0; top: 0; height: 10%; }
+#safe .rail { right: 0; width: 12%; top: 52%; bottom: 14%; border-bottom: 0; }
+#safe .rail::after { left: 50%; top: 8px; writing-mode: vertical-rl; transform: translateX(-50%); }
+#safe .caption { left: 0; right: 0; bottom: 0; height: 14%; }
+/* Sideways: the picture is landscape, as large as fits the window, and is recorded turned a
+   quarter clockwise in a phone video. Once the phone is turned a quarter anticlockwise to
+   watch it, the app's parts fall turned with it: its top bar down the left, its buttons
+   along the top, and the caption down the right. */
+body.sideways { --frame-w: min(100vw, calc(100vh * 16 / 9)); }
+body.sideways #ridge, body.sideways #safe {
+  inset: auto; left: 50%; top: 50%; width: var(--frame-w); height: calc(var(--frame-w) * 9 / 16); transform: translate(-50%, -50%);
+}
+body.sideways #ridge { outline: 1px solid rgb(255 255 255 / 0.14); }
+body.sideways #safe .top { left: 0; top: 0; bottom: 0; right: auto; width: 10%; height: auto; }
+body.sideways #safe .rail { top: 0; left: 52%; right: auto; width: 34%; bottom: auto; height: 12%; border-bottom: 1px solid rgb(255 255 255 / 0.4); border-right: 0; }
+body.sideways #safe .rail::after { left: 6px; top: 5px; writing-mode: horizontal-tb; transform: none; }
+body.sideways #safe .caption { top: 0; right: 0; bottom: 0; left: auto; width: 14%; height: auto; }
+body.sideways #safe :is(.top, .caption)::after { writing-mode: vertical-rl; }
 /* Blackout: the picture fades to black, and comes back as quickly. */
 canvas { transition: opacity 0.15s; }
 body.blackout { background: #000; }

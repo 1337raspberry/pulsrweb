@@ -42,6 +42,8 @@ export function keyAction({ key, code, shiftKey }, { takes = false, inspect = fa
   if (!shiftKey && lower === 'arrowleft') return 'slot previous';
   if (!shiftKey && lower === 'arrowright') return 'slot next';
   if (lower === 'c' && takes) return shiftKey ? 'portrait' : 'take';
+  if (lower === 'k' && takes) return 'take start';
+  if (lower === 'l' && takes) return 'take stop';
   if (lower === 'w' && inspect) return 'sheet view';
   if (lower === 'o' && shiftKey && output) return 'output mode';
   const pair = Object.hasOwn(LETTERS, lower) ? LETTERS[lower] : null;
@@ -65,5 +67,5 @@ export function arrowsOwned(target) {
 // The letters that do not bring the status line back: trying looks one after another,
 // tapping, and the bank's steps leave the picture clear.
 export function QUIET_KEYS(takes, inspect) {
-  return takes ? 'rxzmcw[]' : inspect ? 'rxzmw[]' : 'rxzm[]';
+  return takes ? 'rxzmcklw[]' : inspect ? 'rxzmw[]' : 'rxzm[]';
 }

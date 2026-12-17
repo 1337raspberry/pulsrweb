@@ -40,6 +40,7 @@ import { autoCountsIn, frozenDraw, letsGoOfHeld, onStageIn, whatDraws } from './
 import { createRemoteControls } from './output/controls.js';
 import { createActions } from './output/actions.js';
 import { createPublisher } from './link/state.js';
+import { PICTURE as SIDEWAYS, createSideways } from './sideways.js';
 
 const BANDS = 64;
 const WIDTH = BANDS * 2;
@@ -1585,18 +1586,51 @@ function sheetView(name = SHEET_VIEWS[(SHEET_VIEWS.indexOf(shared.inspect.sheet)
 }
 
 // Portrait: the picture is drawn at a phone video's size, fitted into the window, with
-// the parts a video app covers with its own buttons and caption shaded over it.
+// the parts a video app covers with its own buttons and caption shaded over it. Sideways:
+// the picture is drawn landscape and recorded on its side in a phone video, for watching
+// with the phone turned, with the parts the app covers shaded where they fall once it is.
 const PORTRAIT = { width: 1080, height: 1920 };
-let portrait = false;
+const FRAMES = ['off', 'portrait', 'sideways'];
+const FRAME_SAYS = {
+  off: 'Portrait off',
+  portrait: 'Portrait: 1080 × 1920',
+  sideways: 'Sideways: 1920 × 1080, recorded turned in a 1080 × 1920 video',
+};
+let framing = 'off';
+// What a sideways take is laid onto, made the first time one is.
+let sideways = null;
 
-function switchPortrait(on = !portrait) {
-  if (on === portrait || !stage) return;
-  portrait = on;
-  prefs.set('portrait', on);
-  document.body.classList.toggle('portrait', on);
-  stage.setFixedSize(on ? PORTRAIT : null);
+// Shift+C steps from off to portrait to sideways and back to off.
+function switchPortrait(to = FRAMES[(FRAMES.indexOf(framing) + 1) % FRAMES.length]) {
+  if (to === true) to = 'portrait';
+  if (to === false) to = 'off';
+  if (!FRAMES.includes(to) || to === framing || !stage) return;
+  if (recorder.state === 'recording' || recorder.state === 'saving') {
+    notify('Not while a take is being made');
+    return;
+  }
+  framing = to;
+  prefs.set('frame', to);
+  document.body.classList.toggle('portrait', to === 'portrait');
+  document.body.classList.toggle('sideways', to === 'sideways');
+  stage.setFixedSize({ off: null, portrait: PORTRAIT, sideways: SIDEWAYS }[to]);
   applyValues();
-  notify(on ? 'Portrait: 1080 × 1920' : 'Portrait off');
+  notify(FRAME_SAYS[to]);
+}
+
+// What takes are laid onto: in sideways, the picture turned into a phone video, opening on
+// a phone being turned, drawn in the palette's colours.
+function takeOnto() {
+  if (framing !== 'sideways') return null;
+  if (!sideways) {
+    const made = createSideways();
+    const style = getComputedStyle(document.documentElement);
+    sideways = {
+      canvas: made.canvas,
+      draw: (seconds) => made.draw(canvas, seconds, { ink: style.getPropertyValue('--c1').trim() || '#fff', ground: style.getPropertyValue('--background').trim() || '#000' }),
+    };
+  }
+  return sideways;
 }
 
 // A take is saved by the desktop app into the computer's videos folder, with the look
@@ -1617,7 +1651,7 @@ async function saveTake({ blob, name, ending, text }) {
 const SITE = 'https://pulsrviz.app/';
 // The recorder of takes. Its encoder is large, so it is fetched only by a build that has
 // takes, once the page is up; until then, and in any other build, nothing records.
-let recorder = { state: 'off', arm() {}, cancel() {}, heard: () => false, frame() {} };
+let recorder = { state: 'off', byHand: false, arm() {}, cancel() {}, start() {}, stop() {}, heard: () => false, frame() {} };
 if (__PULSR_TAKES__) {
   import('./record.js').then(({ createRecorder }) => {
     recorder = createRecorder({
@@ -1630,11 +1664,13 @@ if (__PULSR_TAKES__) {
         text: `${lookText()}\n\n${SITE}#${encode(values, viewNow())}\n`,
       }),
       save: saveTake,
+      listen: () => capture.record(),
+      onto: takeOnto,
       onState(state, detail) {
         document.body.classList.toggle('recording', state === 'recording');
         const standing = {
-          armed: 'Armed: open or drop a sound to record it (C to cancel)',
-          recording: 'Recording (C to throw it away)',
+          armed: 'Armed: open or drop a sound to record it, or K to start now (C to cancel)',
+          recording: recorder.byHand ? 'Recording (L to stop and save, C to throw it away)' : 'Recording (C to throw it away)',
           saving: 'Saving the take',
         };
         status.stand(standing[state] ?? '');
@@ -1649,6 +1685,17 @@ if (__PULSR_TAKES__) {
 function switchTake() {
   if (recorder.state === 'armed' || recorder.state === 'recording') recorder.cancel();
   else recorder.arm();
+}
+
+// K starts a take by hand, named for the file playing or else the kind of sound, and L
+// stops it and saves it.
+function startTake() {
+  const name = capture.kind === 'files' && track ? track.name : capture.kind === 'none' ? 'silence' : capture.kind;
+  recorder.start(name);
+}
+
+function stopTake() {
+  recorder.stop();
 }
 
 // Blackout and freeze are for the ridge on its own, where the status line can say they are on.
@@ -2257,14 +2304,18 @@ function start() {
     rolling: { locked, onLock: setLock, flat, onFlat: setFlat, auto, onAuto: setAuto },
     control: {
       heard, desktop: !!desktop, osc,
-      ...(TAKES && { onPortrait: () => switchPortrait(), onTake: () => switchTake() }),
+      ...(TAKES && { onPortrait: () => switchPortrait(), onTake: () => switchTake(), onTakeStart: startTake, onTakeStop: stopTake }),
       onClear: () => switchClear(), onBlackout: () => switchBlackout(), onFreeze: () => switchFreeze(),
       onConnect: async () => (await connectMidi()) ?? devicesText(), onLearn: learnMidi, onForget: forgetMidi, onOsc: listenOsc, onList: () => list.toggle(),
       ...(desktop?.outputOffered && { onOutput: () => switchMode('output') }),
     },
   });
   panel.showBank(bank.slots(), slotOn);
-  if (TAKES && prefs.get('portrait', false)) switchPortrait(true);
+  if (TAKES) {
+    // Kept as a plain switch for portrait before there was sideways.
+    const kept = prefs.get('frame', prefs.get('portrait', false) ? 'portrait' : 'off');
+    switchPortrait(FRAMES.includes(kept) ? kept : 'off');
+  }
   // A start that beat the graphics is already live. The output page is on stage from the
   // start, the camera at the look's own view or the front view, holding still until there
   // is sound to drift to.
@@ -2351,6 +2402,8 @@ function listenForKeys() {
     'tap off': hearBeats,
     portrait: switchPortrait,
     take: switchTake,
+    'take start': startTake,
+    'take stop': stopTake,
     'sheet view': sheetView,
     'slot previous': () => stepSlot(-1),
     'slot next': () => stepSlot(1),
@@ -2405,7 +2458,7 @@ function listenForKeys() {
     if (clearing && 'pdio'.includes(key)) return;
     // A hotkey on a focused list replaces the list's own jump to a matching entry: a number
     // key would otherwise put on a slot and then jump the list to an entry such as 4am.
-    if ((slot || (key.length === 1 && (TAKES ? 'tgrpfvdsqonibaxzmc[]' : 'tgrpfvdsqonibaxzm[]').includes(key))) && event.target instanceof HTMLSelectElement) {
+    if ((slot || (key.length === 1 && (TAKES ? 'tgrpfvdsqonibaxzmckl[]' : 'tgrpfvdsqonibaxzm[]').includes(key))) && event.target instanceof HTMLSelectElement) {
       event.preventDefault();
       event.target.blur();
     }

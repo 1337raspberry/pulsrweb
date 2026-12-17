@@ -1,6 +1,7 @@
 // Recording a take: the picture and the sound of one of the visitor's files, from its
 // first moment to its last, for posting as a video. The recorder is armed first; the next
-// file that sets off from its start is recorded, and the take ends with it.
+// file that sets off from its start is recorded, and the take ends with it. A take can
+// also be started and stopped by hand, with whatever sound is heard meanwhile.
 //
 // The picture is encoded frame by frame as it is drawn, each frame stamped with its place
 // on a steady timeline, and the sound is the file itself, decoded and laid in from its
@@ -69,6 +70,11 @@ async function decodeFile(file) {
 // keeps a finished take, { blob, name, ending, text }, and resolves to where it went.
 // `onState(state, detail)` hears 'off', 'armed', 'recording', 'saving' and 'saved' or
 // 'failed' (detail: where, or why). `clock()` is the time in seconds, as `frame` is given it.
+// `onto()` gives what a take's frames are laid onto: null for the canvas as it is, or
+// { canvas, draw(seconds) }, another canvas and how to lay the picture into it `seconds`
+// into the take. A take keeps to the one it started with.
+// `listen()` starts a tape of the sound being heard, for a take by hand, and resolves to
+// { stop }, where `stop()` resolves to the tape as an AudioBuffer.
 export function createRecorder({
   canvas,
   lag = () => 0,
@@ -81,6 +87,8 @@ export function createRecorder({
   media = mediabunny,
   decode = decodeFile,
   clock = () => performance.now() / 1000,
+  listen = async () => null,
+  onto = () => null,
 }) {
   let state = 'off';
   // What takes are made as, found when armed.
@@ -97,7 +105,11 @@ export function createRecorder({
   };
 
   const encoding = () => ({ codec: kind.video, bitrate, keyFrameInterval: 2 });
-  const size = () => `${canvas.width}x${canvas.height}`;
+  const plain = { canvas, draw() {} };
+  const outlet = () => onto() || plain;
+  const size = () => `${outlet().canvas.width}x${outlet().canvas.height}`;
+  // Whether an output made ahead is still right for a take: the same size, laid onto the same.
+  const fits = (made) => made.size === size() && made.outlet === outlet();
 
   // A few frames encoded and thrown away, so that the encoder is ready by the time a take
   // starts: the first one after the app opens can take a fifth of a second to get going.
@@ -108,7 +120,7 @@ export function createRecorder({
     try {
       await output.start();
       for (let n = 0; n < 3; n++) {
-        const sample = copyOf(media, canvas, n / fps, 1 / fps);
+        const sample = copyOf(media, outlet().canvas, n / fps, 1 / fps);
         await video.add(sample);
         sample.close();
       }
@@ -126,7 +138,7 @@ export function createRecorder({
     const audio = new media.AudioBufferSource({ codec: kind.audio, bitrate: 256e3 });
     output.addVideoTrack(video, { frameRate: fps });
     output.addAudioTrack(audio);
-    const made = { kind, output, video, audio, size: size(), started: false, failed: null, last: -1, waiting: 0, added: [], ending: null };
+    const made = { kind, output, video, audio, size: size(), outlet: outlet(), started: false, failed: null, last: -1, waiting: 0, added: [], ending: null };
     made.starting = output.start().then(
       () => { made.started = true; },
       (error) => { made.failed = error; },
@@ -139,13 +151,17 @@ export function createRecorder({
     spare = null;
   }
 
+  // What takes are made as, or false after saying that nothing can be.
+  async function findKind() {
+    const { width, height } = outlet().canvas;
+    kind = typeof VideoEncoder === 'undefined' ? null : await pickFormat(media, { width, height, fps, bitrate });
+    if (!kind) tell('failed', 'this browser cannot encode video');
+    return Boolean(kind);
+  }
+
   async function arm() {
     if (state === 'recording' || state === 'saving') return;
-    kind = typeof VideoEncoder === 'undefined' ? null : await pickFormat(media, { width: canvas.width, height: canvas.height, fps, bitrate });
-    if (!kind) {
-      tell('failed', 'this browser cannot encode video');
-      return;
-    }
+    if (!(await findKind())) return;
     tell('armed');
     await warmUp();
     if (state === 'armed' && !spare) spare = prepare();
@@ -161,6 +177,7 @@ export function createRecorder({
     const dropping = take;
     take = null;
     clearTimeout(dropping.ending);
+    if (dropping.tape && !dropping.sound) dropping.tape.stop().catch(() => {});
     dropping.output.cancel().catch(() => {});
     tell('off');
   }
@@ -170,7 +187,7 @@ export function createRecorder({
   function begin({ name, file }) {
     let made = spare;
     spare = null;
-    if (!made || made.size !== size()) {
+    if (!made || !fits(made)) {
       if (made) made.output.cancel().catch(() => {});
       made = prepare();
     }
@@ -189,6 +206,64 @@ export function createRecorder({
     });
   }
 
+  // Starts a take by hand, now, named for `name`, the sound it is of. It has whatever sound
+  // is heard until `stop`, and an armed recorder is taken over by it.
+  let starting = false;
+  async function start(name) {
+    if (starting || state === 'recording' || state === 'saving') return;
+    starting = true;
+    try {
+      if (state !== 'armed' && !(await findKind())) return;
+      let made = spare;
+      spare = null;
+      if (!made || !fits(made)) {
+        if (made) made.output.cancel().catch(() => {});
+        made = prepare();
+      }
+      let tape;
+      try {
+        tape = await listen();
+      } catch (error) {
+        made.output.cancel().catch(() => {});
+        log(`take not started: ${error.message}`);
+        tell('failed', error.message);
+        return;
+      }
+      if (!tape) {
+        made.output.cancel().catch(() => {});
+        return;
+      }
+      // The tape starts with the sound now heard, which is on the screen the lag later.
+      made.from = clock() + Math.max(lag(), 0);
+      made.name = name;
+      made.tape = tape;
+      made.byHand = true;
+      take = made;
+      tell('recording');
+      made.starting.then(() => {
+        if (!made.failed || take !== made) return;
+        take = null;
+        tape.stop().catch(() => {});
+        log(`take not started: ${made.failed.message}`);
+        tell('failed', made.failed.message);
+      });
+    } finally {
+      starting = false;
+    }
+  }
+
+  // Stops a take started by hand and saves it. The sound stops now; the picture runs on for
+  // the lag, while the last of it is still on its way to the screen.
+  function stop() {
+    const made = take;
+    if (state !== 'recording' || !made?.byHand || made.sound) return;
+    made.sound = made.tape.stop();
+    made.sound.catch(() => {});
+    made.ending = setTimeout(() => {
+      if (take === made) finish(made);
+    }, Math.max(lag(), 0) * 1000);
+  }
+
   // Called each time the canvas has been drawn: the picture goes into the take at its
   // place on the timeline. A frame drawn twice into one place goes in once.
   function frame(now = clock()) {
@@ -202,7 +277,9 @@ export function createRecorder({
     const first = made.last < 0;
     made.last = at;
     made.waiting += 1;
-    const sample = first ? copyOf(media, canvas, 0, (at + 1) / fps) : copyOf(media, canvas, at / fps, 1 / fps);
+    made.outlet.draw(first ? 0 : at / fps);
+    const shown = made.outlet.canvas;
+    const sample = first ? copyOf(media, shown, 0, (at + 1) / fps) : copyOf(media, shown, at / fps, 1 / fps);
     const added = made.video.add(sample).finally(() => {
       sample.close();
       made.waiting -= 1;
@@ -234,7 +311,9 @@ export function createRecorder({
   }
 
   // From the file player: { event: 'start' | 'end', name, file }.
+  // A take started by hand pays them no heed.
   function heard({ event, name, file }) {
+    if (take?.byHand) return false;
     if (event === 'start' && (state === 'armed' || state === 'recording')) {
       // A file set off again from its start, by going back to it, starts the take over.
       if (state === 'recording') cancel();
@@ -255,10 +334,16 @@ export function createRecorder({
   return {
     arm,
     cancel,
+    start,
+    stop,
     heard,
     frame,
     get state() {
       return state;
+    },
+    // Whether the take under way was started by hand.
+    get byHand() {
+      return Boolean(take?.byHand);
     },
   };
 }

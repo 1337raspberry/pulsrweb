@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createRecorder, frameAt, pickFormat, takeName } from '../src/record.js';
 import { keepTake } from '../desktop/takes.js';
 import { fitTo, fovFor, tallBy } from '../src/scene/view-math.js';
+import { OPENING, PICTURE, VIDEO, openingAt } from '../src/sideways.js';
 
 test('takeName: the sound, the look and the time, in letters and numbers only', () => {
   const when = new Date(2026, 10, 29, 9, 5, 7);
@@ -90,7 +91,18 @@ function fakeMedia({ avc = true, aac = true } = {}) {
   };
 }
 
-function rig({ lag = 0.05, media = fakeMedia() } = {}) {
+// A tape that stands in for the capture's: each stop hands back what it was told to.
+function fakeTape() {
+  const tapes = [];
+  const listen = async () => {
+    const tape = { stopped: 0, stop: async () => { tape.stopped += 1; return { taped: tapes.indexOf(tape) }; } };
+    tapes.push(tape);
+    return tape;
+  };
+  return { tapes, listen };
+}
+
+function rig({ lag = 0.05, media = fakeMedia(), listen, onto } = {}) {
   const states = [];
   const saved = [];
   let now = 100;
@@ -106,6 +118,8 @@ function rig({ lag = 0.05, media = fakeMedia() } = {}) {
     media,
     decode: async (file) => ({ sound: file }),
     clock: () => now,
+    ...(listen && { listen }),
+    ...(onto && { onto }),
   });
   return { recorder, states, saved, media, at: (t) => { now = t; }, now: () => now };
 }
@@ -242,6 +256,116 @@ test('recorder: a browser that cannot encode video says so and stays off', async
   await recorder.arm();
   expect(recorder.state).toBe('failed');
   expect(states).toEqual(['failed this browser cannot encode video']);
+});
+
+test('recorder: a take by hand runs from start to stop, with the sound heard meanwhile', async () => {
+  const { tapes, listen } = fakeTape();
+  const { recorder, states, saved, media, at } = rig({ lag: 0.05, listen });
+  await recorder.start('microphone');
+  expect(recorder.state).toBe('recording');
+  expect(recorder.byHand).toBe(true);
+  expect(tapes).toHaveLength(1);
+  await settle();
+  // The picture is held back by the lag, so the take's first frame is the one shown then.
+  recorder.frame(100.03);
+  recorder.frame(100.05);
+  recorder.frame(100.05 + 1 / 60);
+  at(100.5);
+  recorder.stop();
+  // The sound stops at once; the picture runs on for the lag.
+  expect(tapes[0].stopped).toBe(1);
+  expect(recorder.state).toBe('recording');
+  recorder.frame(100.5 + 0.04);
+  at(0);
+  await settle();
+  expect(media.made.frames.map(([t]) => Math.round(t * 60))).toEqual([0, 1, 29]);
+  expect(media.made.sounds).toEqual([{ taped: 0 }]);
+  expect(saved).toHaveLength(1);
+  expect(saved[0].name).toMatch(/^microphone_flat-solid-nord_\d{8}-\d{6}$/);
+  expect(states).toEqual(['recording', 'saving', expect.stringMatching(/^saved \/videos\/microphone_/)]);
+  // Stopping again, with nothing under way, does nothing.
+  recorder.stop();
+  expect(tapes[0].stopped).toBe(1);
+});
+
+test('recorder: a take by hand takes over an armed recorder and pays files no heed', async () => {
+  const { tapes, listen } = fakeTape();
+  const { recorder, media } = rig({ listen });
+  await recorder.arm();
+  await recorder.start('song.mp3');
+  // The output made ready while armed is the one the take goes into.
+  expect(media.made.outputs).toHaveLength(2);
+  expect(recorder.byHand).toBe(true);
+  // A file setting off or ending neither starts the take over nor ends it.
+  expect(recorder.heard({ event: 'start', name: 'b.mp3', file: 'b' })).toBe(false);
+  expect(recorder.heard({ event: 'end', name: 'b.mp3' })).toBe(false);
+  await settle();
+  expect(recorder.state).toBe('recording');
+  expect(media.made.outputs[1].state).toBe('started');
+  // Starting again while one is under way does nothing.
+  await recorder.start('song.mp3');
+  expect(tapes).toHaveLength(1);
+});
+
+test('recorder: a take by hand thrown away lets its tape go and saves nothing', async () => {
+  const { tapes, listen } = fakeTape();
+  const { recorder, saved, states, media } = rig({ listen });
+  await recorder.start('microphone');
+  recorder.cancel();
+  await settle();
+  expect(tapes[0].stopped).toBe(1);
+  expect(saved).toHaveLength(0);
+  expect(media.made.outputs.at(-1).state).toBe('canceled');
+  expect(states.at(-1)).toBe('off');
+});
+
+test('recorder: stop does nothing to a take of a file', async () => {
+  const { recorder } = rig();
+  await recorder.arm();
+  recorder.heard({ event: 'start', name: 'a.mp3', file: 'a' });
+  recorder.stop();
+  await settle();
+  expect(recorder.state).toBe('recording');
+});
+
+test('sideways: the picture is the video turned, and the opening turns the phone and goes', () => {
+  expect(PICTURE).toEqual({ width: VIDEO.height, height: VIDEO.width });
+  expect(OPENING).toBe(1.5);
+  // Upright and faded in from nothing at the start, on its side by the middle, gone at the end.
+  expect(openingAt(0)).toEqual({ turned: 0, shown: 0 });
+  expect(openingAt(0.1).turned).toBe(0);
+  expect(openingAt(0.1).shown).toBeGreaterThan(0);
+  expect(openingAt(0.75).shown).toBe(1);
+  expect(openingAt(0.55).turned).toBeGreaterThan(0.2);
+  expect(openingAt(0.55).turned).toBeLessThan(0.8);
+  expect(openingAt(1).turned).toBe(1);
+  expect(openingAt(1.49).shown).toBeLessThan(0.1);
+  expect(openingAt(1.5).shown).toBe(0);
+  expect(openingAt(9).shown).toBe(0);
+});
+
+test('recorder: a take laid onto another canvas draws each frame there at its time in the take', async () => {
+  const drawn = [];
+  const turned = { canvas: { width: 1080, height: 1920 }, draw: (seconds) => drawn.push(seconds) };
+  const { tapes, listen } = fakeTape();
+  let on = turned;
+  const { recorder, media } = rig({ lag: 0, listen, onto: () => on });
+  await recorder.start('microphone');
+  await settle();
+  recorder.frame(100);
+  recorder.frame(100 + 1 / 60);
+  recorder.frame(100 + 0.5);
+  expect(drawn.map((t) => Math.round(t * 60))).toEqual([0, 1, 30]);
+  // An output made for one canvas is not used for another.
+  recorder.stop();
+  await settle();
+  on = null;
+  await recorder.arm();
+  const spare = media.made.outputs.at(-1);
+  on = turned;
+  await recorder.start('microphone');
+  expect(spare.state).toBe('canceled');
+  expect(tapes).toHaveLength(2);
 });
 
 // ---- keeping a take on the desktop ----

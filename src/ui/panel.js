@@ -225,7 +225,9 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
     button.element.title = hint;
     return button;
   };
-  if (control.onPortrait) press('portrait', 'draws the picture at 1080 × 1920 for a phone video, and shades where a video app puts its buttons. shift+C', () => control.onPortrait());
+  if (control.onPortrait) press('portrait / sideways', 'steps from off to portrait (the picture at 1080 × 1920 for a phone video) to sideways (a 1920 × 1080 picture recorded on its side, for watching with the phone turned, opening on a phone turning), and shades where a video app puts its buttons. shift+C', () => control.onPortrait());
+  if (control.onTakeStart) press('start recording', 'records a take now, of the picture and whatever sound is heard, until it is stopped. the K key', () => control.onTakeStart());
+  if (control.onTakeStop) press('stop recording', 'stops a take started by hand and saves it. the L key', () => control.onTakeStop());
   if (control.onTake) press('record a take', 'arms a recording: the next sound file opened or dropped is recorded from its start to its end, then saved. the C key, again to cancel', () => control.onTake());
   press('clear screen', 'fills the screen and keeps everything else off the picture. shift+F, and esc to leave', () => control.onClear());
   // The buttons that switch something show whether it is on.

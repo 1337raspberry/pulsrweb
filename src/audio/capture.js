@@ -67,6 +67,11 @@ const FROM_START_SEC = 0.1;
 // within this long of the last, is not going to run: the sound is ended instead.
 const MOST_STOPS = 3;
 const STOPS_WITHIN_MS = 10000;
+// How long a tape is waited for to hand over its last samples once stopped, in ms. A
+// context that is not running never answers, and the tape is then made up with silence.
+const TAPE_WAIT_MS = 500;
+// The rate a tape of silence is made at, where there is no context to take one from.
+const SILENT_RATE = 48000;
 // How the analyser's node is set up: two channels in, as they come.
 const ANALYSER = {
   numberOfInputs: 1,
@@ -76,6 +81,21 @@ const ANALYSER = {
   channelCountMode: 'explicit',
   channelInterpretation: 'speakers',
 };
+
+// The batches a tape posted, laid end to end in a two-channel AudioBuffer at `rate`, and
+// made up with silence to `seconds` long where they fall short of it.
+function tapeOf(chunks, rate, seconds) {
+  const taped = chunks.reduce((sum, [left]) => sum + left.length, 0);
+  const length = Math.max(1, taped, Math.round(seconds * rate));
+  const buffer = new AudioBuffer({ length, numberOfChannels: 2, sampleRate: rate });
+  let at = 0;
+  for (const [left, right] of chunks) {
+    buffer.copyToChannel(left, 0, at);
+    buffer.copyToChannel(right, 1, at);
+    at += left.length;
+  }
+  return buffer;
+}
 
 // Gets sound into the analyser worklet from a shared tab or screen, the computer's own sound
 // in the desktop app, an input such as the microphone, the visitor's own files or the
@@ -109,6 +129,10 @@ export function createCapture({ onFrames, onEnded, onTrack = () => {}, onPlaybac
   // How many times in a row the analyser has stopped, and when it last did (ms).
   let stops = 0;
   let stoppedAt = -Infinity;
+  // The tape for a take recorded by hand, made the first time one is, and fed whatever
+  // feeds the analyser from then on; and whether it is running.
+  let tape = null;
+  let taping = false;
   // Frames and loudest peak seen since the last reset, for the video-drop check.
   const watch = { frames: 0, peak: 0 };
 
@@ -243,6 +267,7 @@ export function createCapture({ onFrames, onEnded, onTrack = () => {}, onPlaybac
     try {
       input = context.createMediaStreamSource(new MediaStream([audio]));
       input.connect(analyser);
+      if (tape) input.connect(tape);
     } catch (error) {
       stop();
       throw error;
@@ -435,6 +460,7 @@ export function createCapture({ onFrames, onEnded, onTrack = () => {}, onPlaybac
     if (!player.node) player.node = context.createMediaElementSource(player.element);
     player.node.connect(analyser);
     player.node.connect(context.destination);
+    if (tape) player.node.connect(tape);
     input = player.node;
     const waiting = context.state !== 'running' || (await started) === 'NotAllowedError';
     if (waiting) log('the browser wants a click before it plays');
@@ -480,6 +506,7 @@ export function createCapture({ onFrames, onEnded, onTrack = () => {}, onPlaybac
     const bus = new GainNode(context, { gain: 0.8 });
     bus.connect(analyser);
     bus.connect(monitor);
+    if (tape) bus.connect(tape);
     input = bus;
     kind = 'test signal';
     log('test signal running');
@@ -549,6 +576,50 @@ export function createCapture({ onFrames, onEnded, onTrack = () => {}, onPlaybac
     if (output > 0) log(`delay: less the output latency of ${ms(output)}, the picture trails the sound by about ${ms(median - output)}`);
   }
 
+  // Starts a tape of what the analyser hears, whatever the source and through any change of
+  // it. Resolves, once it is running, to { stop }: `stop()` resolves to the tape as an
+  // AudioBuffer, at least as long as the time it ran, with silence wherever nothing came in.
+  // One tape runs at a time; asked for another meanwhile, it resolves to null.
+  async function record() {
+    if (taping) return null;
+    taping = true;
+    try {
+      if (context && !tape) {
+        await context.audioWorklet.addModule(import.meta.env.BASE_URL + 'audio/tape.worklet.js');
+        tape = new AudioWorkletNode(context, 'pulsr-tape', ANALYSER);
+        tape.connect(new GainNode(context, { gain: 0 })).connect(context.destination);
+        if (input) input.connect(tape);
+      }
+    } catch (error) {
+      taping = false;
+      throw error;
+    }
+    const node = tape;
+    const rate = context ? context.sampleRate : SILENT_RATE;
+    const chunks = [];
+    let done = () => {};
+    const finished = new Promise((resolve) => {
+      done = resolve;
+    });
+    if (node) {
+      node.port.onmessage = (event) => (event.data === 'done' ? done() : chunks.push(event.data));
+      node.port.postMessage('start');
+    }
+    const began = performance.now();
+    return {
+      async stop() {
+        const seconds = (performance.now() - began) / 1000;
+        if (node) {
+          node.port.postMessage('stop');
+          await Promise.race([finished, sleep(TAPE_WAIT_MS)]);
+          node.port.onmessage = null;
+        }
+        taping = false;
+        return tapeOf(chunks, rate, seconds);
+      },
+    };
+  }
+
   function setAudible(on) {
     audible = on;
     if (monitor) monitor.gain.value = on ? 0.25 : 0;
@@ -566,6 +637,7 @@ export function createCapture({ onFrames, onEnded, onTrack = () => {}, onPlaybac
     wake,
     testSignal,
     stop,
+    record,
     dropVideo,
     measureDelay,
     setAudible,

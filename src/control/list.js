@@ -32,7 +32,8 @@ export const KEYS = [
   ...(typeof __PULSR_TAKES__ !== 'undefined' && __PULSR_TAKES__
     ? [
         ['C', 'record a take of the next sound file, from its start to its end; again to cancel'],
-        ['shift + C', 'portrait: the picture at 1080 × 1920, for a phone video'],
+        ['K, L', 'start a take now, of whatever sound is heard, and stop it and save it'],
+        ['shift + C', 'portrait: the picture at 1080 × 1920, for a phone video; again for sideways, a 1920 × 1080 picture recorded on its side for watching with the phone turned; again for neither'],
       ]
     : []),
   ['D', 'diagnostics'],
