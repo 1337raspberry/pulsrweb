@@ -137,7 +137,8 @@ test('the same run of numbers rolls the same looks, and the top of the range is 
 });
 
 test('a roll starts from one of the three plain presets, the immersive one three times in four', () => {
-  const looks = many(4000);
+  // But for a roll into the shore, which starts from the shore's own.
+  const looks = many(4000).filter((look) => look.scene !== 'shore');
   for (const preset of ['division', 'immersive', 'closeup']) {
     const share = looks.filter((look) => look.preset === preset).length / looks.length;
     const [low, high] = preset === 'immersive' ? [0.71, 0.79] : [0.095, 0.155];
@@ -162,8 +163,10 @@ test('the three sliders stay near what the rolled preset gives them', () => {
       expect(look.peak, preset).toBeLessThanOrEqual(base.peak * 1.25 + 0.005);
       expect(look.speed, preset).toBeGreaterThanOrEqual(Math.max(2, base.speed * 0.4 - 0.5));
       expect(look.speed, preset).toBeLessThanOrEqual(base.speed * 1.2 + 0.5);
+      // The shore's rows are its sea: as many as its own preset has.
+      if (look.scene === 'shore') expect(look.rows).toBe(base.rows);
       expect(look.rows, preset).toBeGreaterThanOrEqual(Math.max(10, base.rows * 0.5 - 0.5));
-      expect(look.rows, preset).toBeLessThanOrEqual(Math.min(120, base.rows * 1.5 + 0.5));
+      if (look.scene !== 'shore') expect(look.rows, preset).toBeLessThanOrEqual(Math.min(120, base.rows * 1.5 + 0.5));
       expect(Number.isInteger(look.speed) && Number.isInteger(look.rows), preset).toBe(true);
       expect(look.peak, preset).toBe(Number(look.peak.toFixed(2)));
     }
@@ -180,6 +183,41 @@ test('the sliders do move, to both sides of the preset’s value', () => {
   // Slower more often than faster.
   expect(looks.filter((look) => look.speed < base.speed).length).toBeGreaterThan(looks.length * 0.6);
   expect(Math.max(...looks.map((look) => look.speed))).toBeLessThanOrEqual(36);
+});
+
+test('a roll into the shore starts from the shore’s own preset and keeps its sea as deep', () => {
+  const base = defaults('shore');
+  const random = seeded(23);
+  const looks = Array.from({ length: 300 }, () => together(random, false, { scene: 'shore' }));
+  for (const look of looks) {
+    expect(look.preset).toBe('shore');
+    expect(look.rows).toBe(base.rows);
+    expect(look.peak).toBeGreaterThanOrEqual(base.peak * 0.85 - 0.005);
+    expect(look.peak).toBeLessThanOrEqual(base.peak * 1.25 + 0.005);
+    expect(look.speed).toBeLessThanOrEqual(base.speed * 1.2 + 0.5);
+  }
+  // The look is still rolled: the sky and the colours are not the preset's every time.
+  expect(new Set(looks.map((look) => look.backdrop)).size).toBeGreaterThan(5);
+  expect(new Set(looks.map((look) => look.palette)).size).toBeGreaterThan(5);
+  // A roll that comes on the shore by itself does the same.
+  const found = many(4000).filter((look) => look.scene === 'shore');
+  expect(found.length).toBeGreaterThan(20);
+  for (const look of found) expect([look.preset, look.rows]).toEqual(['shore', base.rows]);
+  // No other scene has a preset of its own to start from.
+  for (const look of many(4000)) if (look.scene !== 'shore') expect(['immersive', 'closeup', 'division']).toContain(look.preset);
+});
+
+test('a wild roll into the shore keeps its rows flowing away, as many and as far apart', () => {
+  const base = defaults('shore');
+  const random = seeded(29);
+  const looks = Array.from({ length: 300 }, () => roll(random, true, { scene: 'shore' }));
+  for (const look of looks) {
+    expect(Object.keys(look)).toEqual(ROLLED_WILD);
+    expect([look.preset, look.flow, look.rows, look.spacing]).toEqual(['shore', 'away', base.rows, base.spacing]);
+  }
+  // The rest still strays.
+  expect(new Set(looks.map((look) => look.depthScale)).size).toBeGreaterThan(20);
+  expect(new Set(looks.map((look) => look.fov)).size).toBeGreaterThan(20);
 });
 
 const manyWild = (count, seed = 1) => {
@@ -234,7 +272,8 @@ test('a wild roll reaches the whole of every slider, yet leaves most near the pr
   for (const name of ROLLED_WILD) {
     const s = byName[name];
     if (s.kind !== 'number') continue;
-    const seen = looks.map((look) => look[name]);
+    // The shore keeps its rows and their spacing as its own preset has them.
+    const seen = looks.filter((look) => look.scene !== 'shore' || !['rows', 'spacing'].includes(name)).map((look) => look[name]);
     // A roll stops short of the top of a slider it is kept from the whole of.
     const most = ROLL_MOST[name] ?? s.max;
     const reach = most - s.min;

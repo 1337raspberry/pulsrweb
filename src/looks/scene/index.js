@@ -3,6 +3,7 @@
 // sky and things in them.
 import none from './none.js';
 import sea from './sea.js';
+import shore from './shore.js';
 import hills from './hills.js';
 import dunes from './dunes.js';
 import vapor from './vapor.js';
@@ -13,4 +14,4 @@ import northpole from './northpole.js';
 import hellscape from './hellscape.js';
 import highway from './highway.js';
 
-export default [none, sea, hills, dunes, vapor, moon, snare, motocross, northpole, hellscape, highway];
+export default [none, sea, shore, hills, dunes, vapor, moon, snare, motocross, northpole, hellscape, highway];

@@ -1,11 +1,12 @@
 // A look at random. Most often it is put together, for stumbling on combinations no
-// preset has: one of the plain presets to stand the ridge up in, now and then a scene and
-// what is in it, an entry for each of the look's slots, a set of colours, and the three
-// main sliders moved a little; how the ridge answers the music is left as it is. Now and
-// then it is instead one of the presets that are a whole look, just as it is, with at most
-// one filter added. A wild roll is always put together, and goes further: any entry in any
-// slot, every slider of the shape, the depth and the camera anywhere in its range, and the
-// camera sent off somewhere of its own.
+// preset has: one of the plain presets to stand the ridge up in (or the scene's own, for a
+// scene that has to have one), now and then a scene and what is in it, an entry for each
+// of the look's slots, a set of colours, and the three main sliders moved a little; how
+// the ridge answers the music is left as it is. Now and then it is instead one of the
+// presets that are a whole look, just as it is, with at most one filter added. A wild roll
+// is always put together, and goes further: any entry in any slot, every slider of the
+// shape, the depth and the camera anywhere in its range, and the camera sent off somewhere
+// of its own.
 import { LISTED } from './looks/manifest.js';
 import { PALETTES } from './palettes.js';
 import { FLAT_PRESETS, FLOWS, OBJECTS, SCENE_LINES, SCENE_PRESETS, SETTINGS, allowed, defaults } from './settings.js';
@@ -48,6 +49,12 @@ export function lockedNames(locked = []) {
 // wild one takes any of the three.
 const STAGINGS = ['immersive', 'closeup', 'division'];
 const STAGED = 0.75;
+// A scene whose rows are more than a ridge standing in it starts from a preset of its own
+// in place of one of those three: the shore's rows are its sea, which has to fill the view
+// and reach the horizon. Such a roll leaves these as that preset has them, whatever else
+// it moves, and the rows flowing away, the one way the scene is laid out for.
+const OWN_STAGING = { shore: 'shore' };
+const OWN_KEPT = ['rows', 'spacing'];
 
 // The share of plain rolls that are a 2D preset as it is (any but the three above), and
 // of those that are a 3D one; the rest are put together. Such a roll adds a filter this
@@ -229,9 +236,11 @@ export function roll(random = Math.random, wild = false, held = {}, { flat = fal
 
 // A look put together, as `roll` says.
 function assemble(random, wild, held, flat) {
-  const preset = wild ? pick(STAGINGS, random) : random() < STAGED ? STAGINGS[0] : pick(STAGINGS.slice(1), random);
-  const base = defaults(preset);
+  const staging = wild ? pick(STAGINGS, random) : random() < STAGED ? STAGINGS[0] : pick(STAGINGS.slice(1), random);
   const scene = rollScene(random, wild, held, flat);
+  const own = Object.hasOwn(OWN_STAGING, scene);
+  const preset = own ? OWN_STAGING[scene] : staging;
+  const base = defaults(preset);
   const hold = (name, make) => (Object.hasOwn(held, name) ? held[name] : make());
   const [shape, line, tint, backdrop, filter] = ['shape', 'line', 'tint', 'backdrop', 'filter'].map((slot) => (
     // Rolls that keep out of the scenes keep out of the lines they take too (SCENE_LINES).
@@ -252,15 +261,15 @@ function assemble(random, wild, held, flat) {
   });
   const palette = pick(PALETTES, random);
   const colours = pick(palette.gradients, random).name;
-  const slider = wild ? strayed : swung;
-  const [peak, speed, rows] = Object.keys(SWINGS).map((name) => slider(name, base[name], random));
+  const slider = (name) => (own && OWN_KEPT.includes(name) ? base[name] : (wild ? strayed : swung)(name, base[name], random));
+  const [peak, speed, rows] = Object.keys(SWINGS).map(slider);
   const objects = rollObjects(scene, random);
   for (const name of OBJECTS) objects[name] = hold(name, () => objects[name]);
   const look = { preset, scene, shape, line, tint, backdrop, filter, filter2, palette: palette.name, colours, peak, speed, rows, ...objects };
   if (!wild) return look;
-  look.flow = random() < TOWARDS ? FLOWS[1] : FLOWS[0];
+  look.flow = !own && random() < TOWARDS ? FLOWS[1] : FLOWS[0];
   look.rising = random() < 0.5;
-  for (const name of STRAYED) look[name] = strayed(name, base[name], random);
+  for (const name of STRAYED) look[name] = slider(name);
   return look;
 }
 

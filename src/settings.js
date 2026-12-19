@@ -20,7 +20,7 @@ export const FLAT_PRESETS = [
   'nosta', 'camino', 'struggler', 'lighthole', 'dmg', 'heatgraph', 'mirrorhole', 'fizzy', 'ttyworld', 'bart', 'helltube', 'sub', 'cathode', 'pulse', 'tower', 'bold', 'moshtext', 'spacedots', '3ddvd',
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway',
 ];
-export const SCENE_PRESETS = ['bathtime', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape'];
+export const SCENE_PRESETS = ['bathtime', 'shore', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -287,6 +287,12 @@ const PRESET_VALUES = {
   bathtime: {
     ...IMMERSIVE, scene: 'sea', line: 'mercury', backdrop: 'dusk', rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
     grain: 0, ducks: 5, balls: 3,
+  },
+  // A beach seen from the sand: the music is the sea itself, lifted into waves that fill the
+  // view and run back into the haze, and what they shed breaks on the shore.
+  shore: {
+    ...IMMERSIVE, scene: 'shore', line: 'surf', backdrop: 'daydream', peak: 0.36, rows: 240, spacing: 0.69, speed: 50, span: 2, spread: 2.5, edgeTaper: 0.12,
+    depthScale: 0.2, fadeCurve: 3, gamma: 4.5, gain: 1.55, grain: 0,
   },
   // Green downs under a clear sky, the music raising hills in the lawn, with chrome balls
   // dropped on the beat to roll about on it.
@@ -627,6 +633,7 @@ export const PRESET_COLOURS = {
   obi: { palette: 'tokyo-night', colours: 'white' },
   flashy: { palette: 'gotham', colours: 'blue-green' },
   bathtime: { palette: 'catppuccin', colours: 'latte mauve-peach' },
+  shore: { palette: 'catppuccin', colours: 'latte blue-pink' },
   bliss: { palette: 'solarized', colours: 'light blue-green' },
   dunes: { palette: 'rose-pine', colours: 'moon gold-love' },
   vapor: { palette: 'solarized', colours: 'light blue-magenta' },
@@ -696,6 +703,7 @@ export const LAYOUTS = {
   obi: { ...OPEN },
   flashy: { ...OPEN, view: { position: [-1.5, 0.19, 5.2], target: [2, -0.01, -5.22] } },
   bathtime: { sleeve: false, framing: 12.7 },
+  shore: { sleeve: false, framing: 12.7 },
   bliss: { sleeve: false, framing: 12.7 },
   dunes: { sleeve: false, framing: 12.7 },
   vapor: { sleeve: false, framing: 12.7 },

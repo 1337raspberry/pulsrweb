@@ -32,7 +32,8 @@ import skin from './skin.js';
 import dirt from './dirt.js';
 import snow from './snow.js';
 import lava from './lava.js';
+import surf from './surf.js';
 import wireframe from './wireframe.js';
 import string from './string.js';
 
-export default [solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip, mercury, petrol, turf, sand, tiles, dust, skin, dirt, snow, lava, wireframe, string];
+export default [solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip, mercury, petrol, turf, sand, tiles, dust, skin, dirt, snow, lava, surf, wireframe, string];
