@@ -17,6 +17,8 @@ const FOAM_LOST = [0.25, 1.2];
 // how much of that is left at its foot.
 const CUT = [0.02, 0.16, 0.2];
 const CUT_FOOT = 0.35;
+// What the water keeps of its light right under a thing that is over it.
+const SHADED = 0.5;
 
 // What a line style gives back to be the sea's surface.
 //
@@ -27,10 +29,11 @@ const CUT_FOOT = 0.35;
 //   bottom }`, the height of the sea round the sheet there, its depth under that, the foam
 //   that lies on it and the colour of its bed.
 // - `haze(colour)`: the sheet's colour as the air between shows it, far from the camera.
+// - `shade(position)`: how dark, 0 to 1, things over it make a world point of the sheet.
 // Where the scene has an ebb the rows sink into the sea at the far end instead of fading
 // with age.
 export const waterSkin = (c) => sheetSkin(c, ({ normal, world, fade, tint, ebb }) => {
-  const { sky = null, sea = null, haze = null } = c.scene ?? {};
+  const { sky = null, sea = null, haze = null, shade = null } = c.scene ?? {};
   const round = sea ? sea(world) : null;
   // The ridge's own floor, which is the sea's level where no scene says otherwise.
   const floor = modelWorldMatrix.mul(vec4(0, 0, 0, 1)).y;
@@ -41,7 +44,8 @@ export const waterSkin = (c) => sheetSkin(c, ({ normal, world, fade, tint, ebb }
     foam: round?.foam ? round.foam.mul(smoothstep(...FOAM_LOST, stood).oneMinus()) : null,
     bottom: round?.bottom ?? null,
   });
-  const seen = haze ? haze(colour) : colour;
+  const lit = shade ? colour.mul(mix(1, SHADED, shade(world))) : colour;
+  const seen = haze ? haze(lit) : lit;
   return {
     colour: ebb > 0 ? seen : mix(c.ground, seen, fade),
     curtain: { colour: mix(c.ground, vec3(...CUT).mul(mix(CUT_FOOT, 1, c.up)), c.fade) },

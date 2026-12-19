@@ -292,7 +292,7 @@ const PRESET_VALUES = {
   // view and run back into the haze, and what they shed breaks on the shore.
   shore: {
     ...IMMERSIVE, scene: 'shore', line: 'surf', backdrop: 'daydream', peak: 0.36, rows: 240, spacing: 0.69, speed: 50, span: 2, spread: 2.5, edgeTaper: 0.12,
-    depthScale: 0.2, fadeCurve: 3, gamma: 4.5, gain: 1.55, grain: 0,
+    depthScale: 0.2, fadeCurve: 3, gamma: 4.5, gain: 1.55, grain: 0, flamingos: 1, beachballs: 2,
   },
   // Green downs under a clear sky, the music raising hills in the lawn, with chrome balls
   // dropped on the beat to roll about on it.

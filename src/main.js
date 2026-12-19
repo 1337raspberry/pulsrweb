@@ -836,7 +836,7 @@ function makeThing(name, set) {
       ...shared, shared, surface, ripples,
       world: { ...world, add: (body) => { const b = world.add(body); if (b) added.push(b); return b; } },
       rules: set.rules ?? null, light: set.ridge?.light ?? null, sky: set.ridge?.sky ?? null, air: set.ridge?.air ?? null,
-      apron: set.ridge?.apron ?? 0,
+      apron: set.ridge?.apron ?? 0, water: set.ridge?.water ?? null,
       reflect: surroundings.reflect, look: surroundings.look, reader: surroundings.reader,
     };
     return entryOf('object', name).build(o);
@@ -957,6 +957,7 @@ function stepWorld(tick) {
       apron: scenery.ridge?.apron ?? 0,
       ebb: scenery.ridge?.ebb ?? 0,
       ground: scenery.rules.ground ?? null,
+      land: scenery.rules.land ?? null,
       dent: ripples.at,
       rim: scenery.rules.rim ?? null,
     });

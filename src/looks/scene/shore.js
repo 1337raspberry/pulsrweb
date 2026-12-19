@@ -82,11 +82,38 @@ const BEACH = { thick: rgb('#c09a62'), thin: rgb('#ead7ab') };
 const WET = 0.5;
 // Wet sand mirrors the sky: this much seen straight down, and this much more at a glance.
 const SHEEN = [0.03, 0.55];
+// What the sand and the sea keep of their light right under a thing that is over them.
+const SHADED = 0.5;
+// How things fall here, in world units a second squared: slowly, as what is blown up does.
+const GRAVITY = 16;
+// The walls that keep things in are out of the picture, so nothing is seen to bounce off
+// them: this far past its sides where things are drawn back to, out at sea, and up the dry
+// sand, past where the picture's lower edge meets it.
+const BESIDE = 1.5;
+const FAR_WALL = -45;
+const NEAR_WALL = 17;
+// Things are dropped on the first of the rows, from this share of the ridge's depth from
+// its near end and over this much more of it; and one that has got further back than
+// `back` of that depth, or further to the side than `side` of the rows' own half-width,
+// for `after` seconds is taken away to be dropped again.
+const DROP = { from: 0.035, depth: 0.06 };
+const STRAYS = { back: 0.15, side: 1.5, after: 2 };
+// Things are drawn back to the first of the waves, where the music throws them about: to
+// this far behind the live row, this hard, in world units a second squared, easing to
+// nothing within this many world units of the place. Without it they bounce off the backs
+// of the waves and away out to sea, or come to rest in the calm water in front.
+const DRAWN = { z: -2, by: 5, within: 6 };
+// A thing that lands in the water dents it over this radius, in world units, by this much
+// of its speed, in metres for each world unit a second, and by no more than this.
+const SPLASH = { radius: 0.9, by: 0.03, most: 0.35 };
+
+// Where along z the still sea meets the sand at the world `x`: it wanders a little along
+// the beach, so the swash is not ruled straight.
+export const waterlineAt = (x) => SHORE + 1.3 * Math.sin(x * 0.19) + 0.8 * Math.sin(x * 0.083 + 1.3);
 
 // The bed's height at the world point `x`, `z`: under the sea, and up the beach.
 export function shoreAt(x, z) {
-  // The waterline wanders a little along the beach, so the swash is not ruled straight.
-  const wander = 1.3 * Math.sin(x * 0.19) + 0.8 * Math.sin(x * 0.083 + 1.3);
+  const wander = waterlineAt(x) - SHORE;
   const out = SHORE + wander - z;
   // Under water it falls away gently, steeper at the beach's face; the dry sand rises
   // from the face and eases into a level berm.
@@ -150,6 +177,11 @@ function ground() {
 // distance from `apex` to each side. Kept up with the lens and the picture's shape.
 const fan = { apex: uniform(32), spread: uniform(0.55) };
 const halfAt = (z) => max(fan.apex.sub(z), FAN_NEAREST).mul(fan.spread);
+// The same in ordinary code, for the physics, which stands things on the rows as laid.
+const halfOf = (z) => Math.max(fan.apex.value - z, FAN_NEAREST) * fan.spread.value;
+// How far to each side the front view sees at the world `z`, at the sea's level: for what
+// is set out in ordinary code to stay in the picture.
+export const seenHalfAt = (z) => halfOf(z) / FAN_MARGIN;
 
 // The ridge's level, 0 to 1, over the world point `xz`, as its sheet lies on the sea:
 // smooth between its points and between its rows, and nothing beyond its edges. `r` is the
@@ -195,13 +227,33 @@ export default {
   name: 'shore',
   shapes: ['flat'],
   lines: ['surf'],
-  objects: [],
+  objects: ['flamingos', 'beachballs'],
+  // Things bounce on the water as they do on the sand, and none goes under: what is at
+  // home here is blown up. The physics knows the sea as level and still; what is drawn
+  // adds the water's own rise and fall under a thing (`water.lift`).
+  rules: {
+    gravity: GRAVITY,
+    liquid: false,
+    ground: SEA,
+    land: shoreAt,
+    rim: ({ width }) => ({
+      lay: (x, z) => [(x / (width / 2)) * halfOf(z), z],
+      from: (x, z) => [(x / halfOf(z)) * (width / 2), z],
+    }),
+    bounds: () => {
+      const half = seenHalfAt(DRAWN.z) + BESIDE;
+      return { minX: -half, maxX: half, minZ: FAR_WALL, maxZ: NEAR_WALL };
+    },
+    drop: DROP,
+    strays: STRAYS,
+    pull: () => ({ x: 0, z: DRAWN.z, by: DRAWN.by, within: DRAWN.within, aloft: true }),
+  },
   backdrops: ['daydream', 'dusk', 'plain', 'summer', 'retrosun', 'smokies', 'gasgiant', 'eclipse', 'aurora', 'stargazer', 'nebula', 'glyphfall', 'cinders', 'moons'],
   // Seen from the sand, low and square on to the sea: the beach along the bottom of the
   // picture, the surf above it, the waves beyond, and the horizon in the upper part.
   layout: { sleeve: false, azimuth: 0, tilt: TILT, framing: FRAMING, target: TARGET, reach: SEEN, orbit: { azimuth: [-40, 40], polar: [60, 88] } },
   build: (s) => {
-    const { surroundings } = s.more;
+    const { surroundings, world } = s.more;
     const { water, geometry } = keep(s.ridge);
     const r = s.ridge;
 
@@ -223,6 +275,8 @@ export default {
     const depth = positionView.z.negate();
     const hazed = (colour) => mix(colour, behind, airOver(depth, HAZE));
     const far = (colour) => mix(hazed(colour), behind, smoothstep(s.camera.far.mul(FADE_FROM), s.camera.far.mul(FADE_TO), depth));
+    // Darker under whatever is over it.
+    const shaded = (colour) => colour.mul(mix(1, SHADED, world.shade(positionWorld)));
 
     // The sand at a world point whose normal is `normal`, `damp` how wet it is, 0 to 1:
     // darker wet than dry, in the light the sky gives.
@@ -239,7 +293,7 @@ export default {
       const n = normalize(normalWorld);
       const eye = normalize(cameraPosition.sub(positionWorld));
       const sheen = damp.mul(pow(max(dot(n, eye), 0).oneMinus(), 4).mul(SHEEN[1]).add(SHEEN[0]));
-      sand.colorNode = far(mix(sandAt(positionWorld, n, damp), skyOver(reflect(eye.negate(), n)), sheen));
+      sand.colorNode = far(shaded(mix(sandAt(positionWorld, n, damp), skyOver(reflect(eye.negate(), n)), sheen)));
     }
 
     // The sea: the same grid, each point lifted from the bed to the water's surface, so it
@@ -264,7 +318,7 @@ export default {
         .and(z.lessThan(r.u.spacing.mul(APRON).sub(UNDER_SHEET)))
         .and(z.greaterThan(r.u.rows.sub(2).mul(r.u.spacing).negate().add(UNDER_SHEET)))
         .and(positionWorld.x.abs().lessThan(halfAt(z).sub(UNDER_SHEET)));
-      sea.colorNode = far(drawn.colour);
+      sea.colorNode = far(shaded(drawn.colour));
       sea.opacityNode = select(sheet, 0, drawn.opacity);
       sea.alphaTest = 0.002;
     }
@@ -300,6 +354,9 @@ export default {
       };
     };
 
+    // The water under a world point `xz`, for a vertex shader, over the deep sea's bed.
+    const under = (xz) => water.at(xz, float(SEA - DEEPEST), { vertex: true });
+
     const tilt = (TILT * Math.PI) / 180;
     return {
       ...(!dome && { colour: skyAt(s.uv).add(dither()) }),
@@ -314,6 +371,19 @@ export default {
         sky: skyOver,
         sea: seaRound,
         haze: hazed,
+        shade: world.shade,
+        // The water, for what is on it. `surface(xz)` is the height of its surface at a
+        // world point, the sand's where it is dry, and `lift(xz)` how far it has risen
+        // there over the still sea, or over the sand it has run up: each for a vertex
+        // shader. `splash(x, z, speed)` dents it where something has landed that fast.
+        water: {
+          surface: (xz) => under(xz).surface,
+          lift: (xz) => {
+            const round = under(xz);
+            return min(round.depth, round.surface.sub(SEA));
+          },
+          splash: (x, z, speed) => water.poke(x, z, SPLASH.radius, -Math.min(speed * SPLASH.by, SPLASH.most)),
+        },
         // Still water when the scene is come to afresh.
         entered: () => water.restart(),
       },

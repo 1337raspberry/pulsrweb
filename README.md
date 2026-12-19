@@ -151,6 +151,8 @@ Numbers can be whole or decimal. Names are sent as text.
 | `skulls` | skulls | 0 to 8 |
 | `spires` | spires | 0 to 10 |
 | `ribs` | ribs | 0 to 2 |
+| `flamingos` | flamingos | 0 to 3 |
+| `beachballs` | beachballs | 0 to 3 |
 | `notes` | notes | 0 to 24 |
 | `sparks` | sparks | 0 to 6 |
 | `peak` | height | 0.05 to 1.5 |

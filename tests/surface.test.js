@@ -237,3 +237,31 @@ describe('flat', () => {
     for (const dot of dots) for (const n of dot) expect(Number.isFinite(n)).toBe(true);
   });
 });
+
+test('rows may be laid out again with no round edge, and reach as far as they are laid', () => {
+  const rim = () => ({ lay: (x, z) => [x * 2, z], from: (x, z) => [x / 2, z] });
+  const { surface } = made({}, { ground: 0, rim });
+  expect(surface.touch([15, 1.5, -2], 1)).toMatchObject({ height: 1, calm: false });
+  // Far beyond them is the level ground, not an edge to fall off.
+  expect(surface.touch([500, 0.5, -2], 1)).toMatchObject({ calm: true });
+  expect(surface.reach()).toMatchObject({ left: -8, right: 8 });
+});
+
+test('land that stands out of the level ground is solid, and slopes as it rises', () => {
+  // A beach beside the rows: level ground as far as x = 10, rising one in two beyond.
+  const land = (x) => (x - 10) * 0.5;
+  const { surface } = made({}, { ground: 0, land });
+  expect(surface.touch([9.5, 0.2, 0], 0.5)).toMatchObject({ calm: true, height: 0 });
+  const hit = surface.touch([14, 2.2, 0], 0.5);
+  expect(hit.calm).toBe(false);
+  expect(hit.height).toBeCloseTo(2, 6);
+  expect(hit.depth).toBeCloseTo(0.5 - 0.2 / Math.hypot(1, 0.5), 4);
+  expect(hit.normal[0]).toBeCloseTo(-0.5 / Math.hypot(1, 0.5), 4);
+  expect(hit.normal[1]).toBeCloseTo(1 / Math.hypot(1, 0.5), 4);
+  expect(hit.normal[2]).toBeCloseTo(0, 4);
+  // Well clear of it there is nothing to touch.
+  expect(surface.touch([14, 4, 0], 0.5)).toBeNull();
+  // Where it stands higher than the rows, it is what is touched.
+  expect(made({}, { ground: 0, land: () => 3 }).surface.touch([0, 3.2, 0], 0.5)).toMatchObject({ height: 3, calm: false });
+  expect(made({}, { ground: 0, land: () => 0.5 }).surface.touch([0, 1.2, 0], 0.5)).toMatchObject({ height: 1, calm: false });
+});

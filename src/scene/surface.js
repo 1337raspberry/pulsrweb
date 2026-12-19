@@ -17,7 +17,12 @@
 // in the world the flat layout's point `x`, `z` is laid, with `from(x, z)`, the other way;
 // and `keep(a, z)`, the share of its height the surface keeps at `a` along a row at the
 // flat layout's `z`. They are the ordinary code for what the scene's `lay` and `keep`
-// hooks do to the ridge as drawn (see `makeLook` in ridge-mesh.js).
+// hooks do to the ridge as drawn (see `makeLook` in ridge-mesh.js). A scene that only lays
+// its rows out again, on ground with no edge, gives `lay` and `from` alone.
+//
+// Solid land may stand out of the level ground, as a beach does out of its sea: `land(x, z)`
+// is its height at a world point, and it is touched wherever it stands higher than the
+// ground and than the rows.
 
 import { APRON_CALM, APRON_LEAST, APRON_REACH } from '../looks/lib/line-sheet.js';
 
@@ -84,6 +89,7 @@ export function createSurface(ridge) {
   let zNear = 0;
   let zFar = 0;
   let ground = null;
+  let land = null;
   let dent = null;
   let round = null;
   // Where the first face's middle is, and the unit direction along it, for the dent's `x`.
@@ -101,10 +107,11 @@ export function createSurface(ridge) {
   };
 
   // Brings the surface up to this frame. See the module's notes for the arguments.
-  function update({ rising, faces: given, smoothing = null, apron = 0, ebb = 0, ground: level = null, dent: dented = null, rim = null }) {
+  function update({ rising, faces: given, smoothing = null, apron = 0, ebb = 0, ground: level = null, land: solid = null, dent: dented = null, rim = null }) {
     faces = given ?? [];
     frames = faces.map(framed);
     ground = level;
+    land = solid;
     dent = dented;
     if (faces.length) {
       const f = faces[0];
@@ -257,8 +264,10 @@ export function createSurface(ridge) {
   // surface's height under it, and whether that is level ground rather than the ridge; null
   // where it touches nothing.
   const STEP = 1e-4;
+  // How far to either side the slope of the land is measured over, in world units.
+  const LAND_STEP = 0.05;
   function touch(point, radius) {
-    if (round && Math.hypot(point[0] - round.x, point[2] - round.z) > round.radius) return null;
+    if (round?.radius !== undefined && Math.hypot(point[0] - round.x, point[2] - round.z) > round.radius) return null;
     let best = null;
     const [flatX, flatZ] = flat(point[0], point[2]);
     faces.forEach((f, n) => {
@@ -296,6 +305,15 @@ export function createSurface(ridge) {
       const depth = radius - (s - height) * upLength * dot(normal, f.up.map((x) => x / upLength));
       if (!best || depth > best.depth) best = { depth, normal, height, calm: false };
     });
+    // Land that stands out of the level ground, where it is higher than the rows.
+    if (land && ground !== null) {
+      const [x, y, z] = point;
+      const height = land(x, z);
+      if (height > ground && (!best || height > best.height)) {
+        const normal = unit([(land(x - LAND_STEP, z) - land(x + LAND_STEP, z)) / (2 * LAND_STEP), 1, (land(x, z - LAND_STEP) - land(x, z + LAND_STEP)) / (2 * LAND_STEP)]);
+        best = { depth: radius - (y - height) * normal[1], normal, height, calm: false };
+      }
+    }
     if (!best && ground !== null && faces.length) {
       const f = faces[0];
       const { s } = frames[0](point);
@@ -308,7 +326,7 @@ export function createSurface(ridge) {
   // The flat layout's `z` of the nearest and furthest row drawn, apron included, and the
   // world `x` of the faces' two ends (both 0 with no faces), or of a round ground's.
   const reach = () => {
-    if (round) return { near: zNear, far: zFar, left: round.x - round.radius, right: round.x + round.radius };
+    if (round?.radius !== undefined) return { near: zNear, far: zFar, left: round.x - round.radius, right: round.x + round.radius };
     const ends = faces.flatMap((f) => [f.origin[0], f.origin[0] + f.along[0]]);
     return { near: zNear, far: zFar, left: ends.length ? Math.min(...ends) : 0, right: ends.length ? Math.max(...ends) : 0 };
   };

@@ -7,7 +7,11 @@
 // rings, the scene's `rules`, its key `light` (`{ direction, colour }`), its `sky(d)`, what
 // its sky shows along a direction, its `air(colour)`, a far thing's colour as the air
 // between shows it, and the all-round capture's `reflect` and `reader` (see
-// scene/surroundings.js). With no scene on there are no rules, light, sky or air.
+// scene/surroundings.js). A scene of water that is worked out hands over `water` too, for
+// what is on it: `surface(xz)`, the height of the water at a world point, and `lift(xz)`,
+// how far it has risen there over where the physics has it, each for a vertex shader, and
+// `splash(x, z, speed)`, which dents it where something has landed.
+// With no scene on there are no rules, light, sky or air.
 import { InstancedMesh, Matrix4, MeshBasicNodeMaterial, Quaternion, Vector3 } from 'three/webgpu';
 import { cameraPosition, clamp, dot, float, mix, normalWorld, normalize, positionWorld, reflect, select, vec3 } from 'three/tsl';
 import { calmSky } from './line-metal.js';

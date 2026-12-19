@@ -10,11 +10,12 @@ import { middleAt, trackAt } from '../src/looks/scene/motocross.js';
 import { snowAt } from '../src/looks/scene/northpole.js';
 import { hellAt, middleAt as riverAt, volcanoAt } from '../src/looks/scene/hellscape.js';
 import { RING_FADE, RING_SPEED } from '../src/scene/ripples.js';
+import { seenHalfAt, waterlineAt } from '../src/looks/scene/shore.js';
 
 test('the registries', () => {
   expect(SLOTS.scene[0].name).toBe('none');
   expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'shore', 'hills', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'highway']);
-  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'riders', 'baubles', 'presents', 'candycanes', 'firs', 'snowmen', 'sleigh', 'skulls', 'spires', 'ribs', 'notes', 'sparks']);
+  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'riders', 'baubles', 'presents', 'candycanes', 'firs', 'snowmen', 'sleigh', 'skulls', 'spires', 'ribs', 'flamingos', 'beachballs', 'notes', 'sparks']);
   // An object is a setting of its own name, so the names must not meet.
   const names = SETTINGS.map((s) => s.name);
   expect(new Set(names).size).toBe(names.length);
@@ -502,6 +503,68 @@ test('the hellscape is level along its river, with cliffs beside it, a volcano b
   expect(walls.maxX).toBeLessThan(19);
   expect(hell.rules.liquid).toBe(false);
   expect(hell.rules.gravity).toBe(SLOTS.scene.find((e) => e.name === 'hills').rules.gravity);
+});
+
+test('the shore takes its own things, and no other scene does', () => {
+  const shore = SLOTS.scene.find((e) => e.name === 'shore');
+  expect(shore.objects).toEqual(['flamingos', 'beachballs']);
+  // The floats have no weight; the balls are bodies, and need a surface to land on.
+  expect(SLOTS.object.find((e) => e.name === 'flamingos')).toMatchObject({ most: 3, weightless: true });
+  const balls = SLOTS.object.find((e) => e.name === 'beachballs');
+  expect(balls).toMatchObject({ most: 3, needs: 'surface' });
+  expect(balls.weightless).toBeUndefined();
+  for (const name of shore.objects) {
+    expect(inUse({ ...defaults('shore') }, name), name).toBe(true);
+    expect(inUse({ ...defaults('bathtime') }, name), name).toBe(false);
+    for (const scene of SLOTS.scene) if (scene.name !== 'shore') expect(scene.objects ?? [], name).not.toContain(name);
+  }
+  // The preset opens with one float and two balls.
+  expect(defaults('shore').flamingos).toBe(1);
+  expect(defaults('shore').beachballs).toBe(2);
+});
+
+test('the shore is a level sea with sand standing out of it, and its rows are a fan', () => {
+  const { rules } = SLOTS.scene.find((e) => e.name === 'shore');
+  // Things bounce on its water as on its sand, and none goes under.
+  expect(rules.liquid).toBe(false);
+  expect(rules.ground).toBe(0);
+  for (const x of [-9, 0, 7]) {
+    expect(rules.land(x, waterlineAt(x) + 3), `sand at ${x}`).toBeGreaterThan(0);
+    expect(rules.land(x, waterlineAt(x) - 3), `sea at ${x}`).toBeLessThan(0);
+  }
+  // The rows are laid as wide as the view at each distance, and a little over; there is
+  // no edge to them.
+  const rim = rules.rim({ rows: 240, spacing: 0.69, away: true, lead: 6.4, apron: 8, width: 20 });
+  expect(rim.radius).toBeUndefined();
+  for (const z of [4, 0, -30, -120]) {
+    expect(rim.lay(10, z)[0] / seenHalfAt(z), `row end at ${z}`).toBeCloseTo(1.12, 6);
+    expect(rim.lay(-10, z)).toEqual([-rim.lay(10, z)[0], z]);
+    const [x, back] = rim.from(...rim.lay(3.7, z));
+    expect(x).toBeCloseTo(3.7, 6);
+    expect(back).toBe(z);
+  }
+  expect(rim.lay(10, -120)[0]).toBeGreaterThan(rim.lay(10, 0)[0] * 3);
+  // Its walls are out of the picture, past its sides where things are drawn back to and
+  // its lower edge on the dry sand, and out at sea.
+  const walls = rules.bounds();
+  expect(walls.maxX).toBeGreaterThan(seenHalfAt(rules.pull().z) + 1);
+  expect(walls.maxX).toBeLessThan(seenHalfAt(rules.pull().z) + 3);
+  expect(walls.maxZ).toBeGreaterThan(15.5);
+  expect(walls.minX).toBe(-walls.maxX);
+  expect(rules.land(0, walls.maxZ)).toBeGreaterThan(0.3);
+  expect(walls.minZ).toBeLessThan(-20);
+  // Things are drawn back to the first of the waves, in the air too.
+  const to = rules.pull();
+  expect(to.x).toBe(0);
+  expect(to.z).toBeGreaterThan(-6);
+  expect(to.z).toBeLessThan(2);
+  expect(to.by).toBeGreaterThan(0);
+  expect(to.by).toBeLessThan(rules.gravity / 3);
+  expect(to.aloft).toBe(true);
+  // Things are dropped on the first of the rows, and taken away from far out at sea.
+  expect(rules.drop.from + rules.drop.depth).toBeLessThan(0.12);
+  expect(rules.strays).toMatchObject({ back: expect.any(Number), side: expect.any(Number), after: expect.any(Number) });
+  expect(rules.strays.back).toBeLessThan(0.3);
 });
 
 test('the highway takes its string and its gems, and nothing that needs ground', () => {
