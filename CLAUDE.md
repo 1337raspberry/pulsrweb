@@ -1,0 +1,144 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+pulsr is a music visualiser for the browser: the sound's spectrum drawn as a ridge of lines in 3D, with interchangeable "looks". Plain JavaScript ES modules, no framework and no TypeScript. It is drawn with three.js 0.187 using TSL node materials (`three/webgpu`, `three/tsl`) on WebGPU, with WebGL 2 as the fallback: everything has to work on both. The same page is wrapped by Electron as a desktop app (`desktop/`).
+
+## Commands
+
+```
+npm install
+npm run dev            # vite on http://localhost:8137 (strict port)
+npm run build          # into dist/
+npm run preview        # the built page on http://localhost:8138
+npm test               # vitest run, all tests
+npx vitest run tests/settings.test.js          # one file
+npx vitest run -t "part of a test's name"      # one test
+npm run desktop        # build the page and open it in Electron
+npm run desktop:dev    # Electron on the dev server (run `npm run dev` first)
+npm run desktop:pack   # installer for this system into release/ (the Mac one is Apple silicon only)
+```
+
+- `PULSR_TAKES=1` at build time turns on portrait and take recording (`desktop:takes`, `desktop:pack:takes`); without it that code is left out of the build. The video app guides (`#safe`) were measured off a real TikTok upload on an iPhone, so keep their numbers.
+- There is no linter or formatter configured. Text files are checked out with LF on every system (`.gitattributes`), because some tests read source files as text.
+- Pushing to `main` runs the tests, builds and deploys to GitHub Pages (pulsrviz.app). Pushing a `v*` tag that matches `package.json`'s version builds the installers into a draft release.
+- When the release's macOS job is cancelled because GitHub's macOS runners are short, `gh run rerun <run-id> --failed` builds only the failed jobs again, into the same draft.
+- Some measuring and probing tools live in the maintainer's private repo, not in this one.
+
+## Looks, settings and rolls
+
+- All motion runs on seconds, not frames (`follow(current, target, dt, tau)`), so it looks the same at any refresh rate.
+- `decode()` in `settings.js` must never throw and returns only known settings with valid values; old names keep working through `RENAMED` and `TO_FILTER`, so never drop an entry from them, or old links break.
+- Panel headings in a list are disabled options, because tweakpane's list goes by index, so a heading has to be an entry of the list.
+- A new filter goes in one of the four `KINDS` (`src/looks/filter/index.js`), because those are the `groups` both filter lists are set out by.
+- Presets never drift (a settings test holds to it), and preset names are `[a-z0-9]{2,12}`, because they travel in links.
+- A look rolled in a scene named in `OWN_STAGING` (the `shore`) starts from its own preset and keeps its rows and spacing, because its rows are its sea and a staging preset's 25 to 76 rows left a few humps by the beach.
+- Adding an entry means: the file, its slot's `index.js`, `node scripts/looks-manifest.mjs`, and its name in the README's control table (alphabetical). `tests/control.test.js` fails if the README does not list every key, OSC address and setting.
+- Code that does not draw (`settings.js`, `roll.js`, the panel, the desk) reads entry names and facts from the generated `src/looks/manifest.js`, never from an entry, so that it loads without three.js; `tests/manifest.test.js` fails if the manifest is stale or any of those files reaches three.js or an entry.
+- `entryOf` throws for an entry not yet fetched, because entries are fetched on demand: fetch with `fetchEntries` first.
+- Anything a look draws has to be in the `group` it returns, because looks are built and compiled ahead (`makeAhead`, `stage.prepare`) and anything outside the group compiles on first sight and hitches.
+- A look being rehearsed ahead must not disturb what the look that is on shows.
+- Every look is written for both a dark and a light background (`light` uniform; the light version is usually ink on paper), and a change of lightness rebuilds the look.
+- The `slitscan`, `cracked` and `ripple` filters, the `plasma` backdrop and the `sticks` object are commented out of their lists on purpose.
+
+## Drawing rules
+
+- Entries take `mx_noise_float`, `mx_fractal_noise_float` and `mx_worley_noise_vec2` from `src/looks/lib/noise.js`, not `three/tsl`, because three's work out a hash at every cell corner and made noise most of the cost of the scenes and skies; ours read baked tables.
+- The baked 3D noise table repeats every 32 cells, not 16, because most calls are 2D slices (`vec3(x, 1.7, z)`) and a 16-period slice holds only 256 cells, which skewed the noise's spread visibly.
+- Blurs use `gaussianBlur` from `lib/blur.js`, which pairs neighbouring taps into one filtered read where that is exact.
+- A backdrop drawn on a 2D canvas takes its ground as `#${background.value.getHexString()}` with no conversion, because three's `getHexString()` already converts to sRGB and converting again washes the ground out.
+- The `traces` shape scales each lane by its band's recent loudest, because the ridge's shaping (`floorCut`, `gamma`) leaves quiet bands near zero.
+- Colours handed to a node material are linear sRGB, three's working space: a colour picked by eye in sRGB needs converting, with `toLinear` from `lib/filter-kit.js` in a shader, or `** 2.2` per channel (near enough) for a plain constant.
+- `smoothstep(a, b, x)` with `a` above `b` is undefined in GLSL, so the WebGL 2 fallback may draw it differently: write `smoothstep(b, a, x).oneMinus()`.
+- A WebGPU device hands on at most 16 varyings from the vertex stage, and the ridge's own line already uses ten (packed as `pointed`, `sided`, `aged` in `src/scene/ridge-mesh.js`), so a new line style or tint packs its own `varying`s into vec4s.
+- A geometry attribute's name becomes an identifier in the shader, so it must not be a GLSL or WGSL keyword (`out` compiled on WebGPU and failed on WebGL).
+- A mesh built by hand winds its triangles counter-clockwise seen from outside, because wound the other way its near side is culled and its inside shows, lit as if nothing were wrong.
+- `mx_worley_noise_vec2` gives squared distances, so take their roots.
+- The canvas's multisampled picture and its depth are not kept after the pass (`unstored` in stage.js), which saves about 270 MB on a tiled GPU, so nothing may read the frame buffer's samples after its pass.
+
+## Scenes
+
+- In a scene the backdrop is built twice from the same entry (screen and sky dome), so a backdrop must take `random()`, `resolution` and `atScale` from its build context, never `Math.random()` or the screen's own size, or its two builds disagree.
+- Anything in a backdrop that grows with distance from a point (a power, a glint) must be clamped, because the dome lays the picture far outside the screen's range and it overflows and blacks the sky out there.
+- In `world.js` a slope coming up under a body throws it straight up and never pushes it along its normal, because the rows travel back fast and everything would surf to the back.
+- Things built for a scene outlive a change of look (only a new scene starts them again), so what an object reads from the scene (`o.sky`, `o.air`) must still be right under the next sky.
+- Anything that reads a picture from `src/scene/surroundings.js` (the sky cube included) must register with `surroundings.reader(mesh, plain)`, because each picture is drawn only while a registered reader is in the scene; `plain` is the twin drawn while the picture is taken.
+- A filter that uses `groundOf` (`lib/filter-ground.js`) says in its entry's `scene` what to take for the ground in a scene, or `false` to be left out of scenes, because in a scene land, sky and ridge are one lit picture with no separate ground.
+- A big-pixel filter (`lib/filter-cells.js`) needs two fills: the strongest colour inside a pixel for the bare ridge, whose lines are thinner than a pixel, and a read at the pixel's middle in a scene (`context.scenic`).
+- Only the first filter's `depth` lines up with its picture (`!colour.isRTTNode`).
+- `sheetSkin` works its smoothed levels into a float texture once a frame instead of smoothing in the vertex shader, which made a 500 kB shader with 252 texture reads a vertex; so whatever calls a ridge mesh's `frame` must pass the renderer, or the sheet lies flat.
+- A line's `surface` entry is repeated in ordinary code by `src/scene/surface.js`, and a scene's `lay` hook by its `rules.rim`, so that physics stands on what is drawn: each pair must agree.
+- Hard shadows on moon dust come from a per-row brow table (`sheetSkin(c, dress, { brow })`), because searching for the brow per vertex in the vertex shader ran at 44 fps; the table holds 60.
+- On the `snare` the live row must stand at full height, or the picture lags the music; an `apron` brings it down to the hoop in front.
+- The drum's chrome and lacquer are `shiny(..., { afar: true })`, because the all-round capture is taken from over the head.
+- `riders` are not `weightless` though they have no body, because only a thing that is not weightless makes `main.js` keep `surface` current and step the world.
+- Scenery is set out by where it falls on the screen, not evenly, because a scene's own view is narrow close to (from the hills' view a thing more than about 20 to the side is only in the picture beyond z -40 or so, less on the right).
+- Flock has colours of its own and takes the palette only as a dye on the peaks, because skies are painted from the palette's first stop and the ground cannot share it.
+- Snow has to hold up under a day sky on a light palette too, though its preset is a night look.
+- The highway's scroll lives in `src/looks/lib/highway-run.js`, not the scene's build, because a scene is built again at every change of look and for a look made ahead; `advance` does nothing when called twice for the same time, and only `restart` starts it again.
+- "No 3D worlds" rolls keep out of the highway (`WHOLE_SCENELESS` in roll.js), though it is `flat: true`, because as the only scene left to them it was most of what they landed in.
+- In an object's build context `light` is the scene's key light, which the highway does not have, so `notes` reads the light/dark switch from `o.shared.light`.
+- The shore's sheet reads the water softened along z over a row's depth (`swellAt`, `SOFTEN`), because its rows slide through the water far faster than a wave and, read sharp, draw a steep wave differently every frame and shake.
+- The shore's water (`lib/shallows.js`) is shallow water as fragment passes into float textures, not compute shaders, so it runs on both backends.
+- State that must outlive a rebuilt scene (the shore's water and grid, the highway's run) is kept at module level and moved on once per `tick.seconds`, whoever asks.
+- `flamingos` are placed by their matrix and lifted in the vertex shader (`o.water.surface`), because the water exists only on the GPU and no ordinary-code surface can hold them; likewise the physics cannot see it, so a ball's rise is added in the vertex shader (`o.water.lift`).
+- A float's shade is drawn with no depth test, because the sheet's calm rows stand a few centimetres over the water and hid a shade laid on it.
+- The shore is laid out for rows flowing away only: `towards live` is not right in it yet.
+
+## Desktop
+
+- The desk window (`desk.html`, `src/desk/`) never imports `src/main.js`, the stage or `src/audio/`, because in output mode it has no renderer and no sound of its own.
+- Every action the desk sends is checked by `readAction` against `ACTIONS_IN`, because it crosses into the output page.
+- `@napolab/texture-bridge-core` is loaded only by `loadBridge()` after `offered(process.platform)`, so Linux, which has no output mode, never loads it.
+- On Electron, `sendInputEvent`'s wheel delta has the opposite sign to the DOM's, and a made-up pointer id breaks OrbitControls' pointer capture, so the desk's camera drag uses pointer id 1.
+- A Syphon test receiver has to run under Electron, not plain node, because Syphon announces servers through the main run loop.
+- Talk to a test receiver over a socket on Windows, because Electron's main process cannot read stdin there.
+- A top-level `await app.whenReady()` in an ESM main script never settles, because Electron holds `ready` until the script has run.
+- An app with an inspector attached (`--inspect`) does not end until the inspector lets go.
+- On Windows a change of output size stops the old Spout sender before making the new one, because a second `pulsr` made while the first runs is listed as `pulsr_1` and receivers lose the picture; on a Mac the new one is made first.
+- A Spout sender has only its name: `listSenders()` gives no uuid there.
+- The desk draws whatever preview size comes, because Spout's preview is a halving of the picture that varies with the output size.
+- The `window-all-closed` handler does nothing while `switching`, because off the Mac it quits the app and a switch of mode closes one mode's windows before the other's open.
+- A page's own `window.close()` fires `closed` without `close`, so the desk's switch back to the single window hangs off `closed`.
+- Windows has no app menu to quit from, so where output mode is offered off the Mac the menu gets a File menu (Exit).
+- Name the sender for the system with `senderName(process.platform)` in the app and `senderKind(navigator.userAgent)` in the desk.
+- The hidden output window is set to the output size after it is made (`createOutput`), because Windows makes no window larger than the screen's work area but lets one be set larger afterwards; left as made, every paint comes at the wrong size and is dropped.
+- The hidden output window is `frame: false, thickFrame: false`, because on Windows an offscreen window paints frame and resize border too, which add a few pixels that vary with display scaling; it was the only combination exact at 720p, 1080p and 4K.
+- `createOutput` corrects its own size (`resize`, `onSkip`, within `FIT_REACH` and at most `FIT_TRIES` times), because even frameless Windows can hand back a window a pixel or two larger than asked.
+- Electron's shared texture carries no lock and no fence on Windows (electron #52517); the frames the app is handed have never been seen torn, so torn reads in a fast-polling receiver are between Spout's sender and receiver, not in the app.
+- The afterPack hook `scripts/relink-frameworks.cjs` puts `Syphon.framework`'s symlinks back, because npm ships them as plain copies and codesign then refuses the app ("bundle format is ambiguous"); the `.node` finds the framework through `@loader_path`, so the two stay side by side, unpacked from the asar.
+- `scripts/carry-runtime.cjs` copies the Visual C++ runtime (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`) beside the Spout binding, because a clean Windows machine lacks it and the `.node` then fails with "The specified module could not be found".
+- `scripts/installer.nsh` sets the per-user Windows GPU preference (`HKCU\Software\Microsoft\DirectX\UserGpuPreferences`, `GpuPreference=2;`) unless one is set, because a Spout receiver cannot open a texture from another graphics adapter, and that preference reorders adapters for the whole process where Chromium's `force_high_performance_gpu` would not. Tested on a desktop PC with a discrete and an integrated GPU: the picture arrives only when sender and receiver share an adapter, and the sender shows no error in a mismatch.
+- `adaptersOf` names each adapter once, drops the software adapter (vendor 0x1414) and takes the first as the one in use, because `app.getGPUInfo('basic')` marks none `active` on Windows and repeats the one that virtual displays draw through.
+- Checking for updates (`desktop/updates.js`, never unasked) reads where `releases/latest` on github.com redirects to, through `net.request` with `redirect: 'manual'`, because GitHub's API allows only 60 unsigned requests an hour per address and `net.fetch` gives an empty `url` and throws on `redirect: 'manual'`.
+- A new bundled dependency adds its licence to `desktop/notices/`, which is copied to `Resources/notices` and opened from Help.
+- Run a packed app with `--user-data-dir=<a scratch folder>`, so that it does not touch the installed app's mode file, settings or bank.
+- Never run `npx asar extract-file` in the project folder: it writes into the current folder, so extracting a packed app's `package.json` overwrites the project's.
+- Never change `name` in `package.json` or `appId` in `electron-builder.yml`, because the Windows installer upgrades an installed app in place only while both stay the same.
+- The preload is `desktop/preload.cjs` because a sandboxed preload cannot be an ES module.
+- Names that arrive from outside (OSC addresses, MIDI targets, links, the desk's actions) are looked up with `Object.hasOwn`, never `in` or a bare index, so `constructor` and the like are not taken for entries.
+
+## Tests and checking pictures
+
+The tests (vitest, `tests/`) cover only plain arithmetic and data; nothing in them draws. A change to how something looks is checked by eye in the running page:
+
+- The page opens on a cover; `window.pulsr.toLive('test')` switches it to the live view but starts no sound: the test signal starts from diagnostics (D, then "test signal").
+- Any look can be opened from its link, such as `#preset=bathtime&backdrop=nebula&filter=storm`.
+- Check both backends, a light and a dark palette, and the console for shader errors.
+- When measuring frame rate, close the desktop app and any other page drawing pulsr first, because they share the GPU.
+- Measure frame cost and look-change hitches on a frozen build (`npm run build`, then `npm run preview`) in a page in front, never on the dev server (unbundled modules, hot updates) or in a hidden or background tab, which the browser throttles.
+- A hand-called three.js render loop must call `nodes.nodeFrame.update()` first, or every pass drawn before the scene (`updateBefore`, render targets) is skipped and the numbers are far too low.
+- Timestamp queries misread on Apple GPUs (a frame's passes summed to several times the frame), so time frames back to back instead.
+- `gl.finish()` returns at once in Chrome, so it times nothing: time WebGL work with `gl.fenceSync` and `gl.clientWaitSync`.
+- After a hot update, `await import('/src/...')` in the console loads a second copy of that module, not the one the page runs: reach the running page through `window.pulsr`, or reload first.
+- Vitest is not told to skip `.claude/`, so git worktrees under `.claude/worktrees/` have their tests run by `npm test` too: remove stale ones (`git worktree list`) before reading a test count.
+- Changing look costs 20 to 120 ms in one frame, almost all of it three building nodes and shader code in JavaScript, and seeing a look again costs the same, because it is built afresh.
+
+## Conventions
+
+- Comments say what a thing is and why, in plain words, for readers of an open-source project. Names are plain English too (`along`, `seen`, `behind`), not jargon.
+- Tunable numbers are named constants at the top of the file with a comment giving their unit.
+- The top lines of `README.md`, above "README:", are the owner's own words: leave them as they are.
+- `README.md` is also edited on GitHub's site: `git fetch` before taking local `main` to match origin.
