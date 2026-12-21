@@ -1,7 +1,5 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## What this is
 
 pulsr is a music visualiser for the browser: the sound's spectrum drawn as a ridge of lines in 3D, with interchangeable "looks". Plain JavaScript ES modules, no framework and no TypeScript. It is drawn with three.js 0.187 using TSL node materials (`three/webgpu`, `three/tsl`) on WebGPU, with WebGL 2 as the fallback: everything has to work on both. The same page is wrapped by Electron as a desktop app (`desktop/`).
@@ -13,6 +11,7 @@ npm install
 npm run dev            # vite on http://localhost:8137 (strict port)
 npm run build          # into dist/
 npm run preview        # the built page on http://localhost:8138
+npm run check          # what CI runs before it deploys: the tests, then a build into a temporary folder
 npm test               # vitest run, all tests
 npx vitest run tests/settings.test.js          # one file
 npx vitest run -t "part of a test's name"      # one test
@@ -21,10 +20,10 @@ npm run desktop:dev    # Electron on the dev server (run `npm run dev` first)
 npm run desktop:pack   # installer for this system into release/ (the Mac one is Apple silicon only)
 ```
 
+- A change is done when `npm run check` passes; a Stop hook (`.claude/hooks/on-stop.mjs`) runs it when the work tree has changed since it last passed, and sends a failure back.
 - `PULSR_TAKES=1` at build time turns on portrait and take recording (`desktop:takes`, `desktop:pack:takes`); without it that code is left out of the build. The video app guides (`#safe`) were measured off a real TikTok upload on an iPhone, so keep their numbers.
 - There is no linter or formatter configured. Text files are checked out with LF on every system (`.gitattributes`), because some tests read source files as text.
-- Pushing to `main` runs the tests, builds and deploys to GitHub Pages (pulsrviz.app). Pushing a `v*` tag that matches `package.json`'s version builds the installers into a draft release.
-- When the release's macOS job is cancelled because GitHub's macOS runners are short, `gh run rerun <run-id> --failed` builds only the failed jobs again, into the same draft.
+- Pushing to `main` runs the tests, builds and deploys to GitHub Pages (pulsrviz.app). Pushing a `v*` tag that matches `package.json`'s version builds the installers into a draft release; cutting one is the `/release` skill.
 - Some measuring and probing tools live in the maintainer's private repo, not in this one.
 
 ## Looks, settings and rolls
@@ -35,7 +34,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - A new filter goes in one of the four `KINDS` (`src/looks/filter/index.js`), because those are the `groups` both filter lists are set out by.
 - Presets never drift (a settings test holds to it), and preset names are `[a-z0-9]{2,12}`, because they travel in links.
 - A look rolled in a scene named in `OWN_STAGING` (the `shore`) starts from its own preset and keeps its rows and spacing, because its rows are its sea and a staging preset's 25 to 76 rows left a few humps by the beach.
-- Adding an entry means: the file, its slot's `index.js`, `node scripts/looks-manifest.mjs`, and its name in the README's control table (alphabetical). `tests/control.test.js` fails if the README does not list every key, OSC address and setting.
+- Adding an entry means: the file, its slot's `index.js`, `node scripts/looks-manifest.mjs`, and its setting's row in the README's control table. `tests/control.test.js` compares each README row word for word with `settingRows()`, so copy the row from its failure message rather than placing the name by hand.
 - Code that does not draw (`settings.js`, `roll.js`, the panel, the desk) reads entry names and facts from the generated `src/looks/manifest.js`, never from an entry, so that it loads without three.js; `tests/manifest.test.js` fails if the manifest is stale or any of those files reaches three.js or an entry.
 - `entryOf` throws for an entry not yet fetched, because entries are fetched on demand: fetch with `fetchEntries` first.
 - Anything a look draws has to be in the `group` it returns, because looks are built and compiled ahead (`makeAhead`, `stage.prepare`) and anything outside the group compiles on first sight and hitches.
@@ -108,32 +107,28 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - The hidden output window is `frame: false, thickFrame: false`, because on Windows an offscreen window paints frame and resize border too, which add a few pixels that vary with display scaling; it was the only combination exact at 720p, 1080p and 4K.
 - `createOutput` corrects its own size (`resize`, `onSkip`, within `FIT_REACH` and at most `FIT_TRIES` times), because even frameless Windows can hand back a window a pixel or two larger than asked.
 - Electron's shared texture carries no lock and no fence on Windows (electron #52517); the frames the app is handed have never been seen torn, so torn reads in a fast-polling receiver are between Spout's sender and receiver, not in the app.
-- The afterPack hook `scripts/relink-frameworks.cjs` puts `Syphon.framework`'s symlinks back, because npm ships them as plain copies and codesign then refuses the app ("bundle format is ambiguous"); the `.node` finds the framework through `@loader_path`, so the two stay side by side, unpacked from the asar.
+- electron-builder's afterPack hook is `scripts/after-pack.cjs`, which runs the two below. `scripts/relink-frameworks.cjs` puts `Syphon.framework`'s symlinks back, because npm ships them as plain copies and codesign then refuses the app ("bundle format is ambiguous"); the `.node` finds the framework through `@loader_path`, so the two stay side by side, unpacked from the asar.
 - `scripts/carry-runtime.cjs` copies the Visual C++ runtime (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`) beside the Spout binding, because a clean Windows machine lacks it and the `.node` then fails with "The specified module could not be found".
 - `scripts/installer.nsh` sets the per-user Windows GPU preference (`HKCU\Software\Microsoft\DirectX\UserGpuPreferences`, `GpuPreference=2;`) unless one is set, because a Spout receiver cannot open a texture from another graphics adapter, and that preference reorders adapters for the whole process where Chromium's `force_high_performance_gpu` would not. Tested on a desktop PC with a discrete and an integrated GPU: the picture arrives only when sender and receiver share an adapter, and the sender shows no error in a mismatch.
 - `adaptersOf` names each adapter once, drops the software adapter (vendor 0x1414) and takes the first as the one in use, because `app.getGPUInfo('basic')` marks none `active` on Windows and repeats the one that virtual displays draw through.
 - Checking for updates (`desktop/updates.js`, never unasked) reads where `releases/latest` on github.com redirects to, through `net.request` with `redirect: 'manual'`, because GitHub's API allows only 60 unsigned requests an hour per address and `net.fetch` gives an empty `url` and throws on `redirect: 'manual'`.
 - A new bundled dependency adds its licence to `desktop/notices/`, which is copied to `Resources/notices` and opened from Help.
 - Run a packed app with `--user-data-dir=<a scratch folder>`, so that it does not touch the installed app's mode file, settings or bank.
-- Never run `npx asar extract-file` in the project folder: it writes into the current folder, so extracting a packed app's `package.json` overwrites the project's.
-- Never change `name` in `package.json` or `appId` in `electron-builder.yml`, because the Windows installer upgrades an installed app in place only while both stay the same.
+- Run `npx asar extract-file` from a scratch folder, never the project folder: it writes into the current folder, so extracting a packed app's `package.json` overwrites the project's (`.claude/settings.json` asks before any `asar extract`).
+- `name` in `package.json` and `appId` in `electron-builder.yml` stay as they are, because the Windows installer upgrades an installed app in place only while both stay the same (`tests/identity.test.js` holds them).
 - The preload is `desktop/preload.cjs` because a sandboxed preload cannot be an ES module.
 - Names that arrive from outside (OSC addresses, MIDI targets, links, the desk's actions) are looked up with `Object.hasOwn`, never `in` or a bare index, so `constructor` and the like are not taken for entries.
 
 ## Tests and checking pictures
 
-The tests (vitest, `tests/`) cover only plain arithmetic and data; nothing in them draws. A change to how something looks is checked by eye in the running page:
+The tests (vitest, `tests/`) cover only plain arithmetic and data; nothing in them draws. A change to how something looks is checked by eye in the running page: the `verify` skill says how (cover, `window.pulsr.toLive`, links, both backends, both palettes, the console).
 
-- The page opens on a cover; `window.pulsr.toLive('test')` switches it to the live view but starts no sound: the test signal starts from diagnostics (D, then "test signal").
-- Any look can be opened from its link, such as `#preset=bathtime&backdrop=nebula&filter=storm`.
-- Check both backends, a light and a dark palette, and the console for shader errors.
 - When measuring frame rate, close the desktop app and any other page drawing pulsr first, because they share the GPU.
 - Measure frame cost and look-change hitches on a frozen build (`npm run build`, then `npm run preview`) in a page in front, never on the dev server (unbundled modules, hot updates) or in a hidden or background tab, which the browser throttles.
 - A hand-called three.js render loop must call `nodes.nodeFrame.update()` first, or every pass drawn before the scene (`updateBefore`, render targets) is skipped and the numbers are far too low.
 - Timestamp queries misread on Apple GPUs (a frame's passes summed to several times the frame), so time frames back to back instead.
 - `gl.finish()` returns at once in Chrome, so it times nothing: time WebGL work with `gl.fenceSync` and `gl.clientWaitSync`.
 - After a hot update, `await import('/src/...')` in the console loads a second copy of that module, not the one the page runs: reach the running page through `window.pulsr`, or reload first.
-- Vitest is not told to skip `.claude/`, so git worktrees under `.claude/worktrees/` have their tests run by `npm test` too: remove stale ones (`git worktree list`) before reading a test count.
 - Changing look costs 20 to 120 ms in one frame, almost all of it three building nodes and shader code in JavaScript, and seeing a look again costs the same, because it is built afresh.
 
 ## Conventions
