@@ -1,6 +1,20 @@
 node_modules
 dist
-.claude
 .DS_Store
 .superpowers
 release
+# Claude Code: the shared settings, hooks and project skills are kept here; personal
+# settings, launch configurations, worktrees and skills installed by hand are not.
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/verify/
+!.claude/skills/release/
+.claude/skills/measure
+# Output of the extract-taste skill (a canvas of another site's style), and the skill
+# installer's own copy and lock file: kept on disk, not in the repo.
+taste/
+.agents/
+skills-lock.json

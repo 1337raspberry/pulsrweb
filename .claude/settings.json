@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(git branch -D *)",
+      "Bash(npx asar extract*)",
+      "Bash(npx @electron/asar extract*)",
+      "Bash(asar extract*)",
+      "Bash(*electron-builder*--publish always*)",
+      "Bash(*electron-builder*--publish onTag*)",
+      "Bash(*electron-builder*-p always*)",
+      "Bash(*electron-builder*-p onTag*)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/scripts/check.mjs)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/on-stop.mjs"],
+            "timeout": 180
+          }
+        ]
+      }
+    ]
+  }
+}
