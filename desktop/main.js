@@ -21,6 +21,7 @@ import { PREFERENCES, readPreference, writePreference } from './adapter.js';
 import { offered, readMode, senderName, writeMode } from './mode.js';
 import { createOutput, displaysFor } from './output.js';
 import { listenOsc } from './osc.js';
+import { SAVED_ROLLS_FILE, keepRoll } from './rolls.js';
 import { DEFAULT_SIZE, sizeOf } from './sizes.js';
 import { keepTake } from './takes.js';
 import { check, forwardOf, RELEASES } from './updates.js';
@@ -170,8 +171,12 @@ const dataDir = () => app.getPath('userData');
 // The page that holds the look, the sound and the bank: the single window's, or the hidden
 // output page's.
 const owner = () => (mode === 'output' ? 'output' : 'single');
-// What every one of the app's pages is told when it starts: whether it can offer output mode.
-const startArguments = () => (offered(process.platform) ? ['--pulsr-output-offered'] : []);
+// Whether the app keeps rolls saved by hand (Y) in the repo's rolls/saved.jsonl: only run
+// from the repo (`electron .`), never packed, since only there is a repo to write to.
+const SAVES_ROLLS = !app.isPackaged;
+// What every one of the app's pages is told when it starts: whether it can offer output
+// mode, and whether it can save rolls.
+const startArguments = () => [...(offered(process.platform) ? ['--pulsr-output-offered'] : []), ...(SAVES_ROLLS ? ['--pulsr-saves-rolls'] : [])];
 // What the picture goes out through here, for telling a page why something did not happen.
 const sender = () => senderName(process.platform);
 
@@ -756,6 +761,16 @@ if (first) app.whenReady().then(() => {
     if (!ours(event.senderFrame?.url)) return { ok: false, why: 'not allowed' };
     try {
       return await keepTake(path.join(app.getPath('videos'), 'pulsr'), take);
+    } catch (error) {
+      return { ok: false, why: error.message };
+    }
+  });
+
+  // A roll the page kept by hand, added to the repo's file of them.
+  if (SAVES_ROLLS) ipcMain.handle('roll:save', (event, line) => {
+    if (!ours(event.senderFrame?.url)) return { ok: false, why: 'not allowed' };
+    try {
+      return keepRoll(path.join(app.getAppPath(), SAVED_ROLLS_FILE), line);
     } catch (error) {
       return { ok: false, why: error.message };
     }

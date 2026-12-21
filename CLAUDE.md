@@ -20,6 +20,8 @@ npm run desktop:dev    # Electron on the dev server (run `npm run dev` first)
 npm run desktop:pack   # installer for this system into release/ (the Mac one is Apple silicon only)
 ```
 
+- On the dev server and in the desktop app run from the repo (never packed), Y keeps the look on screen as a line of `rolls/saved.jsonl` (`desktop/rolls.js`), for a list of rolls checked by eye; `node scripts/rolls-stats.mjs` counts what they are made of, so the list can be kept from leaning on one filter or scene.
+
 - A change is done when `npm run check` passes; a Stop hook (`.claude/hooks/on-stop.mjs`) runs it when the work tree has changed since it last passed, and sends a failure back.
 - `PULSR_TAKES=1` at build time turns on portrait and take recording (`desktop:takes`, `desktop:pack:takes`); without it that code is left out of the build. The video app guides (`#safe`) were measured off a real TikTok upload on an iPhone, so keep their numbers.
 - There is no linter or formatter configured. Text files are checked out with LF on every system (`.gitattributes`), because some tests read source files as text.

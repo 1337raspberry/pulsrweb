@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
+import { saveRolls } from './scripts/save-rolls.mjs';
 
 const takes = process.env.PULSR_TAKES === '1';
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
@@ -16,6 +17,8 @@ export default defineConfig({
   // .git, which takes in copies of the tests in git worktrees and packed apps as well.
   test: { include: ['tests/**/*.test.js'] },
   server: { port: 8137, strictPort: true },
+  // The dev server keeps the rolls the Y key saves (scripts/save-rolls.mjs).
+  plugins: [saveRolls()],
   preview: { port: 8138, strictPort: true },
   // Each entry of a look is fetched by itself when it is first needed (src/looks/entries.js).
   // The helpers the entries share are small and many, so they go in one file with the page

@@ -197,6 +197,8 @@ function electron(options = {}) {
         ? Promise.reject(new Error('the GPU is disabled'))
         : Promise.resolve({ gpuDevice: Array.isArray(options.gpu) ? options.gpu : [{ active: false, vendorId: 0x8086, deviceId: 0xa7a0 }, { active: true, vendorId: 0x10de, deviceId: 0x28e0 }] })),
       getPath: (name) => (name === 'userData' ? seen.userData : path.join(seen.userData, name)),
+      // Where the app runs from: the repo, for an app that is not packed.
+      getAppPath: () => seen.userData,
     },
     BrowserWindow,
     MessageChannelMain,
@@ -1549,4 +1551,14 @@ test('packing the Windows app puts the C++ runtime beside the Spout binding, whi
     if (before === undefined) delete process.env.SystemRoot;
     else process.env.SystemRoot = before;
   }
+});
+
+test('rolls saved by hand are kept only by an app run from the repo, and only for its own page', async () => {
+  expect((await start({ packaged: true })).ipc['roll:save']).toBeUndefined();
+  const { ipc, userData } = await start({ packaged: false });
+  const line = JSON.stringify({ look: 'preset=division&filter=echo' });
+  expect(await ipc['roll:save']({ senderFrame: { url: 'https://example.com/' } }, line)).toEqual({ ok: false, why: 'not allowed' });
+  expect(await ipc['roll:save']({ senderFrame: { url: PAGE } }, line)).toEqual({ ok: true, count: 1, already: false });
+  expect(await ipc['roll:save']({ senderFrame: { url: PAGE } }, line)).toEqual({ ok: true, count: 1, already: true });
+  expect(readFileSync(path.join(userData, 'rolls', 'saved.jsonl'), 'utf8')).toBe(`${line}\n`);
 });

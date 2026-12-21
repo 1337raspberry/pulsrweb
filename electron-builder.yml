@@ -27,6 +27,7 @@ files:
   - desktop/output.js
   - desktop/paint.js
   - desktop/preload.cjs
+  - desktop/rolls.js
   - desktop/sizes.js
   - desktop/takes.js
   - desktop/updates.js

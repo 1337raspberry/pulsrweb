@@ -18,6 +18,7 @@ import { LOCKS, ROLLED, ROLLED_WILD, lockedNames, roll, rollView } from './roll.
 import { createBank, readBank, writeBank } from './bank.js';
 import { createPrefs } from './prefs.js';
 import { createAuto, readAuto } from './auto.js';
+import { SAVE_ROLL_PATH, savedRoll } from './saved-rolls.js';
 import { createTaps } from './tempo.js';
 import { readTarget, targets, valueAt } from './control/targets.js';
 import { createMapping, createMidi, createPresses, keyOf } from './control/midi.js';
@@ -1329,6 +1330,32 @@ async function copyLook() {
   return notice.toLowerCase();
 }
 
+// Keeping rolls by hand, for a list of looks checked by eye: on the dev server, or in the
+// desktop app run from the repo, each of which writes them to a file in the repo; not in
+// the output page, which has no keys.
+const SAVING = !OUTPUT && (import.meta.env.DEV || desktop?.savesRolls === true);
+
+// Keeps the look on screen as a saved roll, a line of rolls/saved.jsonl, with how the
+// options had rolls made. Saving the same look twice keeps it once.
+async function saveRoll() {
+  const kept = savedRoll(values, lookText(), { wild, flat, locked, version: __PULSR_VERSION__ });
+  let notice;
+  try {
+    let answer;
+    if (desktop?.savesRolls) answer = await desktop.saveRoll(JSON.stringify(kept));
+    else {
+      const posted = await fetch(SAVE_ROLL_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(kept) });
+      answer = posted.ok ? await posted.json() : { ok: false };
+    }
+    if (answer.ok === false) throw new Error(answer.why);
+    const { count, already } = answer;
+    notice = already ? `Already saved (${count} saved)` : `Roll saved (${count} saved)`;
+  } catch {
+    notice = desktop?.savesRolls ? 'Could not save the roll' : 'Could not save the roll: is the dev server running?';
+  }
+  notify(notice);
+}
+
 // Puts on a look read from a link or from text, and its view if it has one. The settings
 // named in `kept` stay as they are.
 function openLook(look, kept = NOTHING) {
@@ -2397,6 +2424,7 @@ function listenForKeys() {
     colours: nextColours,
     roll: rollLook,
     back: unrollLook,
+    'save roll': saveRoll,
     options: toggleOptions,
     'full screen': fullScreen,
     clear: switchClear,
@@ -2448,7 +2476,7 @@ function listenForKeys() {
     // Left and right go back and forward through the bank's slots, as [ and ] do. The
     // number keys are the bank's first ten slots, 0 being the tenth: a key puts its slot's
     // look on, and with shift keeps the current look there.
-    let action = keyAction(event, { takes: TAKES, inspect: INSPECT, output: Boolean(desktop?.outputOffered) });
+    let action = keyAction(event, { takes: TAKES, inspect: INSPECT, output: Boolean(desktop?.outputOffered), saving: SAVING });
     // The arrows count only where they are not a list's, a menu's or a slider's own.
     const arrowKey = key.startsWith('arrow');
     if (arrowKey && !(vertical ? arrows || onOurs : arrows)) action = null;
@@ -2463,7 +2491,7 @@ function listenForKeys() {
     if (clearing && 'pdio'.includes(key)) return;
     // A hotkey on a focused list replaces the list's own jump to a matching entry: a number
     // key would otherwise put on a slot and then jump the list to an entry such as 4am.
-    if ((slot || (key.length === 1 && (TAKES ? 'tgrpfvdsqonibaxzmckl[]' : 'tgrpfvdsqonibaxzm[]').includes(key))) && event.target instanceof HTMLSelectElement) {
+    if ((slot || (key.length === 1 && `${TAKES ? 'tgrpfvdsqonibaxzmckl[]' : 'tgrpfvdsqonibaxzm[]'}${SAVING ? 'y' : ''}`.includes(key))) && event.target instanceof HTMLSelectElement) {
       event.preventDefault();
       event.target.blur();
     }

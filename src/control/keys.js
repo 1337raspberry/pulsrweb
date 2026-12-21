@@ -31,9 +31,10 @@ const LETTERS = {
 // The digit keys are the first ten bank slots, the 0 key being the tenth.
 const SLOT_MOST = 10;
 
+// `saving` is whether the Y key keeps the look on screen as a saved roll (the dev server only).
 // `output` is whether the desktop app offers output mode here: shift+O then switches to it
 // from the single window, and back from the desk.
-export function keyAction({ key, code, shiftKey }, { takes = false, inspect = false, output = false } = {}) {
+export function keyAction({ key, code, shiftKey }, { takes = false, inspect = false, output = false, saving = false } = {}) {
   // Digits are read by their place on the keyboard, since shift changes what they type.
   if (/^Digit\d$/.test(code || '')) return `${shiftKey ? 'keep' : 'slot'}:${Number(code.slice(5)) || SLOT_MOST}`;
   const lower = String(key).toLowerCase();
@@ -45,6 +46,7 @@ export function keyAction({ key, code, shiftKey }, { takes = false, inspect = fa
   if (lower === 'k' && takes) return 'take start';
   if (lower === 'l' && takes) return 'take stop';
   if (lower === 'w' && inspect) return 'sheet view';
+  if (lower === 'y' && saving && !shiftKey) return 'save roll';
   if (lower === 'o' && shiftKey && output) return 'output mode';
   const pair = Object.hasOwn(LETTERS, lower) ? LETTERS[lower] : null;
   if (!pair) return null;

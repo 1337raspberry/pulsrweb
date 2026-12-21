@@ -60,6 +60,11 @@ const api = {
   // Keeps a recorded take, { bytes, name, ending, text }, in the videos folder. Resolves to
   // { ok, path }, or { ok: false, why }.
   saveTake: (take) => ipcRenderer.invoke('take:save', take),
+  // Whether the app keeps rolls saved by hand: only when run from the repo, not packed.
+  savesRolls: process.argv.includes('--pulsr-saves-rolls'),
+  // Adds a saved roll, a line of JSON, to the repo's rolls/saved.jsonl. Resolves to
+  // { ok, count, already }, or { ok: false, why }.
+  saveRoll: (line) => ipcRenderer.invoke('roll:save', line),
 
   // Switches the app to `mode`, 'single' or 'output', opening on `fragment` (the look, as a
   // link's fragment) with `sound`: { route: 'system' }, { route: 'mic', input: id }, or null.

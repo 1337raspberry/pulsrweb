@@ -31,6 +31,9 @@ test('flag keys and the quiet letters follow the flags', () => {
   expect(keyAction({ key: 'l', code: '', shiftKey: false }, { takes: true })).toBe('take stop');
   expect(keyAction({ key: 'k', code: '', shiftKey: false }, { takes: false })).toBe(null);
   expect(keyAction({ key: 'w', code: '', shiftKey: false }, { inspect: true })).toBe('sheet view');
+  expect(keyAction({ key: 'y', code: '', shiftKey: false }, { saving: true })).toBe('save roll');
+  expect(keyAction({ key: 'y', code: '', shiftKey: false }, plain)).toBe(null);
+  expect(keyAction({ key: 'Y', code: '', shiftKey: true }, { saving: true })).toBe(null);
   // Shift+O switches to and from output mode where it is offered, and otherwise opens files as O does.
   expect(keyAction({ key: 'O', code: '', shiftKey: true }, { output: true })).toBe('output mode');
   expect(keyAction({ key: 'o', code: '', shiftKey: false }, { output: true })).toBe('open files');
