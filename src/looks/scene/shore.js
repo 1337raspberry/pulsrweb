@@ -5,6 +5,13 @@
 //
 // The ridge's rows are laid out as a fan, as wide at every distance as the view is there,
 // so the spectrum spans the picture from the live row to the horizon.
+//
+// Seen from behind (the `rear view` flow, which only this scene offers) the rows are laid
+// out mirrored front to back: the live row is out at sea with the rows behind it, a band of
+// ridge coming in towards the beach and sinking into the sea at its near edge, and what it
+// pushes runs in from there as the water's own waves. Everything that
+// reads the ridge's place (the water it pushes, the sea it covers, the physics) goes
+// through `mirrored`, which takes a row's z as the ridge lays it to the world's and back.
 import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
 import {
   cameraPosition, clamp, dot, float, floor, fract, int, ivec2, max, min, mix, normalWorld, normalize, positionGeometry, positionView, positionWorld, pow, reflect, screenUV,
@@ -57,6 +64,10 @@ const BED_FRONT = 3;
 const SOFTEN = 1;
 // Metres of swell at the open sea's rim when the sound is at its busiest.
 const SWELL = 0.3;
+// Seen from behind, the live row lies this far out to sea from where it lies in the front
+// view, in world units: near where the worked-out water begins (DEEP * CELL / 2 out), so
+// the band of rows pushes the water there and the waves it sheds run in to the beach.
+const REAR_FAR = 22;
 // The sea is the ridge's own sheet wherever the sheet lies: the scene's is drawn this far
 // in under the sheet's edges, in world units, so no gap shows between the two.
 const UNDER_SHEET = 0.4;
@@ -183,14 +194,23 @@ const halfOf = (z) => Math.max(fan.apex.value - z, FAN_NEAREST) * fan.spread.val
 // is set out in ordinary code to stay in the picture.
 export const seenHalfAt = (z) => halfOf(z) / FAN_MARGIN;
 
+// Where the rows of `r` (the ridge as the scene is handed it) are laid along z: the world's
+// `z` for a row the ridge lays at `z`, and the other way, for mirroring is its own undoing.
+// Seen from behind they are mirrored so that the live row lies REAR_FAR out to sea.
+const mirrored = (r, z) => select(r.u.rear.greaterThan(0.5), float(-REAR_FAR).sub(z), z);
+// The same in ordinary code, for the physics: `rear` whether the rows are seen from behind.
+const mirroredOf = (z, { rear }) => (rear ? -REAR_FAR - z : z);
+
 // The ridge's level, 0 to 1, over the world point `xz`, as its sheet lies on the sea:
 // smooth between its points and between its rows, and nothing beyond its edges. `r` is the
 // ridge as the scene is handed it.
 const levelOver = (r, xz) => {
   const along = xz.x.div(halfAt(xz.y).mul(2)).add(0.5);
+  // Where the ridge lays the row there.
+  const z = mirrored(r, xz.y).toVar();
   // Rows back from the live row: the newest cut row is a part of a step behind it, and
   // the older ones a step apart behind that.
-  const back = xz.y.negate().div(r.u.spacing).toVar();
+  const back = z.negate().div(r.u.spacing).toVar();
   const row = select(back.lessThan(r.phase), back.div(max(r.phase, 1e-3)), back.sub(r.phase).add(1)).toVar();
   const last = max(r.u.rows.sub(1), 1);
   const k = clamp(row, 0, last).toVar();
@@ -202,8 +222,9 @@ const levelOver = (r, xz) => {
   const k0 = int(floor(k));
   const k1 = min(k0.add(1), int(last));
   const level = mix(mix(tap(i0, k0), tap(i1, k0), fract(point)), mix(tap(i0, k1), tap(i1, k1), fract(point)), fract(k));
-  const ahead = smoothstep(-BED_FRONT, 0, xz.y.negate());
-  const tail = smoothstep(0, EBB, last.sub(row));
+  const ahead = smoothstep(-BED_FRONT, 0, z.negate());
+  // As the sheet's ebb, never reaching the live row (see `ebbOf` in line-sheet.js).
+  const tail = smoothstep(0, min(float(EBB), max(last.sub(1), 1)), last.sub(row));
   const sides = smoothstep(0, 0.04, along).mul(smoothstep(0, 0.04, along.oneMinus()));
   // Flowing towards the camera the rows are laid out another way, and push nothing.
   return select(r.u.flow.lessThan(0.5), level.mul(ahead).mul(tail).mul(sides), 0);
@@ -227,6 +248,8 @@ export default {
   name: 'shore',
   shapes: ['flat'],
   lines: ['surf'],
+  // Laid out only for rows flowing away: from the beach, or from behind, coming in to it.
+  flows: ['away', 'rear view'],
   objects: ['flamingos', 'beachballs'],
   // Things bounce on the water as they do on the sand, and none goes under: what is at
   // home here is blown up. The physics knows the sea as level and still; what is drawn
@@ -236,9 +259,12 @@ export default {
     liquid: false,
     ground: SEA,
     land: shoreAt,
-    rim: ({ width }) => ({
-      lay: (x, z) => [(x / (width / 2)) * halfOf(z), z],
-      from: (x, z) => [(x / halfOf(z)) * (width / 2), z],
+    rim: (ridge) => ({
+      lay: (x, z) => {
+        const at = mirroredOf(z, ridge);
+        return [(x / (ridge.width / 2)) * halfOf(at), at];
+      },
+      from: (x, z) => [(x / halfOf(z)) * (ridge.width / 2), mirroredOf(z, ridge)],
     }),
     bounds: () => {
       const half = seenHalfAt(DRAWN.z) + BESIDE;
@@ -313,11 +339,11 @@ export default {
         sky: skyOver,
       });
       // Under the ridge's sheet the sea is the sheet's to draw.
-      const z = positionWorld.z;
+      const z = mirrored(r, positionWorld.z);
       const sheet = r.u.flow.lessThan(0.5)
         .and(z.lessThan(r.u.spacing.mul(APRON).sub(UNDER_SHEET)))
         .and(z.greaterThan(r.u.rows.sub(2).mul(r.u.spacing).negate().add(UNDER_SHEET)))
-        .and(positionWorld.x.abs().lessThan(halfAt(z).sub(UNDER_SHEET)));
+        .and(positionWorld.x.abs().lessThan(halfAt(positionWorld.z).sub(UNDER_SHEET)));
       sea.colorNode = far(shaded(drawn.colour));
       sea.opacityNode = select(sheet, 0, drawn.opacity);
       sea.alphaTest = 0.002;
@@ -364,10 +390,19 @@ export default {
       ridge: {
         apron: APRON,
         ebb: EBB,
-        // Each row is laid out as wide as the fan is at its distance.
-        lay: (point) => vec3(point.x.div(r.wide.mul(r.WIDTH / 2)).mul(halfAt(point.z)), point.y, point.z),
+        // Each row is laid out as wide as the fan is at its distance, mirrored when seen
+        // from behind.
+        lay: (point) => {
+          const z = mirrored(r, point.z);
+          return vec3(point.x.div(r.wide.mul(r.WIDTH / 2)).mul(halfAt(z)), point.y, z);
+        },
+        // Mirrored, the sheet's faces are turned the other way round.
+        mirrored: r.u.rear.greaterThan(0.5),
         // The sheet rides on the sea's own surface, as the waves under it lift it.
-        dent: (along, row) => water.swellAt(vec2(along.sub(0.5).mul(2).mul(halfAt(row.z)), row.z)),
+        dent: (along, row) => {
+          const z = mirrored(r, row.z);
+          return water.swellAt(vec2(along.sub(0.5).mul(2).mul(halfAt(z)), z));
+        },
         sky: skyOver,
         sea: seaRound,
         haze: hazed,

@@ -103,6 +103,9 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
   // How many of each thing are in the scene: only those it takes are offered.
   const objectsFolder = look.addFolder({ title: 'objects', expanded: false });
   const objectBindings = new Map(SETTINGS.filter((x) => x.group === 'objects').map((s) => [s.name, bind(objectsFolder, s)]));
+  // The flow's row under 'more', which the scene limits as it does the look's lists: where
+  // it is, and the choices it was last built with.
+  let flowRow = null;
   // A list whose choices the scene has changed is built again with only those; what is out
   // of use is greyed, or for objects left out.
   function showLimits() {
@@ -114,6 +117,12 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
         offered.set(s.name, only);
       }
     });
+    const flows = allowed(model, 'flow');
+    if (flowRow && String(flows) !== String(flowRow.only)) {
+      const index = flowRow.folder.children.indexOf(flowRow.binding);
+      flowRow.folder.remove(flowRow.binding);
+      Object.assign(flowRow, { binding: bind(flowRow.folder, flowRow.s, index, flows), only: flows });
+    }
     lookBindings.get('backdrop').disabled = !inUse(model, 'backdrop');
     let any = false;
     for (const [name, binding] of objectBindings) {
@@ -305,7 +314,10 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
   const more = pane.addFolder({ title: 'more', expanded: false });
   for (const title of FOLDERS) {
     const folder = more.addFolder({ title, expanded: false });
-    for (const s of SETTINGS.filter((x) => x.folder === title)) bind(folder, s);
+    for (const s of SETTINGS.filter((x) => x.folder === title)) {
+      if (s.name !== 'flow') bind(folder, s);
+      else flowRow = { folder, s, binding: bind(folder, s, undefined, allowed(model, s.name)), only: allowed(model, s.name) };
+    }
   }
 
   // Shows `values` as they are now; the colours list follows the palette.

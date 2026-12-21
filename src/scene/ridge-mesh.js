@@ -61,8 +61,10 @@ const EMERGE = 0.1;
 const LEAD = 6.4;
 const LIVE_FULL = 0.7;
 
-// `flow` is the index of the flow setting's choice: 0 away, 1 towards live.
-const VALUE_UNIFORMS = ['rows', 'peak', 'lineWidth', 'spacing', 'depthScale', 'fadeCurve', 'alpha', 'trench', 'flow', 'span', 'axisCurve', 'speed'];
+// `flow` is the index of the flow setting's choice: 0 away, 1 towards live. `rear` is 1 for
+// the rear view, whose rows are laid out here as flowing away: the ridge does not read it,
+// the scene that offers it does, and lays the rows out mirrored front to back.
+const VALUE_UNIFORMS = ['rows', 'peak', 'lineWidth', 'spacing', 'depthScale', 'fadeCurve', 'alpha', 'trench', 'flow', 'rear', 'span', 'axisCurve', 'speed'];
 // What a line style may set on the line's material, and on the curtain's.
 const MATERIAL_KEYS = [
   'transparent', 'blending', 'blendEquation', 'blendSrc', 'blendDst', 'blendEquationAlpha', 'blendSrcAlpha', 'blendDstAlpha',

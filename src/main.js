@@ -12,7 +12,7 @@ import { createPace } from './scene/pace.js';
 import { HistoryRows } from './scene/history-rows.js';
 import { posterWidth } from './scene/view-math.js';
 import { createRidgeMesh, WIDTH as ROW_WIDTH } from './scene/ridge-mesh.js';
-import { FLOWS, LAYOUTS, OBJECTS, PRESET_COLOURS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse, readLook, writeLook } from './settings.js';
+import { LAYOUTS, OBJECTS, PRESET_COLOURS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse, readLook, writeLook } from './settings.js';
 import { findPalette, findGradient } from './palettes.js';
 import { LOCKS, ROLLED, ROLLED_WILD, lockedNames, roll, rollView } from './roll.js';
 import { createBank, readBank, writeBank } from './bank.js';
@@ -682,7 +682,11 @@ function applyValues() {
   });
   if (!mesh) return;
   const scale = Math.min(1.6, Math.max(0.7, posterWidth(window.innerWidth, window.innerHeight) / LINE_AT_POSTER));
-  mesh.setValues({ ...values, flow: FLOWS.indexOf(values.flow), lineWidth: values.lineWidth * (isSleeve() ? scale : 1) });
+  // The ridge's `flow` is 0 away, 1 towards live. Seen from behind, the rows are laid out
+  // as they are flowing away, and the scene lays them out mirrored (`rear`).
+  const flow = values.flow === 'towards live' ? 1 : 0;
+  const rear = values.flow === 'rear view' ? 1 : 0;
+  mesh.setValues({ ...values, flow, rear, lineWidth: values.lineWidth * (isSleeve() ? scale : 1) });
 }
 
 // The camera's front view follows the layout, and on the sleeve the poster's shape follows

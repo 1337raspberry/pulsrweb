@@ -9,9 +9,10 @@
 // layout over in the world; see `faces` in src/looks/shape/flat.js.
 //
 // A scene whose ground is round, as a drum's skin is, says so in its rules' `rim`: handed
-// the ridge's `{ rows, spacing, away, lead, apron, width }` (how many rows are drawn and how
-// far apart, whether they flow away from the camera, how far in front of the origin they
-// start when they do not, how many rows of apron lie in front of the live row, and how
+// the ridge's `{ rows, spacing, away, rear, lead, apron, width }` (how many rows are drawn
+// and how far apart, whether they flow away from the camera, whether they are seen from
+// behind, as the rear view flow has them, how far in front of the origin they start when
+// they do not flow away, how many rows of apron lie in front of the live row, and how
 // wide a row is), it gives `{ x, z, radius }`, the middle of the ground in the world and
 // its radius, beyond which there is nothing to touch. It may also give `lay(x, z)`, where
 // in the world the flat layout's point `x`, `z` is laid, with `from(x, z)`, the other way;
@@ -38,12 +39,14 @@ const ease = (from, to, x) => {
 // the ebb, easing (smoothstep) to 0 at the far end, so the furthest row drawn is level.
 // `depth` is the row's depth as `rowAt` has it (0 the live row), `shown` how many rows are
 // drawn (the rows setting, rounded), `away` whether rows flow away from the camera. Flowing
-// away the far end is the oldest row, which stands at a depth of `shown - 2` or more;
+// away the far end is the oldest row, which stands at a depth of `shown - 2` or more,
+// and an ebb deeper than the rows never reaches the live row, which stands at full height;
 // flowing towards it is the live row, at a depth of 0.
 export const ebbAt = (depth, shown, away, ebb) => {
   if (!(ebb > 0)) return 1;
   const beyond = away ? shown - 2 - depth : depth;
-  const t = clamp01(beyond / ebb);
+  const reach = away ? Math.min(ebb, Math.max(shown - 2, 1)) : ebb;
+  const t = clamp01(beyond / reach);
   return t * t * (3 - 2 * t);
 };
 
@@ -129,7 +132,7 @@ export function createSurface(ridge) {
     const honoured = !!smoothing?.apron;
     const A = honoured && away ? Math.max(Math.round(apron), 0) : 0;
     const width = faces.length ? Math.hypot(...faces[0].along) : ridge.WIDTH;
-    round = rim ? rim({ rows: shown, spacing, away, lead: ridge.LEAD, apron: A, width }) : null;
+    round = rim ? rim({ rows: shown, spacing, away, rear: u.rear?.value > 0.5, lead: ridge.LEAD, apron: A, width }) : null;
     const E = honoured ? ebb : 0;
     const trench = u.trench.value;
     for (let i = 0; i < points; i++) {

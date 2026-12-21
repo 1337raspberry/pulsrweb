@@ -108,12 +108,13 @@ function build(link, values) {
     rows.set(name, { parent, binding: bind(parent, SETTING.get(name), index, only) });
   }
 
-  // In a scene each look list offers only what the scene takes, as the options do; `offered`
+  // In a scene each look list, and the flow, offers only what the scene takes, as the options do; `offered`
   // is what each was last built with, null for all of it. What is out of use is greyed, or
   // for objects left out.
-  const offered = new Map(PARTS.map((name) => [name, allowed(model, name)]));
+  const limited = [...PARTS, 'flow'];
+  const offered = new Map(limited.map((name) => [name, allowed(model, name)]));
   function showLimits() {
-    for (const name of PARTS) {
+    for (const name of limited) {
       const only = allowed(model, name);
       if (String(only) === String(offered.get(name))) continue;
       rebind(name, only);

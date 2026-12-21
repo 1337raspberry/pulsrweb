@@ -32,7 +32,11 @@ export const SHELVED = ['milkyway', 'sheet', 'highrise'];
 export const UNLISTED = ['immersive', 'closeup'];
 // Which way the rows travel. Away: born at the front with the sound, receding. Towards
 // live: coming at the camera, as if flying forwards, every row showing the live shape.
-export const FLOWS = ['away', 'towards live'];
+// Rear view: the rows as they flow away, seen from their far end, so the live row is in the
+// distance and the rows come in towards the camera; only a scene laid out for it offers it.
+export const FLOWS = ['away', 'rear view', 'towards live'];
+// The flows offered with no scene, and by a scene with no list of its own (`flows`).
+const COMMON_FLOWS = ['away', 'towards live'];
 export const OPENING_PRESET = PRESETS[0];
 export const OPENING_PALETTE = PALETTES[0].name;
 
@@ -172,7 +176,7 @@ const HELP = {
   attack: 'how quickly a line jumps up when the music gets louder',
   decay: 'how quickly a line falls back when the music gets quieter',
   rising: 'the newest line slides in from the front instead of starting in place',
-  flow: 'which way the lines travel: away from you, or towards you as if flying forwards',
+  flow: 'which way the lines travel: away, towards you as if flying, or in from far off (shore)',
   pause: 'holds the picture still while nothing is playing',
   sync: 'for your own files: moves the picture later (or earlier) to line up with the sound, in ms',
   lineWidth: 'how thick the lines are',
@@ -288,11 +292,11 @@ const PRESET_VALUES = {
     ...IMMERSIVE, scene: 'sea', line: 'mercury', backdrop: 'dusk', rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
     grain: 0, ducks: 5, balls: 3,
   },
-  // A beach seen from the sand: the music is the sea itself, lifted into waves that fill the
-  // view and run back into the haze, and what they shed breaks on the shore.
+  // A beach seen from the sand: the music is a band of sea out past the surf, lifted into
+  // waves coming in, seen from behind, and what they push runs in and breaks on the shore.
   shore: {
-    ...IMMERSIVE, scene: 'shore', line: 'surf', backdrop: 'daydream', peak: 0.36, rows: 240, spacing: 0.69, speed: 50, span: 2, spread: 2.5, edgeTaper: 0.12,
-    depthScale: 0.2, fadeCurve: 3, gamma: 4.5, gain: 1.55, grain: 0, flamingos: 1, beachballs: 2,
+    ...IMMERSIVE, scene: 'shore', line: 'surf', backdrop: 'daydream', peak: 0.56, rows: 10, spacing: 0.69, speed: 50, span: 2, spread: 2.5, edgeTaper: 0.12,
+    flow: 'rear view', depthScale: 0.64, fadeCurve: 3, gamma: 4.5, gain: 1.55, grain: 0, flamingos: 1, beachballs: 2,
   },
   // Green downs under a clear sky, the music raising hills in the lawn, with chrome balls
   // dropped on the beat to roll about on it.
@@ -703,7 +707,7 @@ export const LAYOUTS = {
   obi: { ...OPEN },
   flashy: { ...OPEN, view: { position: [-1.5, 0.19, 5.2], target: [2, -0.01, -5.22] } },
   bathtime: { sleeve: false, framing: 12.7 },
-  shore: { sleeve: false, framing: 12.7 },
+  shore: { sleeve: false, framing: 12.7, view: { position: [-0.03, 5.22, 25.52], target: [0, 1.6, -6] } },
   bliss: { sleeve: false, framing: 12.7 },
   dunes: { sleeve: false, framing: 12.7 },
   vapor: { sleeve: false, framing: 12.7 },
@@ -737,13 +741,17 @@ const LIMITED = {
   filter: ['filter', 'filters'],
   filter2: ['filter', 'filters'],
 };
+// Those, and the flow, which a scene limits to the ways its rows can be laid out.
+export const LIMITABLE = [...Object.keys(LIMITED), 'flow'];
 
 // What the scene in `values` takes for the setting `name`, in the scene's order and only
 // what there is: null where it takes anything (no scene, or no list of its own for it, or
 // a setting no scene limits). A filter can always be left off, so its list starts with none;
 // one that needs the ridge's lines on a plain ground (`scene: false`) is taken by no scene,
-// and what is left is in the order the setting offers it in.
+// and what is left is in the order the setting offers it in. The flow is always limited:
+// a flow only some scene is laid out for is offered by that scene alone.
 export function allowed(values, name) {
+  if (name === 'flow') return listedAs('scene', values.scene).flows ?? COMMON_FLOWS;
   if (!Object.hasOwn(LIMITED, name)) return null;
   const scene = listedAs('scene', values.scene);
   const [slot, list] = LIMITED[name];
@@ -776,7 +784,7 @@ export function inUse(values, name) {
 // what is on is not among them.
 export function fitted(values) {
   const out = { ...values };
-  for (const name of Object.keys(LIMITED)) {
+  for (const name of LIMITABLE) {
     const list = allowed(values, name);
     if (list?.length && !list.includes(out[name])) out[name] = list[0];
   }
@@ -925,7 +933,7 @@ export function decode(fragment) {
   }
   // Likewise what the scene, the link's own or else the preset's, does not take.
   const limits = { scene: values.scene ?? defaults(values.preset).scene };
-  for (const name of Object.keys(LIMITED)) {
+  for (const name of LIMITABLE) {
     const list = allowed(limits, name);
     if (name in values && list && !list.includes(values[name])) delete values[name];
   }

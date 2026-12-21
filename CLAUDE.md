@@ -33,7 +33,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - Panel headings in a list are disabled options, because tweakpane's list goes by index, so a heading has to be an entry of the list.
 - A new filter goes in one of the four `KINDS` (`src/looks/filter/index.js`), because those are the `groups` both filter lists are set out by.
 - Presets never drift (a settings test holds to it), and preset names are `[a-z0-9]{2,12}`, because they travel in links.
-- A look rolled in a scene named in `OWN_STAGING` (the `shore`) starts from its own preset and keeps its rows and spacing, because its rows are its sea and a staging preset's 25 to 76 rows left a few humps by the beach.
+- A look rolled in a scene named in `OWN_STAGING` (the `shore`) starts from its own preset and keeps its rows, spacing and flow, because its rows are its sea, laid out for the scene's own view, and a staging preset's rows left a few humps by the beach.
 - Adding an entry means: the file, its slot's `index.js`, `node scripts/looks-manifest.mjs`, and its setting's row in the README's control table. `tests/control.test.js` compares each README row word for word with `settingRows()`, so copy the row from its failure message rather than placing the name by hand.
 - Code that does not draw (`settings.js`, `roll.js`, the panel, the desk) reads entry names and facts from the generated `src/looks/manifest.js`, never from an entry, so that it loads without three.js; `tests/manifest.test.js` fails if the manifest is stale or any of those files reaches three.js or an entry.
 - `entryOf` throws for an entry not yet fetched, because entries are fetched on demand: fetch with `fetchEntries` first.
@@ -84,7 +84,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - State that must outlive a rebuilt scene (the shore's water and grid, the highway's run) is kept at module level and moved on once per `tick.seconds`, whoever asks.
 - `flamingos` are placed by their matrix and lifted in the vertex shader (`o.water.surface`), because the water exists only on the GPU and no ordinary-code surface can hold them; likewise the physics cannot see it, so a ball's rise is added in the vertex shader (`o.water.lift`).
 - A float's shade is drawn with no depth test, because the sheet's calm rows stand a few centimetres over the water and hid a shade laid on it.
-- The shore is laid out for rows flowing away only: `towards live` is not right in it yet.
+- The shore offers only `away` and `rear view` (its `flows`), because its sea is pushed by the rows' history; the rear view is the away layout mirrored by the shore's own `lay`, so whatever in the shore reads where a row lies goes through `mirrored`.
 
 ## Desktop
 

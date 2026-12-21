@@ -28,10 +28,12 @@ const BROW_STRIDE = 4;
 // How much of its height a row keeps under an ebb of `ebb` rows at the far end: 1 clear of
 // the ebb, easing to 0 at the far end, so the furthest row drawn is level. As `ebbAt` in
 // scene/surface.js, which the two must agree with: `depth` is the row's as `rowAt` has it,
-// `shown` how many rows are drawn, `away` whether rows flow away from the camera.
+// `shown` how many rows are drawn, `away` whether rows flow away from the camera. Flowing
+// away, an ebb deeper than the rows never reaches the live row, which stands at full height.
 const ebbOf = (depth, shown, away, ebb) => {
   const beyond = select(away, shown.sub(2).sub(depth), depth);
-  const t = clamp(beyond.div(ebb), 0, 1);
+  const reach = select(away, min(float(ebb), max(shown.sub(2), 1)), float(ebb));
+  const t = clamp(beyond.div(reach), 0, 1);
   return t.mul(t).mul(float(3).sub(t.mul(2)));
 };
 
@@ -43,6 +45,8 @@ const ebbOf = (depth, shown, away, ebb) => {
 //   in a cut face. Only where the rows flow away from the camera.
 // - `ebb`: how many rows at the far end ease down to level, so the sheet sinks into the
 //   ground there instead of fading away.
+// - `mirrored`: a bool node, true where the scene's `lay` mirrors the rows, which turns the
+//   sheet's faces round, so its normals are turned back.
 //
 // `dress(sheet)` is the finish. It is handed the sheet at a pixel: its `normal` and `world`
 // point (varyings, the normal not yet of length 1), its `height` (the point's level),
@@ -72,7 +76,7 @@ export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
   // The sheet may be put on in another view, for inspecting it (see metal-views.js).
   const view = c.inspect?.sheet ?? 'metal';
   if (view === 'lines') return {};
-  const { apron = 0, ebb = 0, reader = null, keep = null } = c.scene ?? {};
+  const { apron = 0, ebb = 0, reader = null, keep = null, mirrored = null } = c.scene ?? {};
   const last = c.points - 1;
   const A = apron;
   const away = c.u.flow.lessThan(0.5);
@@ -155,7 +159,7 @@ export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
   const here = c.place(c.alongAt(i), level.mul(r.rise), r).toVar();
   const run = point(k, min(i.add(1), last)).sub(point(k, max(i.sub(1), 0)));
   const across = point(prevV(k), i).sub(point(nextV(k), i));
-  const crossed = cross(across, run);
+  const crossed = mirrored ? select(mirrored, cross(run, across), cross(across, run)) : cross(across, run);
   // Where two rows stand in one place there is no slope to read: the shape's own up.
   const lifted = c.place(c.alongAt(i), level.mul(r.rise).add(0.05), r).sub(here);
   const normal = modelWorldMatrix.mul(vec4(select(crossed.length().lessThan(1e-7), lifted, crossed), 0)).xyz.normalize();

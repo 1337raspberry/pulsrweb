@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import {
   FLOWS, LAYOUTS, OPENING_PALETTE, OPENING_PRESET, PRESETS, PRESET_COLOURS, SETTINGS, SHELVED, UNLISTED, decode, defaults, encode, readLook,
-  writeLook,
+  allowed, fitted, writeLook,
 } from '../src/settings.js';
 import { PALETTES, findPalette } from '../src/palettes.js';
 import { SLOTS, findEntry } from '../src/looks/index.js';
@@ -68,7 +68,7 @@ test('the closer presets are pulsr’s own from another seat', () => {
   expect(LAYOUTS.sheet).toEqual({ sleeve: false, framing: 15.75, target: [0, 3, -7] });
   expect(decode('preset=trenchrun').values.preset).toBeUndefined();
   expect(defaults().flow).toBe('away');
-  expect(FLOWS).toEqual(['away', 'towards live']);
+  expect(FLOWS).toEqual(['away', 'rear view', 'towards live']);
   // No preset has the camera drift.
   for (const preset of PRESETS) expect(defaults(preset).drift, preset).toBe(false);
 });
@@ -205,6 +205,20 @@ test('a flow is written with pluses and read back', () => {
   expect(decode('flow=towards').values.flow).toBeUndefined();
   expect(decode('flow=towards+blended').values.flow).toBeUndefined();
   expect(encode(defaults('sheet'), null)).toBe('preset=sheet');
+});
+
+test('the rear view is the shore’s alone, and the shore leaves out towards live', () => {
+  expect(allowed({ scene: 'shore' }, 'flow')).toEqual(['away', 'rear view']);
+  expect(allowed({ scene: 'none' }, 'flow')).toEqual(['away', 'towards live']);
+  expect(allowed({ scene: 'hills' }, 'flow')).toEqual(['away', 'towards live']);
+  expect(decode('preset=shore&flow=rear+view').values.flow).toBe('rear view');
+  expect(decode('preset=shore&flow=towards+live').values.flow).toBeUndefined();
+  expect(decode('preset=bliss&flow=rear+view').values.flow).toBeUndefined();
+  expect(decode('flow=rear+view').values.flow).toBeUndefined();
+  // Leaving the shore, or coming to it, a flow it does not take becomes the first it does.
+  expect(fitted({ ...defaults('bliss'), flow: 'rear view' }).flow).toBe('away');
+  expect(fitted({ ...defaults('shore'), flow: 'towards live' }).flow).toBe('away');
+  expect(fitted({ ...defaults('shore'), flow: 'rear view' }).flow).toBe('rear view');
 });
 
 test('colour is apart from the preset', () => {

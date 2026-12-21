@@ -207,13 +207,13 @@ test('a roll into the shore starts from the shore’s own preset and keeps its s
   for (const look of many(4000)) if (look.scene !== 'shore') expect(['immersive', 'closeup', 'division']).toContain(look.preset);
 });
 
-test('a wild roll into the shore keeps its rows flowing away, as many and as far apart', () => {
+test('a wild roll into the shore keeps its rows flowing as the preset has them, as many and as far apart', () => {
   const base = defaults('shore');
   const random = seeded(29);
   const looks = Array.from({ length: 300 }, () => roll(random, true, { scene: 'shore' }));
   for (const look of looks) {
     expect(Object.keys(look)).toEqual(ROLLED_WILD);
-    expect([look.preset, look.flow, look.rows, look.spacing]).toEqual(['shore', 'away', base.rows, base.spacing]);
+    expect([look.preset, look.flow, look.rows, look.spacing]).toEqual(['shore', 'rear view', base.rows, base.spacing]);
   }
   // The rest still strays.
   expect(new Set(looks.map((look) => look.depthScale)).size).toBeGreaterThan(20);

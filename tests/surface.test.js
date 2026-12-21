@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createSurface } from '../src/scene/surface.js';
+import { createSurface, ebbAt } from '../src/scene/surface.js';
 import flat from '../src/looks/shape/flat.js';
 import { METAL_SURFACE } from '../src/looks/lib/line-metal.js';
 
@@ -144,7 +144,7 @@ describe('flat', () => {
       return { x: 0, z: -1.5, radius: 2 };
     };
     const { surface } = made({}, { ground: 0, rim });
-    expect(asked).toEqual({ rows: 4, spacing: 1, away: true, lead: 6.4, apron: 0, width: 16 });
+    expect(asked).toEqual({ rows: 4, spacing: 1, away: true, rear: false, lead: 6.4, apron: 0, width: 16 });
     expect(surface.reach()).toMatchObject({ left: -2, right: 2 });
     // On it a body is held up; past the edge nothing holds it, level ground or no.
     expect(surface.touch([0, 0.5, -1.5], 1)).not.toBeNull();
@@ -264,4 +264,13 @@ test('land that stands out of the level ground is solid, and slopes as it rises'
   // Where it stands higher than the rows, it is what is touched.
   expect(made({}, { ground: 0, land: () => 3 }).surface.touch([0, 3.2, 0], 0.5)).toMatchObject({ height: 3, calm: false });
   expect(made({}, { ground: 0, land: () => 0.5 }).surface.touch([0, 1.2, 0], 0.5)).toMatchObject({ height: 1, calm: false });
+});
+
+test('an ebb deeper than the rows never reaches the live row', () => {
+  // Ten rows under an ebb of ten: the live row stands at full height, the oldest is level.
+  expect(ebbAt(0, 10, true, 10)).toBe(1);
+  expect(ebbAt(8, 10, true, 10)).toBe(0);
+  expect(ebbAt(4, 10, true, 10)).toBe(0.5);
+  // With rows enough, the ebb is as deep as asked.
+  expect(ebbAt(30, 40, true, 10)).toBeCloseTo(0.896);
 });

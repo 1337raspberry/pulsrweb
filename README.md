@@ -164,7 +164,7 @@ Numbers can be whole or decimal. Names are sent as text.
 | `attack` | attack | 0.05 to 1 |
 | `decay` | decay | 0.05 to 1 |
 | `rising` | rising | 0 or 1 |
-| `flow` | flow | away, towards live |
+| `flow` | flow | away, rear view, towards live |
 | `pause` | pause on silence | 0 or 1 |
 | `sync` | file sound sync | -300 to 300 |
 | `lineWidth` | line width | 0.5 to 6 |

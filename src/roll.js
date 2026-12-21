@@ -9,7 +9,7 @@
 // of its own.
 import { LISTED } from './looks/manifest.js';
 import { PALETTES } from './palettes.js';
-import { FLAT_PRESETS, FLOWS, OBJECTS, SCENE_LINES, SCENE_PRESETS, SETTINGS, allowed, defaults } from './settings.js';
+import { FLAT_PRESETS, OBJECTS, SCENE_LINES, SCENE_PRESETS, SETTINGS, allowed, defaults } from './settings.js';
 
 // What a roll sets, in the order to set it: the preset comes before what is changed from
 // it, the scene before what it limits, a palette before its colours, and the objects last.
@@ -50,9 +50,9 @@ export function lockedNames(locked = []) {
 const STAGINGS = ['immersive', 'closeup', 'division'];
 const STAGED = 0.75;
 // A scene whose rows are more than a ridge standing in it starts from a preset of its own
-// in place of one of those three: the shore's rows are its sea, which has to fill the view
-// and reach the horizon. Such a roll leaves these as that preset has them, whatever else
-// it moves, and the rows flowing away, the one way the scene is laid out for.
+// in place of one of those three: the shore's rows are its sea, a band of it laid out for
+// the scene's own view. Such a roll leaves these as that preset has them, whatever else it
+// moves, and the preset's flow, as the scene is laid out for it.
 const OWN_STAGING = { shore: 'shore' };
 const OWN_KEPT = ['rows', 'spacing'];
 
@@ -267,7 +267,7 @@ function assemble(random, wild, held, flat) {
   for (const name of OBJECTS) objects[name] = hold(name, () => objects[name]);
   const look = { preset, scene, shape, line, tint, backdrop, filter, filter2, palette: palette.name, colours, peak, speed, rows, ...objects };
   if (!wild) return look;
-  look.flow = !own && random() < TOWARDS ? FLOWS[1] : FLOWS[0];
+  look.flow = own ? base.flow : random() < TOWARDS ? 'towards live' : 'away';
   look.rising = random() < 0.5;
   for (const name of STRAYED) look[name] = slider(name);
   return look;
