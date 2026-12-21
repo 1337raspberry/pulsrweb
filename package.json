@@ -17,6 +17,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "check": "node scripts/check.mjs",
     "desktop": "vite build && electron .",
     "desktop:dev": "electron . --dev",
     "desktop:pack": "vite build && electron-builder --publish never",
