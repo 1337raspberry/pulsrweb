@@ -12,6 +12,9 @@ export default defineConfig({
     desk: 'desk.html',
     projector: 'projector.html',
   },
+  // The tests are all in tests/. Vitest's own default looks everywhere but node_modules and
+  // .git, which takes in copies of the tests in git worktrees and packed apps as well.
+  test: { include: ['tests/**/*.test.js'] },
   server: { port: 8137, strictPort: true },
   preview: { port: 8138, strictPort: true },
   // Each entry of a look is fetched by itself when it is first needed (src/looks/entries.js).
