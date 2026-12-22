@@ -41,6 +41,9 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - `entryOf` throws for an entry not yet fetched, because entries are fetched on demand: fetch with `fetchEntries` first.
 - Anything a look draws has to be in the `group` it returns, because looks are built and compiled ahead (`makeAhead`, `stage.prepare`) and anything outside the group compiles on first sight and hitches.
 - A look being rehearsed ahead must not disturb what the look that is on shows.
+- An entry that keeps state at module level goes in `PANEL_LEFT_OUT` (roll.js), because the splitclock (`src/splitclock/`) draws several looks at once and two copies would share that state; a roll test finds one that is missing.
+- What a look needs worked out from its settings goes in `src/scene/look-setup.js`, not `main.js`, because the page's own look and the splitclock's panes both use it and must agree.
+- The renderer compiles one look ahead at a time, and only while the view it is for is drawn each frame, so turning the splitclock on calls `stage.stopPreparing()`: a page look left half made would hold up every pane.
 - Every look is written for both a dark and a light background (`light` uniform; the light version is usually ink on paper), and a change of lightness rebuilds the look.
 - The `slitscan`, `cracked` and `ripple` filters, the `plasma` backdrop and the `sticks` object are commented out of their lists on purpose.
 
@@ -57,7 +60,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - A geometry attribute's name becomes an identifier in the shader, so it must not be a GLSL or WGSL keyword (`out` compiled on WebGPU and failed on WebGL).
 - A mesh built by hand winds its triangles counter-clockwise seen from outside, because wound the other way its near side is culled and its inside shows, lit as if nothing were wrong.
 - `mx_worley_noise_vec2` gives squared distances, so take their roots.
-- The canvas's multisampled picture and its depth are not kept after the pass (`unstored` in stage.js), which saves about 270 MB on a tiled GPU, so nothing may read the frame buffer's samples after its pass.
+- The canvas's multisampled picture and its depth are not kept after the pass (`unstored` in chain.js), which saves about 270 MB on a tiled GPU, so nothing may read the frame buffer's samples after its pass.
 
 ## Scenes
 

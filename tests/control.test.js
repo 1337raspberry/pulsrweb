@@ -240,6 +240,9 @@ test('osc addresses ask for what they say', () => {
   expect(routeOsc('/pulsr/blackout', [1])).toEqual({ switch: 'blackout', on: true });
   expect(routeOsc('/pulsr/freeze', [0])).toEqual({ switch: 'freeze', on: false });
   expect(routeOsc('/pulsr/auto', [true])).toEqual({ switch: 'auto', on: true });
+  expect(routeOsc('/pulsr/splitclock', [1])).toEqual({ switch: 'splitclock', on: true });
+  expect(routeOsc('/pulsr/splitclock', [0])).toEqual({ switch: 'splitclock', on: false });
+  expect(routeOsc('/pulsr/splitclock')).toEqual({ switch: 'splitclock', on: undefined });
   expect(routeOsc('/pulsr/set/peak', [0.8])).toEqual({ set: 'peak', value: 0.8 });
   expect(routeOsc('/pulsr/knob/peak', [0.25])).toEqual({ run: 'set:peak', amount: 0.25 });
   expect(routeOsc('/pulsr/knob/peak', ['x'])).toBe(null);

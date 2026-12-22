@@ -1,6 +1,7 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
-import { FINISHES, ROLLED, ROLLED_WILD, ROLL_MOST, roll, rollView } from '../src/roll.js';
-import { OBJECTS, PRESET_COLOURS, SETTINGS, UNLISTED, defaults, fitted } from '../src/settings.js';
+import { FINISHES, PANEL_LEFT_OUT, ROLLED, ROLLED_WILD, ROLL_MOST, roll, rollPanel, rollView } from '../src/roll.js';
+import { OBJECTS, PRESET_COLOURS, SCENE_LINES, SETTINGS, UNLISTED, defaults, fitted } from '../src/settings.js';
 import { SLOTS } from '../src/looks/index.js';
 import { findPalette } from '../src/palettes.js';
 
@@ -337,6 +338,83 @@ test('a roll respects what is locked', () => {
   }
 });
 
+test('a panel is a plain roll with no scene, no objects and nothing that cannot be drawn twice', () => {
+  const random = seeded(1);
+  for (let i = 0; i < 300; i++) {
+    const look = rollPanel(random, i % 3 === 0 ? { palette: 'nord', colours: 'frost', shape: 'bounce', scene: 'sea', balls: 3 } : {});
+    expect(look.scene).toBe('none');
+    for (const name of OBJECTS) expect(look[name]).toBe(0);
+    for (const [slot, names] of Object.entries(PANEL_LEFT_OUT)) expect(names).not.toContain(look[slot]);
+    if (i % 3 === 0) expect([look.palette, look.colours]).toEqual(['nord', 'frost']);
+    // As the options would leave it: nothing in it is out of what its settings allow.
+    const fit = fitted({ ...defaults(look.preset, look.palette), ...look });
+    for (const name of Object.keys(look)) expect(fit[name], name).toEqual(look[name]);
+  }
+});
+
+test('a panel leaves out every entry that keeps state at module level', () => {
+  const kept = [];
+  for (const slot of ['shape', 'line', 'tint', 'backdrop', 'filter']) {
+    const folder = new URL(`../src/looks/${slot}/`, import.meta.url);
+    for (const file of readdirSync(folder)) {
+      if (!file.endsWith('.js') || file === 'index.js') continue;
+      const source = readFileSync(new URL(file, folder), 'utf8');
+      // A variable or a uniform of the module's own, a hook on the entry itself that is told
+      // every frame or asked where the camera is to look, or a path travelled (laidPath),
+      // which keeps where it has got to.
+      const own = /^let /m.test(source) || /^const \w+ = uniform(Array)?\(/m.test(source) || /^ {2}(frame|lead)\b/m.test(source) || /\blaidPath\(/.test(source);
+      if (own) kept.push(`${slot} ${file.slice(0, -3)}`);
+    }
+  }
+  expect(kept.sort()).toEqual(['line zap', 'shape bounce', 'shape meander', 'shape plumbing', 'tint chameleon']);
+  for (const entry of kept) {
+    const [slot, name] = entry.split(' ');
+    expect(PANEL_LEFT_OUT[slot], entry).toContain(name);
+  }
+});
+
+test('a panel never takes a shape that keeps the path it travels at module level', () => {
+  const random = seeded(4);
+  const seen = new Set();
+  for (let i = 0; i < 2000; i++) seen.add(rollPanel(random, i % 2 ? { shape: 'meander' } : { shape: 'plumbing' }).shape);
+  for (let i = 0; i < 2000; i++) seen.add(rollPanel(random).shape);
+  for (const name of ['meander', 'plumbing', 'bounce']) expect(seen.has(name), name).toBe(false);
+  // The strange shapes still come up, the others than these.
+  expect(seen.has('mobius') || seen.has('totem') || seen.has('drum') || seen.has('marble')).toBe(true);
+});
+
+test('a panel never takes a scene\'s finish for its line, and still has lines enough', () => {
+  expect(PANEL_LEFT_OUT.line).toEqual(expect.arrayContaining(SCENE_LINES));
+  // Every name left out is an entry of its slot, and every slot keeps entries to roll.
+  for (const [slot, names] of Object.entries(PANEL_LEFT_OUT)) {
+    const all = SLOTS[slot].map((entry) => entry.name);
+    for (const name of names) expect(all, `${slot} ${name}`).toContain(name);
+    expect(all.filter((name) => !names.includes(name)).length, slot).toBeGreaterThan(5);
+  }
+  const random = seeded(12);
+  const lines = new Map();
+  for (let i = 0; i < 3000; i++) {
+    // A held line that is left out is rolled afresh; one that is not is kept.
+    const look = rollPanel(random, i % 10 === 0 ? { line: 'lava' } : i % 10 === 1 ? { line: 'neon' } : {});
+    expect(PANEL_LEFT_OUT.line).not.toContain(look.line);
+    if (i % 10 === 1) expect(look.line).toBe('neon');
+    else lines.set(look.line, (lines.get(look.line) ?? 0) + 1);
+  }
+  // Every line not left out comes up, none of them rarely.
+  const kept = SLOTS.line.map((entry) => entry.name).filter((name) => !PANEL_LEFT_OUT.line.includes(name));
+  expect([...lines.keys()].sort()).toEqual([...kept].sort());
+  const fair = 2700 / kept.length;
+  for (const [name, count] of lines) expect(count, name).toBeGreaterThan(fair / 2);
+});
+
+test('a panel\'s roll always ends, whatever its random numbers', () => {
+  // Numbers stuck at one end would roll the same left-out entry for ever.
+  for (const stuck of [0, 0.5, 0.999999]) {
+    const look = rollPanel(() => stuck, { line: 'lava', shape: 'bounce', tint: 'chameleon' });
+    for (const [slot, names] of Object.entries(PANEL_LEFT_OUT)) expect(names, `${stuck}`).not.toContain(look[slot]);
+  }
+});
+
 test('the camera is sent to either side, in and out, and its target a little way off', () => {
   const random = seeded(9);
   const views = Array.from({ length: 2000 }, () => rollView(random));
@@ -376,7 +454,8 @@ test('some rolls are a preset as it is, a 2D one more often than a 3D one, with 
       expect(look.filter2).not.toBe(look.filter);
     }
     if (changed.length) expect(changed[0]).toMatch(/^filter2?$/);
-    expect(fitted(look)).toEqual(look);
+    const fit = fitted({ ...defaults(look.preset, look.palette), ...look });
+    for (const name of Object.keys(look)) expect(fit[name], name).toEqual(look[name]);
   }
   const added = whole.filter((look) => look.filter !== defaults(look.preset).filter || look.filter2 !== defaults(look.preset).filter2);
   expect(added.length / whole.length).toBeGreaterThan(0.25);

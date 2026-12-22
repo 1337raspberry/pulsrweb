@@ -19,6 +19,7 @@ export const ACTIONS = {
   freeze: 'freeze',
   auto: 'auto on/off',
   clear: 'clear screen',
+  splitclock: 'splitclock on/off',
   tap: 'tap tempo',
   'tap off': 'beat from the music',
 };

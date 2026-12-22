@@ -290,6 +290,37 @@ test('a tap on its own moves a tapped tempo onto itself and keeps its pace', () 
   for (const t of fired) expect(Math.abs(((t - 0.25) * 2) - Math.round((t - 0.25) * 2)) / 2).toBeLessThanOrEqual(1 / fps + 1e-9);
 });
 
+test('signals started later keep in time with a tapped tempo they are given', () => {
+  const fps = 60;
+  const ridge = { raw: new Float32Array(2 * BANDS), p: { span: 0.7, axisCurve: 0.75 } };
+  const first = createSignals(BANDS);
+  const second = createSignals(BANDS);
+  expect(first.cadence()).toBe(null);
+  const fired = [[], []];
+  for (let n = 0; n <= 6 * fps; n++) {
+    if (n === 0) first.tap();
+    if (n === 30) first.tap(0.5);
+    // A second set of signals, made a little way off the beat, is handed the first's.
+    if (n === 100) {
+      const { period, next } = first.cadence();
+      expect(period).toBeCloseTo(0.5);
+      second.tap(period, next);
+    }
+    [first, second].forEach((signals, i) => {
+      const before = signals.values.beats;
+      signals.update(ridge, n === 0 ? 0 : 1 / fps, false);
+      if (signals.values.beats > before) fired[i].push(n);
+    });
+  }
+  // No beat of its own when it was handed the tempo, and every beat after on the first's.
+  expect(fired[1].length).toBeGreaterThan(5);
+  expect(fired[1][0]).toBeGreaterThan(100);
+  for (const n of fired[1]) expect(fired[0]).toContain(n);
+  expect(fired[0].filter((n) => n > 100)).toEqual(fired[1]);
+  second.listen();
+  expect(second.cadence()).toBe(null);
+});
+
 test('a kick is no beat while a tempo is tapped, and is one again after', () => {
   const frames = analyse(8, (t) => {
     const k = Math.exp(-(t % 0.5) * 30) * Math.sin(2 * Math.PI * 60 * (t % 0.5)) * 0.9;

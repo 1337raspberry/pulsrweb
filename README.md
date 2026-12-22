@@ -18,6 +18,7 @@ pulsr turns whatever you are listening to into a ridge of lines that moves with 
 - **A** is auto mode. changes the look by itself, to a random one or to the bank's next slot.
 - **The bank:** shift and a number key keep a look, and the number key itself puts it back.
 - **M** taps the tempo when pulsr misses the beat.
+- **W** is splitclock: up to four random looks share the screen, each in a pane of its own, round a clock of the time of day. panes cut in and out on the clock's ticks. **R** there swaps a pane picked at random for a new look on the next tick.
 - **copy look** gives a link to exactly what is on screen. you can paste this back into the text box and press enter, or share it etc
 
 ## Playing it live
@@ -54,6 +55,7 @@ MIDI and OSC are in the options' control folder. MIDI pads on notes 36 to 51 put
 | `V` | the camera back to the front |
 | `X` | blackout |
 | `Z` | freeze |
+| `W` | splitclock on and off: random looks share the screen round a clock |
 | `M` | tap the tempo; with shift, back to the beat in the music |
 | `F` | full screen |
 | `shift + F` | clear screen; esc leaves |
@@ -76,7 +78,7 @@ MIDI and OSC are in the options' control folder. MIDI pads on notes 36 to 51 put
 | any other pad, key or button | whatever it is tied to with learn: an action, a slot, or a switch or list to step through |
 | any knob or fader | the slider or list it is tied to with learn, moved through its whole range |
 
-Learn ties a pad, a key or a button to any of: random look, back one look, next palette, next colours, next preset, previous preset, next slot, previous slot, reset view, blackout, freeze, auto on/off, clear screen, tap tempo, beat from the music; to a slot; or to any setting. It ties a knob or a fader to any slider or list.
+Learn ties a pad, a key or a button to any of: random look, back one look, next palette, next colours, next preset, previous preset, next slot, previous slot, reset view, blackout, freeze, auto on/off, clear screen, splitclock on/off, tap tempo, beat from the music; to a slot; or to any setting. It ties a knob or a fader to any slider or list.
 
 **OSC**
 
@@ -99,6 +101,7 @@ Learn ties a pad, a key or a button to any of: random look, back one look, next 
 | `/pulsr/freeze [0 or 1]` | the same, for freeze |
 | `/pulsr/auto [0 or 1]` | the same, for auto |
 | `/pulsr/clear [0 or 1]` | the same, for clear screen |
+| `/pulsr/splitclock [0 or 1]` | the same, for splitclock |
 | `/pulsr/tap` | a tap of the tempo: from the second, beats keep the taps’ pace |
 | `/pulsr/tap/off` | back to the beat in the music |
 | `/pulsr/set/<setting> <value>` | a setting to a value of its own, as listed below |

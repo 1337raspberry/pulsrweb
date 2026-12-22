@@ -26,6 +26,7 @@ const LETTERS = {
   n: ['next file'],
   b: ['previous file'],
   i: ['input'],
+  w: ['splitclock'],
 };
 
 // The digit keys are the first ten bank slots, the 0 key being the tenth.
@@ -45,7 +46,7 @@ export function keyAction({ key, code, shiftKey }, { takes = false, inspect = fa
   if (lower === 'c' && takes) return shiftKey ? 'portrait' : 'take';
   if (lower === 'k' && takes) return 'take start';
   if (lower === 'l' && takes) return 'take stop';
-  if (lower === 'w' && inspect) return 'sheet view';
+  if (lower === 'w' && shiftKey && inspect) return 'sheet view';
   if (lower === 'y' && saving && !shiftKey) return 'save roll';
   if (lower === 'o' && shiftKey && output) return 'output mode';
   const pair = Object.hasOwn(LETTERS, lower) ? LETTERS[lower] : null;
@@ -67,7 +68,7 @@ export function arrowsOwned(target) {
 }
 
 // The letters that do not bring the status line back: trying looks one after another,
-// tapping, and the bank's steps leave the picture clear.
-export function QUIET_KEYS(takes, inspect) {
-  return takes ? 'rxzmcklw[]' : inspect ? 'rxzmw[]' : 'rxzm[]';
+// tapping, the splitclock and the bank's steps leave the picture clear.
+export function QUIET_KEYS(takes) {
+  return takes ? 'rxzmcklw[]' : 'rxzmw[]';
 }

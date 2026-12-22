@@ -1,0 +1,141 @@
+import { beforeAll, describe, expect, test } from 'vitest';
+import { PerspectiveCamera, Vector3 } from 'three/webgpu';
+
+// The rig asks whether motion is to be reduced; here it never is.
+beforeAll(() => {
+  globalThis.window ??= {};
+  window.matchMedia ??= () => ({ matches: false, addEventListener() {} });
+});
+
+const STEP = 1000 / 60;
+const OPEN = { depth: 30, tilt: 18, sleeve: false, framing: 12.7 };
+const SLEEVE = { depth: 23.7, tilt: 40, sleeve: true };
+
+// Orbit controls that do nothing but keep their target and tell of a drag.
+function fakeControls() {
+  const heard = {};
+  return {
+    target: new Vector3(),
+    cursor: new Vector3(),
+    addEventListener: (name, listener) => { heard[name] = listener; },
+    update() {},
+    drag() {
+      heard.start();
+      heard.end();
+    },
+  };
+}
+
+// A rig on a picture whose shape can be changed, live in `layout`, moved on frame by frame.
+async function rigOn(layout, { drift = false, controls = null } = {}) {
+  const { createRig } = await import('../src/scene/rig.js');
+  const picture = { width: 1280, height: 800 };
+  const camera = new PerspectiveCamera(30, picture.width / picture.height, 1, 1000);
+  const rig = createRig(camera, { controls, shape: () => ({ ...picture, fixed: null, tall: 1 }) });
+  let now = performance.now();
+  const frames = (n) => {
+    for (let i = 0; i < n; i++) {
+      now += STEP;
+      rig.place(now);
+      rig.release();
+    }
+  };
+  const reshape = (width, height) => {
+    picture.width = width;
+    picture.height = height;
+    camera.aspect = width / height;
+    rig.reshape();
+  };
+  // The camera's turn to one side of its target, in degrees, and its distance from it.
+  const seen = () => {
+    const d = camera.position.clone().sub(rig.target);
+    return { azimuth: (Math.atan2(d.x, d.z) * 180) / Math.PI, distance: d.length() };
+  };
+  rig.setLayout(layout);
+  rig.setFov(30);
+  rig.goLive({ drift, snap: true });
+  frames(60);
+  return { rig, camera, frames, reshape, seen };
+}
+
+const close = (a, b) => {
+  for (let i = 0; i < 3; i++) {
+    expect(a.position[i]).toBeCloseTo(b.position[i], 6);
+    expect(a.target[i]).toBeCloseTo(b.target[i], 6);
+  }
+};
+
+describe('a camera in a picture that changes shape', () => {
+  test('an open layout keeps a view it was sent to, whatever the shape', async () => {
+    const { rig, frames, reshape } = await rigOn(OPEN);
+    rig.roam({ turn: 0.6, zoom: 0.7, pan: [1, 0, 0] });
+    frames(60);
+    const sent = rig.getView();
+    reshape(400, 700);
+    frames(60);
+    close(rig.getView(), sent);
+    reshape(1280, 800);
+    frames(60);
+    close(rig.getView(), sent);
+  });
+
+  test('the sleeve keeps a view it was sent to, or dragged to', async () => {
+    const { rig, frames, reshape } = await rigOn(SLEEVE);
+    rig.setView({ position: [12, 20, 10], target: [1, 0.75, -11.85] });
+    frames(60);
+    const sent = rig.getView();
+    reshape(500, 900);
+    frames(60);
+    close(rig.getView(), sent);
+
+    const controls = fakeControls();
+    const dragged = await rigOn(SLEEVE, { controls });
+    controls.drag();
+    const held = dragged.rig.getView();
+    dragged.reshape(500, 900);
+    dragged.frames(60);
+    close(dragged.rig.getView(), held);
+  });
+
+  test('the sleeve at its front view is fitted to the new shape, and back again', async () => {
+    const { rig, frames, reshape, seen } = await rigOn(SLEEVE);
+    const front = rig.getView();
+    const far = seen().distance;
+    reshape(400, 800);
+    frames(60);
+    // A narrower picture stands further back to keep the poster's rows across it.
+    expect(seen().distance).toBeGreaterThan(far * 1.2);
+    reshape(1280, 800);
+    frames(60);
+    close(rig.getView(), front);
+  });
+
+  test('a view sent away is forgotten once the camera is sent home', async () => {
+    const { rig, frames, reshape, seen } = await rigOn(SLEEVE);
+    rig.roam({ turn: 0.5 });
+    frames(60);
+    rig.resetView();
+    frames(60);
+    const far = seen().distance;
+    reshape(400, 800);
+    frames(60);
+    expect(seen().distance).toBeGreaterThan(far * 1.2);
+  });
+
+  // Started afresh, the drift eases in from nothing over seconds, and its sway from side to
+  // side is a slow one; reshaped every two seconds it would never get far from straight on.
+  for (const [name, layout] of [['an open layout', OPEN], ['the sleeve', SLEEVE]]) {
+    test(`${name} drifts on through changes of shape`, async () => {
+      const { frames, reshape, seen } = await rigOn(layout, { drift: true });
+      let most = 0;
+      for (let i = 0; i < 12; i++) {
+        reshape(i % 2 ? 1280 : 700, 800);
+        for (let f = 0; f < 120; f++) {
+          frames(1);
+          most = Math.max(most, Math.abs(seen().azimuth));
+        }
+      }
+      expect(most).toBeGreaterThan(4);
+    });
+  }
+});

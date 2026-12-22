@@ -445,9 +445,15 @@ export function createSignals(bands) {
   // A beat now, by hand. With `period`, the seconds from one beat to the next, beats then
   // carry on from this one at that pace, and none is taken from the sound until listen()
   // is called. With no period a pace already tapped keeps going, timed from this beat.
-  function tap(period = 0) {
-    tapped = true;
+  // With `wait`, there is no beat now: the next is due that many seconds from now, which
+  // keeps these beats in time with another's (see cadence()).
+  function tap(period = 0, wait = 0) {
     if (period > 0) pace = period;
+    if (wait > 0) {
+      untilNext = wait;
+      return;
+    }
+    tapped = true;
     untilNext = pace;
   }
 
@@ -460,5 +466,10 @@ export function createSignals(bands) {
   // The tapped pace in beats a minute, or 0 while the beats come from the sound.
   const tempo = () => (pace > 0 ? 60 / pace : 0);
 
-  return { values, update, bands, tap, listen, tempo };
+  // A tapped tempo as `{ period, next }`, the seconds from one beat to the next and until
+  // the next is due, for other signals to keep in time with; null while the beats come
+  // from the sound.
+  const cadence = () => (pace > 0 ? { period: pace, next: tapped ? 0 : Math.max(0, untilNext) } : null);
+
+  return { values, update, bands, tap, listen, tempo, cadence };
 }

@@ -26,6 +26,15 @@ import { randomFrom } from '../looks/lib/random.js';
 export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer, more = {} }) {
   // The backdrop that is up: what make() gave, once put() has taken it.
   let on = null;
+  // The textures a picture is drawn into are the canvas's shape. Where the picture is drawn
+  // at a size of its own (`resolution` is not the canvas's), they are drawn at the larger
+  // of the two shares that size is of the canvas's, as the filters' are, so that no way
+  // across has fewer pixels than it is shown with.
+  const buffer = new Vector2();
+  function share() {
+    renderer.getDrawingBufferSize(buffer);
+    return Math.max(resolution.value.x / Math.max(buffer.x, 1), resolution.value.y / Math.max(buffer.y, 1));
+  }
   // The ground is painted by a sheet of its own that fills the screen behind everything
   // else, wherever the camera stands, so that it belongs to its backdrop and can be made
   // ready with it.
@@ -79,7 +88,7 @@ export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer
   // the same run of numbers, so that what happens by chance in one happens in the other.
   function make(entry, sky = null, { pinned = false } = {}) {
     const seed = Math.floor(Math.random() * 2 ** 32);
-    // The textures `atScale` drew into.
+    // The textures `atScale` drew into, each with the scale it was asked for.
     const soft = [];
     // The renderer is handed on for a backdrop that renders a three.js scene into its picture.
     const common = {
@@ -101,7 +110,7 @@ export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer
       ...common, resolution: sized ?? resolution, ray: through, uv: pinned ? onDome(through) : uv(), random: randomFrom(seed),
       atScale: (node, scale) => {
         const drawn = rtt(node, null, null, { resolutionScale: scale });
-        soft.push(drawn);
+        soft.push([drawn, scale]);
         return drawn.sample(uv());
       },
     };
@@ -190,6 +199,8 @@ export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer
     // where its picture is on a dome: there the ridge has the ground as it is.
     const own = pinned ? null : made.behindRidge ?? entry.behindRidge;
     const behindRidge = own ? own(ground) : under ? sky.behindRidge : ground;
+    // The share its textures were last drawn at (see share()), or null before the first frame.
+    let sharedAt = null;
     return {
       group, ground, behindRidge, groundAt,
       // Over a picture of its own, the sky's is hidden, and so is what it would paint.
@@ -203,6 +214,17 @@ export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer
       behind,
       frame: (tick) => {
         sky?.frame(tick);
+        // The textures are resized only when the share changes, which it does only for a
+        // picture drawn at a size of its own.
+        const across = share();
+        if (across !== sharedAt) {
+          sharedAt = across;
+          const fit = (drawn, scale) => {
+            if (drawn && drawn.getResolutionScale() !== scale * across) drawn.setResolutionScale(scale * across);
+          };
+          fit(picture, 1);
+          for (const [drawn, scale] of soft) fit(drawn, scale);
+        }
         // A sky is painted as the dome's own camera sees it, whatever the scene's does.
         if (sized) fine(sized, resolution.value.y, tick.camera);
         const told = pinned ? { ...tick, camera: level(tick.camera) } : tick;
@@ -212,7 +234,7 @@ export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer
       dispose() {
         made.dispose?.();
         dome?.dispose();
-        for (const drawn of soft) drawn.dispose();
+        for (const [drawn] of soft) drawn.dispose();
         // The texture, and the material that drew into it.
         picture?.dispose();
         material?.dispose();
@@ -239,5 +261,17 @@ export function createBackdrop({ scene, shared, resolution, pixelRatio, renderer
     on?.frame(tick);
   }
 
-  return { make, put, frame };
+  // Lets go of the backdrop that is up and of the shapes every backdrop is drawn on, for a
+  // place done with for good.
+  function dispose() {
+    if (on) {
+      scene.remove(on.group);
+      on.dispose();
+      on = null;
+    }
+    sheet.dispose();
+    box.dispose();
+  }
+
+  return { make, put, frame, dispose };
 }

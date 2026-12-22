@@ -10,7 +10,7 @@ import { createControls } from './ui/controls.js';
 import { createStage } from './scene/stage.js';
 import { createPace } from './scene/pace.js';
 import { HistoryRows } from './scene/history-rows.js';
-import { posterWidth } from './scene/view-math.js';
+import { filterContext, lensOf, lightOf, meshValues, ridgeLook, rigLayout } from './scene/look-setup.js';
 import { createRidgeMesh, WIDTH as ROW_WIDTH } from './scene/ridge-mesh.js';
 import { LAYOUTS, OBJECTS, PRESET_COLOURS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse, readLook, writeLook } from './settings.js';
 import { findPalette, findGradient } from './palettes.js';
@@ -35,6 +35,7 @@ import { createSurroundings } from './scene/surroundings.js';
 import { createSurface } from './scene/surface.js';
 import { createRipples } from './scene/ripples.js';
 import { createWorld } from './scene/world.js';
+import { createSplitclock } from './splitclock/splitclock.js';
 import { BufferGeometry, Float32BufferAttribute, Points, PointsNodeMaterial } from 'three/webgpu';
 import { vec3 } from 'three/tsl';
 import { autoCountsIn, frozenDraw, letsGoOfHeld, onStageIn, whatDraws } from './output/views.js';
@@ -99,6 +100,9 @@ const shared = createShared(BANDS);
 // How the metal sheet is shown, for inspecting it: one of SHEET_VIEWS.
 shared.inspect = { sheet: SHEET_VIEWS[0] };
 let stage = null;
+// The splitclock, the screen shared by random looks round a clock in place of the look that
+// is on (src/splitclock): made with the stage.
+let splitclock = null;
 let mesh = null;
 let backdrop = null;
 // What shiny things see of the world round them, drawn each frame while something reads it.
@@ -276,6 +280,7 @@ function setView(view) {
   }
   if (view !== 'live') inputs.close();
   if (view !== 'intro' && view !== 'asking') intro.hide();
+  applySplitclock();
 }
 
 // Whether the ridge is up on its own, playing or stopped, as it always is on the output page.
@@ -649,16 +654,6 @@ function set(name, value, kept = NOTHING) {
   if (panel) panel.refresh();
 }
 
-// A sleeve layout is fitted to the poster and seen flat on the cover; the others are open.
-// A shape that is not the flat ridge brings its own, and a scene may.
-const layout = () => {
-  const own = listedAs('shape', values.shape).layout ?? listedAs('scene', values.scene).layout;
-  const staged = LAYOUTS[values.preset] ?? LAYOUTS.division;
-  // A shape's own layout is tuned for a long lens; a preset with a wide one stands back from it.
-  return own ? { ...own, framing: own.framing * (staged.back ?? 1) } : staged;
-};
-const isSleeve = () => layout().sleeve;
-
 // The view the preset that is on brings, while its own shape is on, or null.
 function presetView() {
   const own = LAYOUTS[values.preset]?.view;
@@ -673,39 +668,22 @@ function toFront() {
   else stage.resetView();
 }
 
-// On the sleeve the line setting is the width at a poster of this many pixels; it is scaled
-// with the poster, within limits, so the ridge keeps its weight from a phone to a large screen.
-const LINE_AT_POSTER = 560;
-
 function applyValues() {
-  Object.assign(shared.lens, {
-    focus: values.lensFocus, depth: values.lensDepth, angle: values.lensAngle, blur: values.lensBlur, ramp: values.lensRamp, sway: values.lensSway,
-  });
+  Object.assign(shared.lens, lensOf(values));
   if (!mesh) return;
-  const scale = Math.min(1.6, Math.max(0.7, posterWidth(window.innerWidth, window.innerHeight) / LINE_AT_POSTER));
-  // The ridge's `flow` is 0 away, 1 towards live. Seen from behind, the rows are laid out
-  // as they are flowing away, and the scene lays them out mirrored (`rear`).
-  const flow = values.flow === 'towards live' ? 1 : 0;
-  const rear = values.flow === 'rear view' ? 1 : 0;
-  mesh.setValues({ ...values, flow, rear, lineWidth: values.lineWidth * (isSleeve() ? scale : 1) });
+  mesh.setValues(meshValues(values, { width: window.innerWidth, height: window.innerHeight }));
 }
 
 // The camera's front view follows the layout, and on the sleeve the poster's shape follows
 // the rows' reach and the tilt.
 function applyLayout() {
-  const sleeve = isSleeve();
-  const depth = (values.rows - 1) * values.spacing;
+  const laid = rigLayout(values);
+  const { sleeve, depth } = laid;
   const tilt = (values.tilt * Math.PI) / 180;
   const ratio = sleeve ? (depth * Math.sin(tilt) + PEAK_ROOM * Math.cos(tilt)) / ROW_WIDTH : 1;
   document.documentElement.style.setProperty('--poster-ratio', ratio.toFixed(4));
   page.flag('sleeve', sleeve);
-  const own = layout();
-  if (stage) {
-    stage.setLayout({
-      depth, sleeve, framing: own.framing, target: own.target, orbit: own.orbit, spin: own.spin, fits: own.fits, reach: own.reach, azimuth: own.azimuth,
-      tilt: own.tilt ?? values.tilt, ownTilt: own.tilt !== undefined,
-    });
-  }
+  if (stage) stage.setLayout(laid);
 }
 
 // Makes what is behind the ridge for the settings `of`: the scene, standing under the
@@ -751,20 +729,11 @@ function applyLook() {
   applyValues();
 }
 
-// What the ridge is made from: the look's entries, and what the backdrop or scene `set` gives it.
-const ridgeLook = (look, set) => ({
-  ...look, ground: set.behindRidge, veil: set.veil, solid: set.solid, groundAt: set.pictured ? set.groundAt : null, scene: set.ridge,
-});
-
-// What every filter is given beside the picture: `ground` is what is behind the ridge at a
-// screen point, and `scenic` says the look `of` is in a scene, where there is no such ground.
-const filterContext = (of, ground) => ({ ...shared, ground, scenic: of.scene !== 'none' });
-
 function applyFilters() {
   staleFilters = false;
   filtering = [entryOf('filter', values.filter), entryOf('filter', values.filter2)];
   if (chainAhead) stage.putFilters(chainAhead.chain);
-  else stage.setFilters(filtering, filterContext(values, groundAt));
+  else stage.setFilters(filtering, filterContext(shared, values, groundAt));
   chainAhead = null;
 }
 
@@ -1019,7 +988,6 @@ const SLOT_OF = { scene: 'scene', shape: 'shape', line: 'line', tint: 'tint', ba
 // What a look is made from: its seven entries, the objects it has on, whether it is
 // built for a light background, and the view its metal sheet is put on in.
 const lookKey = (of, light) => [...Object.keys(SLOT_OF).map((name) => listedAs(SLOT_OF[name], of[name]).name), thingsOn(of).join('+') || '-', light, shared.inspect.sheet].join(' ');
-const lightOf = (colour) => (0.2126 * colour.r + 0.7152 * colour.g + 0.0722 * colour.b > 0.18 ? 1 : 0);
 
 // Lets go of what was made ahead for a look that is not put on: its scene or backdrop,
 // ridge, chain and the objects made for it. The world, and the things in use, are not its.
@@ -1091,7 +1059,7 @@ function buildAhead(made, after, light) {
       let ridged = null;
       try {
         ridged = mesh.makeLook(ridgeLook(look, behind));
-        const chain = stage.makeFilters([entryOf('filter', after.filter), entryOf('filter', after.filter2)], filterContext(after, behind.groundAt));
+        const chain = stage.makeFilters([entryOf('filter', after.filter), entryOf('filter', after.filter2)], filterContext(shared, after, behind.groundAt));
         // The objects it will have on that are not built already, kept out of the scene
         // until the look is put on. The things in use belong to the scene that is on, so
         // a look in another scene has every one of its own made.
@@ -1130,7 +1098,7 @@ function buildAhead(made, after, light) {
     surroundings.place(was);
   }).then(
     () => { made.ready = true; },
-    (error) => { log(`a look could not be compiled ahead: ${error && error.message}`); },
+    (error) => { if (!made.dropped) log(`a look could not be compiled ahead: ${error && error.message}`); },
   ).finally(() => {
     preparing = null;
     made.busy = false;
@@ -1274,8 +1242,10 @@ function putRoll(given = null) {
   autoTimer.reset();
 }
 
+// With the splitclock on a roll goes to its panes: the look that is on is not shown there.
 function rollLook() {
-  putRoll();
+  if (splitclock?.isOn()) splitclock.reroll();
+  else putRoll();
 }
 
 // Back to every setting and the view as the last roll found them.
@@ -1746,6 +1716,37 @@ function switchFreeze(on = !frozen) {
   showHeld();
 }
 
+// ---- splitclock -----------------------------------------------------------------------
+
+// Whether the splitclock is switched on. It is about this sitting and not the look, so no
+// link, slot or roll holds it.
+let splitclockOn = false;
+
+function switchSplitclock(on = !splitclockOn) {
+  if (on === splitclockOn) return;
+  splitclockOn = on;
+  applySplitclock();
+  notify(on ? 'splitclock' : 'splitclock off');
+}
+
+// The splitclock runs while it is switched on and the ridge is up on its own, playing or
+// stopped; the cover is always the one look. Turned on, the page's own look stops being made
+// ahead (see the auto mode in frame()); turned off, the page's look is drawn again at once,
+// as it is now.
+function applySplitclock() {
+  if (!splitclock) return;
+  const on = splitclockOn && onStage();
+  if (on === splitclock.isOn()) return;
+  if (on) {
+    dropAhead();
+    splitclock.on();
+  } else {
+    splitclock.off();
+  }
+  // What is drawn changes as a new look does, and starts again at full resolution.
+  if (pace.reset()) scaleDue = 1;
+}
+
 // While the picture is blacked out or held, the status line says so and how to undo it,
 // whatever else it says meanwhile. In clear screen it stays off the picture with the rest.
 function showHeld() {
@@ -1789,7 +1790,7 @@ function hearBeats() {
 
 // ---- control from outside: a controller's pads and knobs, and messages ---------------
 
-const SWITCHES = { blackout: switchBlackout, freeze: switchFreeze, auto: switchAuto, clear: switchClear };
+const SWITCHES = { blackout: switchBlackout, freeze: switchFreeze, auto: switchAuto, clear: switchClear, splitclock: switchSplitclock };
 // What each of the ACTIONS does.
 const DO = {
   roll: () => rollLook(),
@@ -1805,6 +1806,7 @@ const DO = {
   freeze: () => switchFreeze(),
   auto: () => switchAuto(),
   clear: () => switchClear(),
+  splitclock: () => switchSplitclock(),
   tap: () => tapTempo(),
   'tap off': () => hearBeats(),
 };
@@ -2043,6 +2045,11 @@ function frame(stamp) {
     // A resize wipes the canvas, so the held picture is drawn again as it was when held. The
     // output page shows a held copy every frame instead, so that the same frame keeps going out.
     const draw = frozenDraw({ output: OUTPUT, held: stage.isHeld(), resized: stage.takeResized() });
+    // With the splitclock on, the panes and the clock are laid down again as they were.
+    if (splitclock.isOn()) {
+      if (draw !== 'nothing') splitclock.redraw();
+      return;
+    }
     if (draw === 'redraw') stage.render(lastStamp, placed);
     else if (draw === 'capture') stage.hold(lastStamp, placed);
     else if (draw === 'show') stage.showHeld();
@@ -2064,7 +2071,9 @@ function frame(stamp) {
   const step = Math.max(stamp - lastStamp, 0) / 1000;
   lastStamp = stamp;
   ring.hold += Math.min(Math.max(hold - ring.hold, -step * HOLD_EASE), step * HOLD_EASE);
-  if (!held) ridge.advance(stamp / 1000, made ? demo : idle ? quiet : ring);
+  // What the ridge reads, if it moves at all; the splitclock's panes read the same.
+  const source = held ? null : made ? demo : idle ? quiet : ring;
+  if (source) ridge.advance(stamp / 1000, source);
   // A new look is put on once its entries are here; until then the one that is on is drawn.
   const due = (staleLook || staleFilters) && arrived();
   // A new look starts at full resolution, whatever the last one needed.
@@ -2084,7 +2093,8 @@ function frame(stamp) {
   const seconds = stamp / 1000;
   const sounding = made ? !held : !idle && stamp - heardAt <= PAUSE_AFTER_MS;
   const dt = shared.update(ridge, seconds, sounding);
-  if (auto.mode !== 'off' && autoCountsIn({ output: OUTPUT, view: page.view() })) {
+  // Behind the splitclock the look that is on is not shown, and is not changed by itself.
+  if (auto.mode !== 'off' && !splitclock.isOn() && autoCountsIn({ output: OUTPUT, view: page.view() })) {
     // A change that is due waits for the look being made for it.
     if (autoTimer.tick({ ...auto, dt, beats: shared.signals.beats.value, heard: sounding, ready: !ahead || !ahead.busy })) autoStep();
     else if (!ahead && !preparing && autoTimer.soon(auto)) planAhead();
@@ -2103,8 +2113,10 @@ function frame(stamp) {
   stage.setLead(looking[0]?.lead?.() ?? null);
   backdrop.frame(tick);
   stage.frameFilters(tick);
-  // The camera's uniforms are written once it has moved for this frame.
-  stage.render(stamp, placed);
+  // The camera's uniforms are written once it has moved for this frame. The
+  // splitclock's panes and clock are drawn in place of the look that is on.
+  if (splitclock.isOn()) splitclock.frame({ seconds, heard: sounding, source });
+  else stage.render(stamp, placed);
   recorder.frame(stamp / 1000);
   stats.paints += 1;
   const share = document.visibilityState === 'visible' ? pace.feed(step * 1000) : null;
@@ -2322,6 +2334,13 @@ function start() {
   world = createWorld({ surface, ripples });
   Object.assign(more, { surroundings, world, ripples });
   backdrop = createBackdrop({ scene: stage.scene, shared, resolution: stage.resolution, pixelRatio: stage.pixelRatio, renderer: stage.renderer, more });
+  splitclock = createSplitclock({
+    stage, ring, signals: shared.signals, log,
+    // A pane's roll leaves what is locked as the look that is on has it, and every pane
+    // answers the music as the look that is on does.
+    held: () => Object.fromEntries([...lockedNames(locked)].map((name) => [name, values[name]])),
+    carried: () => Object.fromEntries([...UNROLLED].map((name) => [name, values[name]])),
+  });
   stage.scene.add(mesh.object);
   applyLook();
   applyFilters();
@@ -2353,6 +2372,7 @@ function start() {
   // is sound to drift to.
   const opening = linkView ?? presetView();
   if (onStage()) stage.goLive({ view: opening, drift: !OUTPUT && values.drift });
+  applySplitclock();
   if (OUTPUT) linkView = null;
 
   applyLayout();
@@ -2403,7 +2423,7 @@ function start() {
   if (OUTPUT) linkDesk(opening);
 
   // A hook for checking the page from a console.
-  window.pulsr = { ring, ridge, stats, stage, surroundings, world, surface, ripples, things, mesh, shared, values, set, panel, sheetView, lookAhead: () => ahead, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
+  window.pulsr = { ring, ridge, stats, stage, splitclock, pace, surroundings, world, surface, ripples, things, mesh, shared, values, set, panel, sheetView, lookAhead: () => ahead, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
 }
 
 // The page's keys: each does what control/keys.js says it does.
@@ -2431,6 +2451,7 @@ function listenForKeys() {
     auto: switchAuto,
     blackout: switchBlackout,
     freeze: switchFreeze,
+    splitclock: () => switchSplitclock(),
     tap: tapTempo,
     'tap off': hearBeats,
     portrait: switchPortrait,

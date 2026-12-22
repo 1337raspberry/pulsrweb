@@ -10,13 +10,27 @@ import { context, passTexture, texture, uniform, uv } from 'three/tsl';
 
 const drawn = /*@__PURE__*/ new Vector2();
 
-// Counts the times every memory has been told to start again.
-let forgotten = 0;
+// The memories being made while a chain of filters is built, if one is: see gather().
+let gathering = null;
 
-// Has every memory start again with its next frame, as if nothing had been drawn before:
-// for a chain of filters that was drawn ahead of time over another picture.
-export function forgetAll() {
-  forgotten += 1;
+// Builds with `build()` and gives back every memory made while it ran, so that a chain of
+// filters can later tell its own memories, and no other chain's, to start again.
+export function gather(build) {
+  const was = gathering;
+  const made = [];
+  gathering = made;
+  try {
+    build();
+  } finally {
+    gathering = was;
+  }
+  return made;
+}
+
+// Has each of `memories` start again with its next frame, as if nothing had been drawn
+// before: for a chain of filters that was drawn ahead of time over another picture.
+export function forget(memories) {
+  for (const memory of memories) memory.forgotten = true;
 }
 
 class FeedbackNode extends Node {
@@ -42,7 +56,9 @@ class FeedbackNode extends Node {
     this.quad = new QuadMesh(this.material);
     this.quad.name = 'Feedback';
     this.saved = undefined;
-    this.forgotten = forgotten;
+    // Set by forget() until the next frame starts afresh.
+    this.forgotten = false;
+    gathering?.push(this);
     this.updateBeforeType = NodeUpdateType.FRAME;
   }
 
@@ -66,8 +82,8 @@ class FeedbackNode extends Node {
       this.kept.setSize(w, h);
       this.fresh.value = 1;
     }
-    if (this.forgotten !== forgotten) {
-      this.forgotten = forgotten;
+    if (this.forgotten) {
+      this.forgotten = false;
       this.fresh.value = 1;
     }
     this.saved = RendererUtils.resetRendererState(renderer, this.saved);

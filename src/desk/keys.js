@@ -20,6 +20,7 @@ const SENT = {
   auto: ['run', 'do:auto'],
   blackout: ['run', 'do:blackout'],
   freeze: ['run', 'do:freeze'],
+  splitclock: ['run', 'do:splitclock'],
   'view reset': ['run', 'do:view reset'],
   'slot previous': ['run', 'do:slot previous'],
   'slot next': ['run', 'do:slot next'],

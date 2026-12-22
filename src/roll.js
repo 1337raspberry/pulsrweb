@@ -273,6 +273,35 @@ function assemble(random, wild, held, flat) {
   return look;
 }
 
+// Entries a pane of the splitclock never takes. `bounce` and `chameleon` and `zap` each
+// keep state of their own in their module, as do `meander` and `plumbing` in the path they
+// travel along (laidPath), shared by every copy, so two panels drawing one at once would
+// fight over it. The rest are the lines made as the finishes of scenes' ground, which
+// rolls that keep out of the scenes leave out too (SCENE_LINES): the heaviest of all to
+// compile, and a panel's look is compiled while the others are drawn, which on some
+// backends holds them still.
+export const PANEL_LEFT_OUT = {
+  shape: ['bounce', 'meander', 'plumbing'],
+  tint: ['chameleon'],
+  line: ['zap', ...SCENE_LINES],
+};
+
+// A look for one pane of the splitclock: a roll that keeps out of the scenes, with no
+// objects and no entry from PANEL_LEFT_OUT. `held` is as for `roll`, and every held
+// setting comes back as it is, the colours too, except a held scene or object count, which
+// a panel goes without, and a held entry that is left out, which is rolled afresh.
+export function rollPanel(random = Math.random, held = {}) {
+  const none = LISTED.scene[0].name;
+  const look = roll(random, false, { ...held, scene: none }, { flat: true });
+  for (const name of ROLLED) if (Object.hasOwn(held, name)) look[name] = held[name];
+  look.scene = none;
+  for (const name of OBJECTS) look[name] = 0;
+  for (const [slot, names] of Object.entries(PANEL_LEFT_OUT)) {
+    if (names.includes(look[slot])) look[slot] = rollSlot(slot, random, false, null, names);
+  }
+  return look;
+}
+
 // Where a wild roll sends the camera, from its layout's front view: `turn` is the share of
 // the way round to one side (below zero) or the other, `zoom` what the framing is
 // multiplied by, and `pan` how far the point it looks at slides, across and up.

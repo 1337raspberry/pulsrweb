@@ -398,5 +398,17 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
     if (on) for (const extra of on.extras) extra.frame?.(tick, ridge);
   }
 
-  return { object, setValues, setLook, makeLook, putLook, frame };
+  // Lets go of the look that is on and of what holds the rows, for a ridge done with for good.
+  function dispose() {
+    if (on) {
+      object.remove(on.group);
+      on.dispose();
+      on = null;
+    }
+    texture.dispose();
+    marks.dispose();
+    geometry.dispose();
+  }
+
+  return { object, setValues, setLook, makeLook, putLook, frame, dispose };
 }
