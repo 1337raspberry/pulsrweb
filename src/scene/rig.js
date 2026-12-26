@@ -127,6 +127,10 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
   let leading = null;
   const lead = new Vector3();
   const wanted = new Vector3();
+  // How many times its own distance from the target the camera is drawn from, and how far
+  // that has moved it this frame.
+  let back = 1;
+  const stoodBack = new Vector3();
   // Whether the camera stands where place() carried it, to be taken back by release().
   let carried = false;
   // Whether the camera has been sent away from the front view, by a view, a roam or a drag,
@@ -349,6 +353,12 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
     leading = point;
   }
 
+  // Draws from `times` the camera's own distance from its target, whatever view it is at,
+  // for a picture that wants more room round the ridge. Its views are kept as if it did not.
+  function setBack(times) {
+    back = times;
+  }
+
   // A move by hand takes the camera from any script, and ends the drift for good.
   if (controls) {
     controls.addEventListener('start', () => {
@@ -421,6 +431,8 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
     // A layout may ask to see further than that: `reach`, in world units past the target.
     // Such a layout stands on ground that runs on under the camera, so its near plane
     // stays close however far back the camera is.
+    stoodBack.copy(camera.position).sub(target).multiplyScalar(back - 1);
+    camera.position.add(stoodBack);
     const distance = camera.position.distanceTo(target);
     camera.near = laid?.reach ? NEAR : Math.max(NEAR, distance - CLIP_REACH);
     camera.far = distance + (laid?.reach ?? CLIP_REACH);
@@ -436,11 +448,11 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
   function release() {
     if (!carried) return;
     carried = false;
-    camera.position.sub(lead);
+    camera.position.sub(lead).sub(stoodBack);
   }
 
   return {
     camera, controls, target, lead,
-    setLayout, refit, reshape, setFov, showCover, goLive, setDrift, isDrifting, setLead, getView, setView, roam, resetView, place, release,
+    setLayout, refit, reshape, setFov, showCover, goLive, setDrift, isDrifting, setLead, setBack, getView, setView, roam, resetView, place, release,
   };
 }

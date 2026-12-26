@@ -11,6 +11,7 @@ npm install
 npm run dev            # vite on http://localhost:8137 (strict port)
 npm run build          # into dist/
 npm run preview        # the built page on http://localhost:8138
+npm run wallpaper      # the desktop wallpaper, a folder with a project.json, into release/wallpaper/pulsr
 npm run check          # what CI runs before it deploys: the tests, then a build into a temporary folder
 npm test               # vitest run, all tests
 npx vitest run tests/settings.test.js          # one file
@@ -142,6 +143,19 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - `name` in `package.json` and `appId` in `electron-builder.yml` stay as they are, because the Windows installer upgrades an installed app in place only while both stay the same (`tests/identity.test.js` holds them).
 - The preload is `desktop/preload.cjs` because a sandboxed preload cannot be an ES module.
 - Names that arrive from outside (OSC addresses, MIDI targets, links, the desk's actions) are looked up with `Object.hasOwn`, never `in` or a bare index, so `constructor` and the like are not taken for entries.
+
+## Wallpaper
+
+- The wallpaper (`wallpaper.html`, `src/wallpaper/`) draws its look as a splitclock view (`createView`), so a preset set in a scene cannot go in `LOOKS` (`src/wallpaper/looks.js`); a wallpaper test holds to it.
+- `wallpaper.html` takes the host's settings and sound in a plain inline script, because a host may send them before the page's module has run.
+- The page holds itself to the host's frame rate, because hosts are not bound to limit it.
+- `src/wallpaper/picker.js` works by mouse moves and left clicks alone and draws its own list, because a wallpaper is given no keys and, on some hosts, no wheel and no right click.
+- The wallpaper works its pixel ratio out from the screen's size (`densityFor`), never from `devicePixelRatio`, because hosts say 1 on every screen and everything on a fine one came out at half its size.
+- The picker is sized by its font (`em`, `--scale`), never by a transform, because WebKit holds small lettering to a least size and the names outgrew a box that was scaled up afterwards.
+- Whatever changes the picture other than sound calls `stir()` in `src/wallpaper/index.js`, because with "still on silence" on nothing is drawn once the ridge is flat, and the change would not show.
+- The spectrum a wallpaper is given means different things by system (`tuningFor` in `src/wallpaper/sound.js`): decibels squeezed into 0 to 1 on a Mac, plain loudness that follows the computer's volume on Windows. Tune one without the other, because read the wrong way the ridge comes out over twice as far from pulsr's own as a flat line.
+- A wallpaper look whose backdrop has a chart or ruler the ridge is laid over goes in `RULED` (`src/wallpaper/looks.js`), because the two part as soon as the camera stands further back.
+- A page cannot change the host's settings, so a look picked on the page is kept with the setting it was picked over (`lookOn`), and whichever changed last holds.
 
 ## Tests and checking pictures
 

@@ -43,14 +43,15 @@ export const viewEntries = (of) => [
 // fetched (viewEntries). `pixelRatio()` gives the canvas's pixels to a CSS pixel. `size` is
 // the picture's size in pixels, the drawing buffer's if not given, and `seen` the size it is
 // shown at in CSS pixels ({ width, height }), which the weight of a sleeve's lines follows,
-// the window's if not given. Throws if the look cannot be built, having let go of what it
+// the window's if not given. `back()`, if given, is how many times its own distance the
+// camera is drawn from. Throws if the look cannot be built, having let go of what it
 // had made.
 //
 // Gives back the view: `values`; `shared`, its own uniforms (its signals among them, for a
 // tapped tempo to be handed on); `light`, whether its look is built for a light background
 // (1) or a dark one (0); `target`, the render target it is drawn into, in linear colour;
 // prepare(), frame(), draw(), setSize(), isReady() and dispose().
-export function createView({ renderer, chains, ring, values, pixelRatio: ratioNow, size: sized = null, seen = null }) {
+export function createView({ renderer, chains, ring, values, pixelRatio: ratioNow, size: sized = null, seen = null, back = null }) {
   if (values.scene !== NO_SCENE) throw new Error(`a view draws only looks with no scene, not ${values.scene}`);
   const bands = ring.width / CHANNELS;
   const shared = createShared(bands);
@@ -189,6 +190,7 @@ export function createView({ renderer, chains, ring, values, pixelRatio: ratioNo
   // to be made as pictureTarget() makes them, so that what is compiled for one serves both.
   function draw(into = target) {
     if (gone) return;
+    if (back) rig.setBack(back());
     rig.place(stamp);
     shared.updateCamera(camera);
     chain.draw(into);
