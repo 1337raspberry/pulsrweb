@@ -313,7 +313,7 @@ const PRESET_VALUES = {
   },
   // The same bay as a woodblock print, its waves curling over in claws of foam.
   hokusai: {
-    ...LAGOON, ...LONG_SWELL, line: 'woodcut', backdrop: 'fujiyama', filter: 'washi', peak: 0.72, gain: 1.3,
+    ...LAGOON, ...LONG_SWELL, line: 'woodcut', backdrop: 'fujiyama', filter: 'washi', peak: 0.72, gain: 1.3, span: 0.75,
   },
   // The same bay at night, the water giving light where the music has just moved it.
   glowtide: {
