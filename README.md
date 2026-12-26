@@ -159,6 +159,7 @@ Numbers can be whole or decimal. Names are sent as text.
 | `notes` | notes | 0 to 24 |
 | `sparks` | sparks | 0 to 6 |
 | `orbs` | orbs | 0 to 8 |
+| `boat` | boat | 0 to 1 |
 | `peak` | height | 0.05 to 1.5 |
 | `speed` | speed | 2 to 80 |
 | `rows` | depth | 10 to 240 |

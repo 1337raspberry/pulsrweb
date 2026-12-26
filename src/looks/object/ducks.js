@@ -84,7 +84,7 @@ function joined(parts) {
 }
 
 // A rubber duck about two and a half units long, facing +z, its waterline near y = 0.
-const duckGeometry = () => joined([
+export const duckGeometry = () => joined([
   part(new SphereGeometry(1, 28, 18), YELLOW, { scale: [0.95, 0.72, 1.25] }),
   part(new ConeGeometry(0.42, 0.9, 16), YELLOW, { tip: -1.05, at: [0, 0.32, -1.05] }),
   part(new SphereGeometry(0.62, 24, 16), YELLOW, { at: [0, 0.98, 0.6] }),

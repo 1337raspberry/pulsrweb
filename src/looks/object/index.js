@@ -38,5 +38,6 @@ import beachballs from './beachballs.js';
 import notes from './notes.js';
 import sparks from './sparks.js';
 import orbs from './orbs.js';
+import boat from './boat.js';
 
-export default [ducks, balls, cubes, torus, tubecube, cones, columns, palms, islands, trees, worms, teapots, prisms, busts, ships, landers, /* sticks, */ plectrums, drumkey, riders, baubles, presents, candycanes, firs, snowmen, sleigh, skulls, spires, ribs, flamingos, beachballs, notes, sparks, orbs];
+export default [ducks, balls, cubes, torus, tubecube, cones, columns, palms, islands, trees, worms, teapots, prisms, busts, ships, landers, /* sticks, */ plectrums, drumkey, riders, baubles, presents, candycanes, firs, snowmen, sleigh, skulls, spires, ribs, flamingos, beachballs, notes, sparks, orbs, boat];

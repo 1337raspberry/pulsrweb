@@ -305,9 +305,10 @@ const PRESET_VALUES = {
     flow: 'rear view', depthScale: 0.64, fadeCurve: 3, gamma: 4.5, gain: 1.55, grain: 0, flamingos: 1, beachballs: 2,
   },
   // A cartoon's bay on a summer's day: the music is its sea, flat blue under white lines of
-  // foam, running away between rocks and stacks, with rubber ducks afloat on it.
+  // foam, running away between rocks and stacks, with a little boat out on it and rubber
+  // ducks afloat.
   lagoon: {
-    ...LAGOON, line: 'celsea', backdrop: 'cutout', ducks: 3,
+    ...LAGOON, line: 'celsea', backdrop: 'cutout', boat: 1, ducks: 3,
   },
   // The same bay as a woodblock print, its waves curling over in claws of foam.
   greatwave: {

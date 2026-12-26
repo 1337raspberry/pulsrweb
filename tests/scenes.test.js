@@ -12,12 +12,13 @@ import { hellAt, middleAt as riverAt, volcanoAt } from '../src/looks/scene/hells
 import { RING_FADE, RING_SPEED } from '../src/scene/ripples.js';
 import { LANDS, landGeometry, offLand } from '../src/looks/lib/lagoon-land.js';
 import { rockAt } from '../src/looks/scene/lagoon.js';
+import { courseAt, trimAt } from '../src/looks/object/boat.js';
 import { seenHalfAt, waterlineAt } from '../src/looks/scene/shore.js';
 
 test('the registries', () => {
   expect(SLOTS.scene[0].name).toBe('none');
   expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'shore', 'lagoon', 'hills', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'causeway', 'highway', 'natatorium', 'plaza', 'lacquer']);
-  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'riders', 'baubles', 'presents', 'candycanes', 'firs', 'snowmen', 'sleigh', 'skulls', 'spires', 'ribs', 'flamingos', 'beachballs', 'notes', 'sparks', 'orbs']);
+  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'riders', 'baubles', 'presents', 'candycanes', 'firs', 'snowmen', 'sleigh', 'skulls', 'spires', 'ribs', 'flamingos', 'beachballs', 'notes', 'sparks', 'orbs', 'boat']);
   // An object is a setting of its own name, so the names must not meet.
   const names = SETTINGS.map((s) => s.name);
   expect(new Set(names).size).toBe(names.length);
@@ -540,6 +541,22 @@ test('the lagoon is one sea in four ways of drawing it, each with a preset', () 
     const [flatX, flatZ] = from(...lay(x, z));
     expect(flatX).toBeCloseTo(x);
     expect(flatZ).toBeCloseTo(z);
+  }
+});
+
+test('the boat keeps clear of the land, faces the way it goes and is only for the lagoon', () => {
+  for (const scene of SLOTS.scene) expect((scene.objects ?? []).includes('boat'), scene.name).toBe(scene.name === 'lagoon');
+  expect(SLOTS.object.find((e) => e.name === 'boat').most).toBe(1);
+  expect(defaults('lagoon').boat).toBe(1);
+  for (let clock = 0; clock < 130; clock += 0.5) {
+    const { x, z, yaw } = courseAt(clock);
+    expect(offLand(LANDS, x, z), `at ${clock} s`).toBeGreaterThan(4.5);
+    const next = courseAt(clock + 0.5);
+    expect((next.x - x) * Math.sin(yaw) + (next.z - z) * Math.cos(yaw)).toBeGreaterThan(0);
+    const { swung, fills } = trimAt(yaw);
+    // The sail is never let further round than its ropes, and always fills down the wind.
+    expect(Math.abs(swung)).toBeLessThan(1);
+    expect(Math.cos(yaw + swung) * fills).toBeLessThanOrEqual(1e-9);
   }
 });
 

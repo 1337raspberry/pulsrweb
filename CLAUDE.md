@@ -91,6 +91,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - A float's shade is drawn with no depth test, because the sheet's calm rows stand a few centimetres over the water and hid a shade laid on it.
 - The lagoon's ridge, the sea round it and its land are all drawn by the line style (`lib/line-ink.js`), so that they match at the join: the scene only sets them out, and a new way of drawing it is a list of settings for `inkwater`.
 - A pattern on a steep wave is laid out by world units and by how far below the crest a point is (`lively.peak` in `sheetSkin`), because anything read off the sheet's slope or its neighbours' heights is stretched into streaks there.
+- The `boat` has no body yet is not `weightless`, for the same reason as the `riders`: it reads the water's height from `surface`, which is only kept current for a thing that is not weightless.
 - Whatever `inkwater` draws of a mirror is also read once outside it (`mirrors` in `line-ink.js`), because `surroundings.reader` cannot see inside a function node.
 - What rays meet (`lib/ridge-rays.js`) is the ridge laid out again from the sheet's levels, so a change to where `sheetSkin` puts its rows or its apron is made in `survey` there too, or reflections part from the ridge.
 - A function used more than once in a ray shader is given `setLayout(taking(...))`, because otherwise it is written out afresh at every use and the look takes seconds to compile.

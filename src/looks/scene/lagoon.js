@@ -66,7 +66,7 @@ export default {
   shapes: ['flat'],
   lines: ['celsea', 'woodcut', 'glowtide', 'clearwater'],
   flows: ['away'],
-  objects: ['ducks', 'balls', 'cubes', 'torus'],
+  objects: ['boat', 'ducks', 'balls', 'cubes', 'torus'],
   backdrops: ['cutout', 'bokashi', 'clearnight', 'stargazer', 'plain', 'dusk', 'daydream', 'summer', 'retrosun', 'smokies', 'gasgiant', 'eclipse', 'aurora', 'nebula', 'cinders', 'moons'],
   rules: {
     gravity: 22,
