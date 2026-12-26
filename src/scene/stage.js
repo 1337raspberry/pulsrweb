@@ -21,7 +21,7 @@ import { createChains, unstored } from './chain.js';
 //
 // This works round how three itself hands the context on: the shared context a picture's
 // material is given carries the reader's vertex stage. It reaches into fields three keeps
-// to itself (`_quadMesh` and its material's `contextNode`), as they are in three 0.187, so
+// to itself (`_quadMesh` and its material's `contextNode`), as they are in three 0.188, so
 // it is worth checking again on an upgrade. Should those fields be renamed it does nothing,
 // rather than throw, and the cost comes back.
 const READER_ONLY = ['setupNormal', 'setupPositionView', 'setupModelViewProjection', 'position', 'clipSpace'];

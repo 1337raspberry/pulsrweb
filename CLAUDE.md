@@ -2,7 +2,7 @@
 
 ## What this is
 
-pulsr is a music visualiser for the browser: the sound's spectrum drawn as a ridge of lines in 3D, with interchangeable "looks". Plain JavaScript ES modules, no framework and no TypeScript. It is drawn with three.js 0.187 using TSL node materials (`three/webgpu`, `three/tsl`) on WebGPU, with WebGL 2 as the fallback: everything has to work on both. The same page is wrapped by Electron as a desktop app (`desktop/`).
+pulsr is a music visualiser for the browser: the sound's spectrum drawn as a ridge of lines in 3D, with interchangeable "looks". Plain JavaScript ES modules, no framework and no TypeScript. It is drawn with three.js 0.188 using TSL node materials (`three/webgpu`, `three/tsl`) on WebGPU, with WebGL 2 as the fallback: everything has to work on both. The same page is wrapped by Electron as a desktop app (`desktop/`).
 
 ## Commands
 
