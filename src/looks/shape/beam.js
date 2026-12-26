@@ -8,7 +8,7 @@
 //
 // It is the flat ridge, through the look's own camera, so the settings and the view work as
 // ever; the line width is how sharply the spot is focused. Its picture is on the glass the
-// `faceplate` backdrop draws, and it is the `p31` preset's own shape.
+// `faceplate` backdrop draws, and it is the `sillyscope` preset's own shape.
 import { CustomBlending, DoubleSide, Mesh, NodeMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry } from 'three/webgpu';
 import { clamp, exp, float, max, mix, positionGeometry, smoothstep, texture, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { gaussianBlur } from '../lib/blur.js';

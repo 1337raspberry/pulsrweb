@@ -105,7 +105,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - A meshlet material is opaque, with no `polygonOffset`, `vertexColors`, `flatShading` or `onBeforeRender`, and its matrices are not mirrored, because the pipeline draws such a mesh the ordinary way, as its light geometry, without a word.
 - A scene that draws meshlets calls `meshlets.hold()` as it is built and what that gives back in its `dispose`, because an unkept multisampled picture lives in tile memory alone, and a pass of more triangles than an Apple GPU has room to sort must put the picture by half way: with no memory behind it the GPU faulted and the page lost it, about one fresh load in thirty at the worst.
 - New meshlets are drawn coarse for their first frames (`NEW_STRAY`), because what is hidden is known only from the frame before and the first frame would draw them all.
-- The causeway raises its crests through `keep` with shares above 1, never below, and `crested` (`causeway.js`) and `crestedAt` (`causeway-site.js`) must agree, because physics stands on the second and the live row must keep its full height.
+- The `fionnsway` scene raises its crests through `keep` with shares above 1, never below, and `crested` (`fionnsway.js`) and `crestedAt` (`fionnsway-site.js`) must agree, because physics stands on the second and the live row must keep its full height.
 
 ## Desktop
 

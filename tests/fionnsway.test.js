@@ -1,7 +1,7 @@
 // The causeway's columns and their site, and their cutting into meshlets: arithmetic only.
 import { describe, expect, test } from 'vitest';
 import { LONG, SHAPES, TILE, columnPiece, columnShapes } from '../src/looks/lib/basalt.js';
-import { MAP_SIZE, SUN, columns, crestedAt, leftAt, placed, rightAt, siteMaps } from '../src/looks/lib/causeway-site.js';
+import { MAP_SIZE, SUN, columns, crestedAt, leftAt, placed, rightAt, siteMaps } from '../src/looks/lib/fionnsway-site.js';
 import { meshletLevels, ready } from '../src/looks/lib/meshlet-levels.js';
 
 // How wide the ridge is, in world units.

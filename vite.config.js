@@ -32,7 +32,7 @@ export default defineConfig({
           groups: [
             { name: 'three', test: /node_modules[\\/]three[\\/]build[\\/]/, priority: 2 },
             // The basalt is large and one scene's alone, so it stays with that scene.
-            { name: 'kit', test: /src[\\/]looks[\\/]lib[\\/](?!basalt|causeway-site|meshlet-levels)/, priority: 1 },
+            { name: 'kit', test: /src[\\/]looks[\\/]lib[\\/](?!basalt|fionnsway-site|meshlet-levels)/, priority: 1 },
           ],
         },
       },

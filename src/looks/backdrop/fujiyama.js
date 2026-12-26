@@ -24,7 +24,7 @@ const DYED = 0.12;
 const BARS = [[0.043, 0.2, 0.09, 0.006], [0.031, 0.05, 0.08, 0.005], [0.064, -0.2, 0.08, 0.006], [0.053, -0.13, 0.06, 0.0045], [0.02, -0.27, 0.12, 0.006], [0.12, 0.3, 0.08, 0.005], [0.109, 0.35, 0.07, 0.0045]];
 
 export default {
-  name: 'bokashi',
+  name: 'fujiyama',
   build: ({ uv, stops, light, resolution, time, pinned }) => {
     const view = createView();
     const p = centred(uv, resolution);

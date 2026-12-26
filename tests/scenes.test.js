@@ -17,7 +17,7 @@ import { seenHalfAt, waterlineAt } from '../src/looks/scene/shore.js';
 
 test('the registries', () => {
   expect(SLOTS.scene[0].name).toBe('none');
-  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'shore', 'lagoon', 'hills', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'causeway', 'highway', 'natatorium', 'plaza', 'lacquer']);
+  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'shore', 'lagoon', 'hills', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'highway', 'natatorium', 'plaza', 'lacquer']);
   expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'riders', 'baubles', 'presents', 'candycanes', 'firs', 'snowmen', 'sleigh', 'skulls', 'spires', 'ribs', 'flamingos', 'beachballs', 'notes', 'sparks', 'orbs', 'boat']);
   // An object is a setting of its own name, so the names must not meet.
   const names = SETTINGS.map((s) => s.name);
@@ -529,7 +529,7 @@ test('the shore takes its own things, and no other scene does', () => {
 test('the lagoon is one sea in four ways of drawing it, each with a preset', () => {
   const lagoon = SLOTS.scene.find((e) => e.name === 'lagoon');
   expect(lagoon.lines).toEqual(['celsea', 'woodcut', 'glowtide', 'clearwater']);
-  const presets = { lagoon: 'celsea', greatwave: 'woodcut', glowtide: 'glowtide', clearwater: 'clearwater' };
+  const presets = { lagoon: 'celsea', hokusai: 'woodcut', glowtide: 'glowtide', clearwater: 'clearwater' };
   for (const [preset, line] of Object.entries(presets)) {
     expect(defaults(preset), preset).toMatchObject({ scene: 'lagoon', line, grain: 0 });
     expect(encode(defaults(preset), null)).toBe(`preset=${preset}`);

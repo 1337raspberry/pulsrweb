@@ -16,11 +16,11 @@ import { FILTER_KINDS as KINDS, LISTED, listedAs } from './looks/manifest.js';
 export const FLAT_PRESETS = [
   'division', 'immersive', 'closeup',
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
-  'lido', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'harmonics', 'polygraph', 'p31',
+  'lido', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'harmonics', 'polygraph', 'sillyscope',
   'nosta', 'camino', 'struggler', 'lighthole', 'dmg', 'heatgraph', 'mirrorhole', 'fizzy', 'ttyworld', 'bart', 'helltube', 'sub', 'cathode', 'pulse', 'tower', 'bold', 'moshtext', 'spacedots', '3ddvd',
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway',
 ];
-export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'greatwave', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'causeway', 'nightswim', 'plaza', 'lacquer'];
+export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -312,8 +312,8 @@ const PRESET_VALUES = {
     ...LAGOON, ...LONG_SWELL, line: 'celsea', backdrop: 'cutout', boat: 1,
   },
   // The same bay as a woodblock print, its waves curling over in claws of foam.
-  greatwave: {
-    ...LAGOON, ...LONG_SWELL, line: 'woodcut', backdrop: 'bokashi', filter: 'washi', peak: 0.72, gain: 1.3,
+  hokusai: {
+    ...LAGOON, ...LONG_SWELL, line: 'woodcut', backdrop: 'fujiyama', filter: 'washi', peak: 0.72, gain: 1.3,
   },
   // The same bay at night, the water giving light where the music has just moved it.
   glowtide: {
@@ -399,8 +399,8 @@ const PRESET_VALUES = {
   // An inlet between shores of basalt columns at sundown, the music the sea coming up it:
   // the columns along the water rising and falling with their bands, and light running out
   // through the cracks between them on the beat.
-  causeway: {
-    ...IMMERSIVE, scene: 'causeway', line: 'surf', backdrop: 'plain', peak: 0.6, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
+  fionnsway: {
+    ...IMMERSIVE, scene: 'fionnsway', line: 'surf', backdrop: 'plain', peak: 0.6, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
     grain: 0,
   },
   // A note highway floating in space: five lanes in their five colours, the live row the
@@ -435,7 +435,7 @@ const PRESET_VALUES = {
   },
   // The ridge played as a sound into an oscilloscope: one spot of green light tracing every
   // row, leaps and all, on the glass of an old tube.
-  p31: {
+  sillyscope: {
     ...IMMERSIVE, shape: 'beam', backdrop: 'faceplate',
     rows: 26, spacing: 0.7, speed: 12, peak: 0.6, lineWidth: 1.2, depthScale: 0.6, fadeCurve: 0.5, alpha: 1, tilt: 20,
   },
@@ -663,7 +663,7 @@ export const PRESET_COLOURS = {
   p100: { palette: 'greyscale', colours: 'white' },
   harmonics: { palette: 'greyscale', colours: 'white' },
   polygraph: { palette: 'greyscale', colours: 'white' },
-  p31: { palette: 'greyscale', colours: 'phosphor' },
+  sillyscope: { palette: 'greyscale', colours: 'phosphor' },
   nosta: { palette: 'ayu', colours: 'blue-purple' },
   camino: { palette: 'ayu', colours: 'blue-purple' },
   struggler: { palette: 'rose-pine', colours: 'moon iris-love' },
@@ -697,7 +697,7 @@ export const PRESET_COLOURS = {
   bathtime: { palette: 'catppuccin', colours: 'latte mauve-peach' },
   shore: { palette: 'catppuccin', colours: 'latte blue-pink' },
   lagoon: { palette: 'solarized', colours: 'light blue-green' },
-  greatwave: { palette: 'solarized', colours: 'light blue-green' },
+  hokusai: { palette: 'solarized', colours: 'light blue-green' },
   glowtide: { palette: 'tokyo-night', colours: 'teal-blue' },
   clearwater: { palette: 'solarized', colours: 'light blue-green' },
   bliss: { palette: 'solarized', colours: 'light blue-green' },
@@ -708,7 +708,7 @@ export const PRESET_COLOURS = {
   motocross: { palette: 'solarized', colours: 'light blue-magenta' },
   northpole: { palette: 'nord', colours: 'frost' },
   hellscape: { palette: 'gruvbox', colours: 'yellow-red' },
-  causeway: { palette: 'tokyo-night', colours: 'magenta-orange' },
+  fionnsway: { palette: 'tokyo-night', colours: 'magenta-orange' },
   highway: { palette: 'tokyo-night', colours: 'teal-blue' },
   lacquer: { palette: 'tokyo-night', colours: 'magenta-orange' },
   plaza: { palette: 'dracula', colours: 'purple-orange' },
@@ -742,7 +742,7 @@ export const LAYOUTS = {
   vlookup: { sleeve: false, framing: 14.8, target: [0, 3.47, -2.5] },
   p100: { sleeve: false, framing: 9, target: [0, 2.5, -6] },
   polygraph: { sleeve: false, framing: 12.7 },
-  p31: { sleeve: false, framing: 12.8, target: [0, 1.9, -7] },
+  sillyscope: { sleeve: false, framing: 12.8, target: [0, 1.9, -7] },
   nosta: { ...OPEN, view: { position: [10.78, 2.64, 14.66], target: [-0.74, 0.24, -5] } },
   camino: { ...CLOSE, view: { position: [-0.59, 2.55, 5.03], target: [0, 2, -5] } },
   struggler: { ...OPEN, view: { position: [-0.06, 12.74, 12.35], target: [-0.01, 0.09, -8.35] } },
@@ -776,7 +776,7 @@ export const LAYOUTS = {
   bathtime: { sleeve: false, framing: 12.7 },
   shore: { sleeve: false, framing: 12.7, view: { position: [-0.03, 5.22, 25.52], target: [0, 1.6, -6] } },
   lagoon: { ...OPEN, view: { position: [0, 8.71, 27.23], target: [0, 4.2, -7] } },
-  greatwave: { sleeve: false, framing: 12.7 },
+  hokusai: { sleeve: false, framing: 12.7 },
   glowtide: { sleeve: false, framing: 12.7 },
   clearwater: { sleeve: false, framing: 12.7 },
   bliss: { sleeve: false, framing: 12.7 },
@@ -787,7 +787,7 @@ export const LAYOUTS = {
   motocross: { sleeve: false, framing: 12.7 },
   northpole: { sleeve: false, framing: 12.7 },
   hellscape: { sleeve: false, framing: 12.7 },
-  causeway: { sleeve: false, framing: 12.7 },
+  fionnsway: { sleeve: false, framing: 12.7 },
   nightswim: { sleeve: false, framing: 12.7 },
   plaza: { sleeve: false, framing: 12.7 },
   lacquer: { sleeve: false, framing: 12.7 },

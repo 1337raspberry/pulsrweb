@@ -4,7 +4,7 @@ import dusk from './dusk.js';
 import daydream from './daydream.js';
 import summer from './summer.js';
 import cutout from './cutout.js';
-import bokashi from './bokashi.js';
+import fujiyama from './fujiyama.js';
 import clearnight from './clearnight.js';
 import moons from './moons.js';
 import earthrise from './earthrise.js';
@@ -30,4 +30,4 @@ import graticule from './graticule.js';
 import channels from './channels.js';
 import faceplate from './faceplate.js';
 
-export default [plain, dusk, daydream, summer, cutout, bokashi, clearnight, moons, earthrise, smokies, retrosun, cityglow, glyphfall, aurora, gasgiant, eclipse, stargazer, nebula, cinders, studio, spreadsheet, pipes, maze, ricochet, /* plasma, */ graticule, channels, faceplate];
+export default [plain, dusk, daydream, summer, cutout, fujiyama, clearnight, moons, earthrise, smokies, retrosun, cityglow, glyphfall, aurora, gasgiant, eclipse, stargazer, nebula, cinders, studio, spreadsheet, pipes, maze, ricochet, /* plasma, */ graticule, channels, faceplate];

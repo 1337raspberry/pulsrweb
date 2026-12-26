@@ -67,7 +67,7 @@ export default {
   lines: ['celsea', 'woodcut', 'glowtide', 'clearwater'],
   flows: ['away'],
   objects: ['boat', 'ducks', 'balls', 'cubes', 'torus'],
-  backdrops: ['cutout', 'bokashi', 'clearnight', 'stargazer', 'plain', 'dusk', 'daydream', 'summer', 'retrosun', 'smokies', 'gasgiant', 'eclipse', 'aurora', 'nebula', 'cinders', 'moons'],
+  backdrops: ['cutout', 'fujiyama', 'clearnight', 'stargazer', 'plain', 'dusk', 'daydream', 'summer', 'retrosun', 'smokies', 'gasgiant', 'eclipse', 'aurora', 'nebula', 'cinders', 'moons'],
   rules: {
     gravity: 22,
     liquid: true,

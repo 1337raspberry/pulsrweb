@@ -1,7 +1,7 @@
 // Works out parts of the causeway away from the page and hands them back: the maps of the
 // site, or some of the columns' pieces cut into meshlets.
 import { columnPiece } from './basalt.js';
-import { siteMaps } from './causeway-site.js';
+import { siteMaps } from './fionnsway-site.js';
 import { meshletLevels, ready } from './meshlet-levels.js';
 
 self.onmessage = async ({ data: { part, pieces, detail } }) => {

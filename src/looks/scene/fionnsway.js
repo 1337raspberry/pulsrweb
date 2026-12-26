@@ -18,7 +18,7 @@ import {
 } from 'three/tsl';
 import { dither } from '../lib/backdrop-kit.js';
 import { LONG, SHAPES, columnPiece } from '../lib/basalt.js';
-import { CELL, CREST, CRESTS, MAP_FROM, MAP_SIZE, SUN, crestedAt, placed, settingOut, siteMaps } from '../lib/causeway-site.js';
+import { CELL, CREST, CRESTS, MAP_FROM, MAP_SIZE, SUN, crestedAt, placed, settingOut, siteMaps } from '../lib/fionnsway-site.js';
 import { mx_fractal_noise_float, mx_noise_float } from '../lib/noise.js';
 import { airOver } from '../lib/scene-kit.js';
 import { seawater } from '../lib/seawater.js';
@@ -305,7 +305,7 @@ const once = (work) => {
 };
 
 export default {
-  name: 'causeway',
+  name: 'fionnsway',
   shapes: ['flat'],
   lines: ['surf'],
   objects: ['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones'],

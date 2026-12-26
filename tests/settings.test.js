@@ -438,7 +438,7 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
   // The 2D presets have no scene, or one that is itself flat.
   for (const preset of groups[0].choices) expect(['none', 'highway'], preset).toContain(defaults(preset).scene);
   for (const preset of groups[1].choices) expect(defaults(preset).scene, preset).not.toBe('none');
-  expect(groups[1].choices).toEqual(['bathtime', 'bliss', 'causeway', 'clearwater', 'dunes', 'glowtide', 'greatwave', 'hellscape', 'lacquer', 'lagoon', 'moon', 'motocross', 'nightswim', 'northpole', 'plaza', 'shore', 'snare', 'vapor']);
+  expect(groups[1].choices).toEqual(['bathtime', 'bliss', 'clearwater', 'dunes', 'fionnsway', 'glowtide', 'hellscape', 'hokusai', 'lacquer', 'lagoon', 'moon', 'motocross', 'nightswim', 'northpole', 'plaza', 'shore', 'snare', 'vapor']);
   // The lines are in two groups: for the ridge on its own, then those the scenes take.
   const lines = SETTINGS.find((s) => s.name === 'line');
   expect(lines.groups.map((group) => group.label)).toEqual(['2D', '3D']);
