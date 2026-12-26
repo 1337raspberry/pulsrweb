@@ -61,6 +61,8 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - A mesh built by hand winds its triangles counter-clockwise seen from outside, because wound the other way its near side is culled and its inside shows, lit as if nothing were wrong.
 - `mx_worley_noise_vec2` gives squared distances, so take their roots.
 - The canvas's multisampled picture and its depth are not kept after the pass (`unstored` in chain.js), which saves about 270 MB on a tiled GPU, so nothing may read the frame buffer's samples after its pass.
+- On WebKit before 28 no texture is made memoryless (`src/scene/webkit.js`), because its WebGPU loses the device when anything is submitted while a pass on such a texture is still being recorded, as a picture drawn into a texture part way through a scene does.
+- On WebKit the canvas is laid out again once its WebGPU context is made (`layAgain` in `src/scene/webkit.js`), because a canvas already painted empty by then never shows what is drawn. To check it, look at the window itself: a web view's `takeSnapshot` paints the canvas afresh and hides the fault.
 
 ## Scenes
 

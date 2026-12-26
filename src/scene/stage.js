@@ -9,6 +9,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { canvasSize, fitTo } from './view-math.js';
 import { COVER_FOV, createRig } from './rig.js';
 import { createChains, drawnAfresh, unstored } from './chain.js';
+import { isWebKit, keepMemory, layAgain, losesMemoryless } from './webkit.js';
 
 // A picture drawn into a texture (`rtt`) is drawn with a material of its own, handed the
 // context of the material that first read it. That context carries the reader's own vertex
@@ -47,6 +48,14 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     throw error;
   }
   const backend = renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
+  if (backend === 'webgpu' && losesMemoryless(navigator.userAgent)) {
+    keepMemory(renderer.backend.device, GPUTextureUsage.TRANSIENT_ATTACHMENT ?? 0);
+  }
+  if (backend === 'webgpu' && isWebKit(navigator.userAgent)) {
+    // Asking for the context makes it.
+    renderer.getContext();
+    layAgain(canvas);
+  }
   // The picture is drawn multisampled into a target of three's own and resolved as the pass
   // ends; nothing reads its samples or its depth afterwards.
   const frameBufferTarget = renderer._getFrameBufferTarget.bind(renderer);
