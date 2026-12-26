@@ -1,7 +1,7 @@
 // The ridge as one sheet, for line styles: a skin joins every row to the next, smooth across
 // the joins, and a finish says what the sheet is made of (liquid metal in line-metal.js,
 // short matte fibres in line-flock.js).
-import { DoubleSide, FloatType, Group, HalfFloatType, InstancedMesh, LinearFilter, MeshBasicNodeMaterial, NearestFilter, QuadMesh, RenderTarget } from 'three/webgpu';
+import { DoubleSide, FloatType, Group, HalfFloatType, InstancedMesh, InterpolationSamplingMode, InterpolationSamplingType, LinearFilter, MeshBasicNodeMaterial, NearestFilter, QuadMesh, RenderTarget } from 'three/webgpu';
 import { Fn, Loop, clamp, cross, float, floor, instanceIndex, int, ivec2, length, max, min, mix, modelWorldMatrix, positionGeometry, round, select, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { BLUR, smoothLevel } from './line-kit.js';
 import { flatSheet, meshOver, rowsOver } from './metal-views.js';
@@ -47,6 +47,9 @@ const ebbOf = (depth, shown, away, ebb) => {
 //   in a cut face. Only where the rows flow away from the camera.
 // - `ebb`: how many rows at the far end ease down to level, so the sheet sinks into the
 //   ground there instead of fading away.
+// - `survey(sheet)`: more tables for the scene's own use, drawn once a frame after the
+//   sheet's levels: a list of `{ table, quad, material, lent }`, `lent` for a table that is
+//   the scene's to keep once this sheet is let go.
 // - `mirrored`: a bool node, true where the scene's `lay` mirrors the rows, which turns the
 //   sheet's faces round, so its normals are turned back.
 //
@@ -90,7 +93,11 @@ const ebbOf = (depth, shown, away, ebb) => {
 // four points round it, for its normal, and every picture the sheet is drawn in (the
 // frame's own, and those its surroundings are mirrored from) needs them again: read from
 // the table, each is one texel in place of the whole of the smoothing.
-export function sheetSkin(c, dress, { step = 1, brow = null, lively = null, bend = null, round: rounded = 1 } = {}) {
+//
+// `inside` has what the finish is handed read inside the triangle, where a pixel on its edge
+// would otherwise read past it. A finish that starts a ray from the point needs it: on a
+// steep face, where the triangles are slivers, the ray would start well off the sheet.
+export function sheetSkin(c, dress, { step = 1, brow = null, lively = null, bend = null, round: rounded = 1, inside = false } = {}) {
   // The sheet may be put on in another view, for inspecting it (see metal-views.js).
   const view = c.inspect?.sheet ?? 'metal';
   if (view === 'lines') return {};
@@ -188,13 +195,14 @@ export function sheetSkin(c, dress, { step = 1, brow = null, lively = null, bend
   const material = new MeshBasicNodeMaterial({ side: DoubleSide });
   material.positionNode = select(gone, vec3(0), here);
 
-  const vNormal = varying(normal);
-  const vWorld = varying(world);
-  const vUnbent = bend ? varying(modelWorldMatrix.mul(vec4(c.place(c.alongAt(i), level.mul(r.rise), r), 1)).xyz) : vWorld;
+  const handed = (node) => (inside ? varying(node).setInterpolation(InterpolationSamplingType.PERSPECTIVE, InterpolationSamplingMode.CENTROID) : varying(node));
+  const vNormal = handed(normal);
+  const vWorld = handed(world);
+  const vUnbent = bend ? handed(modelWorldMatrix.mul(vec4(c.place(c.alongAt(i), level.mul(r.rise), r), 1)).xyz) : vWorld;
   // The point's level, how strongly its row is drawn, and how near and how far it is. A row
   // in the ebb sinks rather than fades: it is drawn more strongly the further it has sunk.
   // Where the scene holds the sheet down the level told is the one it keeps, as drawn.
-  const told = varying(vec4(keep ? level.mul(keep(c.alongAt(i), r)) : level, ebb > 0 ? mix(1, r.fade, kept(k)) : r.fade, r.near, r.far));
+  const told = handed(vec4(keep ? level.mul(keep(c.alongAt(i), r)) : level, ebb > 0 ? mix(1, r.fade, kept(k)) : r.fade, r.near, r.far));
   const age = varying(r.age);
   const height = told.x;
   const fade = told.y;
@@ -221,6 +229,10 @@ export function sheetSkin(c, dress, { step = 1, brow = null, lively = null, bend
       vMoved = varying(vec4(...told, highest.sub(level).mul(r.rise)));
     } else vMoved = varying(vec3(...told));
   }
+
+  // A scene that casts rays at the sheet lays it out for them each frame, from its levels
+  // (see ridge-rays.js), in tables of its own drawn after them.
+  if (c.scene?.survey) tables.push(...c.scene.survey({ levelAt: sheetLevel, rowOf, apron: A, hidden, points: c.points }));
 
   // The brows: a table with a column for every few points of a row and a line for every
   // row of the sheet, each worked out from the row's own levels, smoothed along the row as
@@ -308,8 +320,8 @@ export function sheetSkin(c, dress, { step = 1, brow = null, lively = null, bend
       frame: tabulate,
       ready: tabulate,
       dispose: () => {
-        for (const { table, material: working } of tables) {
-          table.dispose();
+        for (const { table, material: working, lent = false } of tables) {
+          if (!lent) table.dispose();
           working.dispose();
         }
         for (const off of unread) off?.();

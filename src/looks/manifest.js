@@ -72,6 +72,9 @@ export const LISTED = {
     { name: 'packice' },
     { name: 'wireframe' },
     { name: 'string' },
+    { name: 'quicksilver' },
+    { name: 'poolwater' },
+    { name: 'lacquer' },
   ],
   tint: [
     { name: 'none' },
@@ -197,6 +200,9 @@ export const LISTED = {
     { name: 'northpole', shapes: ['flat'], lines: ['snow'], backdrops: ['aurora', 'stargazer', 'nebula', 'moons', 'dusk', 'summer', 'daydream', 'plain', 'retrosun', 'smokies', 'gasgiant', 'eclipse', 'glyphfall', 'cinders'], objects: ['baubles', 'presents', 'candycanes', 'firs', 'snowmen', 'sleigh', 'balls', 'cubes', 'torus', 'tubecube'], layout: { sleeve: false, azimuth: 9.1, tilt: 5, framing: 19.05, target: [-0.4, 4.4, -4.24], reach: 3000, orbit: { azimuth: [-70, 70], polar: [55, 88] } } },
     { name: 'hellscape', shapes: ['flat'], lines: ['lava'], backdrops: ['cinders', 'eclipse', 'dusk', 'retrosun', 'nebula', 'smokies', 'gasgiant', 'plain', 'aurora', 'stargazer', 'glyphfall', 'moons', 'summer', 'daydream'], objects: ['skulls', 'spires', 'ribs', 'balls', 'cubes', 'torus', 'tubecube'], layout: { sleeve: false, azimuth: 9.1, tilt: 5, framing: 19.05, target: [-0.4, 4.4, -4.24], reach: 3000, orbit: { azimuth: [-70, 70], polar: [55, 88] } } },
     { name: 'highway', shapes: ['flat'], lines: ['string'], sky: 'screen', flat: true, objects: ['notes'], layout: { sleeve: false, tilt: 24, framing: 23, target: [0, 0.5, -5.5], reach: 700, orbit: { azimuth: [-50, 50], polar: [35, 85] } } },
+    { name: 'natatorium', shapes: ['flat'], lines: ['poolwater', 'quicksilver'], flows: ['away'], objects: ['balls', 'ducks'], layout: { sleeve: false, azimuth: 7, tilt: 8, framing: 18, target: [-0.3, 3.5, -5], reach: 130, orbit: { azimuth: [-34, 34], polar: [62, 87] } } },
+    { name: 'plaza', shapes: ['flat'], lines: ['tiles'], backdrops: ['retrosun', 'dusk', 'daydream', 'plain', 'summer', 'moons', 'smokies', 'gasgiant', 'eclipse', 'aurora', 'stargazer', 'nebula', 'glyphfall', 'cinders'], flows: ['away'], objects: ['balls', 'cubes', 'teapots', 'prisms', 'busts', 'columns', 'torus', 'tubecube', 'cones'], layout: { sleeve: false, azimuth: -8.91, tilt: 2.01, framing: 19.05, target: [-1.67, 4.82, -5.89], reach: 3000, orbit: { azimuth: [-70, 70], polar: [55, 88] } } },
+    { name: 'lacquer', shapes: ['flat'], lines: ['lacquer'], flows: ['away'], objects: ['orbs'], layout: { sleeve: false, azimuth: 9, tilt: 9, framing: 17, target: [0.4, 2.9, -5], reach: 3000, orbit: { azimuth: [-65, 65], polar: [55, 88] } } },
   ],
   object: [
     { name: 'ducks', most: 8, needs: 'surface' },
@@ -231,6 +237,7 @@ export const LISTED = {
     { name: 'beachballs', most: 3, needs: 'surface' },
     { name: 'notes', most: 24, chance: 1, weightless: true },
     { name: 'sparks', most: 6, chance: 0.06, weightless: true },
+    { name: 'orbs', most: 8, needs: 'surface' },
   ],
 };
 

@@ -36,7 +36,10 @@ const AFAR_LIFT = 1.1;
 // reads the capture, and `plain` is `material` itself. A thing `afar` stands too far off
 // for the capture, which is taken from the middle of the ridge, to be what is round it: it
 // shows the sky alone, through the scene's air, and its `plain` is `material` too.
+// A scene may finish what is in it for itself: `o.coat({ colour, gloss, afar })` then gives
+// back what this does.
 export function shiny(o, { colour, gloss = 0, afar = false }) {
+  if (o.coat) return o.coat({ colour, gloss, afar });
   const key = normalize(vec3(o.light.direction.x, o.light.direction.y, o.light.direction.z));
   const lit = vec3(o.light.colour.r, o.light.colour.g, o.light.colour.b);
   const n = normalize(normalWorld);
@@ -280,13 +283,15 @@ export function dropper(o, bodies, { every = 2.4, gap = 0.6, stay = 7 } = {}) {
 // Things of one kind, dropped by `dropper`: a copy of `geometry` in the finish `shine` for
 // each of `sizes`, each a ball to the world of radius `radiusOf(size)`, as heavy as that
 // ball's volume, bouncing back by `bounce`. Drawn at `size` times how much of it is shown.
-// Gives back what an object entry's build gives.
-export function dropped(o, geometry, shine, sizes, { radiusOf = (size) => size, bounce = 0.5 } = {}) {
+// `paints`, if given, is each one's colour, `[r, g, b, metal]`, kept on its body for a scene
+// that mirrors it. Gives back what an object entry's build gives.
+export function dropped(o, geometry, shine, sizes, { radiusOf = (size) => size, bounce = 0.5, paints = null } = {}) {
   const drawn = copies(o, geometry, shine, sizes.length);
-  const items = sizes.map((size) => {
+  const items = sizes.map((size, i) => {
     const radius = radiusOf(size);
     const body = o.world.add({ radius, mass: radius ** 3, bounce });
     body.live = false;
+    if (paints) body.paint = paints[i];
     return { body, size };
   });
   const drop = dropper(o, items);
@@ -300,7 +305,11 @@ export function dropped(o, geometry, shine, sizes, { radiusOf = (size) => size, 
     },
     frame(tick) {
       drop(tick);
-      items.forEach((item, i) => drawn.put(i, item.body, item.body.q, item.size * item.shown));
+      items.forEach((item, i) => {
+        // For a scene that mirrors the balls by where their bodies are (see ridge-rays.js).
+        item.body.shown = item.shown;
+        drawn.put(i, item.body, item.body.q, item.size * item.shown);
+      });
     },
     dispose() {
       for (const item of items) o.world.remove(item.body);

@@ -12,6 +12,9 @@ const TINTED_FROM = 0.06;
 const TINTED_BY = 0.55;
 const PALE_TINTED = 0.7;
 const DARK_TINTED = 0.4;
+// A ray off the sheet starts this far over it, in world units, so as to clear the sheet
+// round about, which the rays know a little less finely than it is drawn.
+const CLEAR = 0.05;
 // For pictures of its surroundings the sheet is drawn only where it stands higher than
 // this level: the rest lies flat on the scene's floor, which is in no picture either.
 const LEVEL = 0.012;
@@ -32,17 +35,24 @@ const CUT_FOOT = 0.4;
 //   of each sheet that reads it.
 // - `shade(position)`: how much, 0 to 1, of the key light is kept off a world point.
 // - `haze(colour)`: the sheet's colour as the air between shows it, far from the camera.
+// - `daytime`: `{ lit, key }`, the scene's own light for the tiles (see `polished`), and
+//   `plainly`, the same without its shade for the pictures taken for mirrors.
+// - `seen(d, from, n)`: what is seen from a point along `d`, hills and all, where the sheet
+//   faces `n`, for the eye's own picture; the pictures taken for mirrors make do with `sky`.
 // Where the scene has an ebb the rows sink into the floor at the far end instead of
 // fading with age.
 export const tileSkin = (c, { step = 1 } = {}) => sheetSkin(c, ({ normal, world, height, fade, tint, ebb }) => {
-  const { sky = null, mirror = null, shade = null, haze = null } = c.scene ?? {};
+  const { sky = null, mirror = null, shade = null, haze = null, daytime = null, plainly = null, seen: traced = null } = c.scene ?? {};
   const { pale, dark } = tileColours(c);
   const risen = smoothstep(TINTED_FROM, TINTED_BY, height);
   const colour = mix(mix(dark, tint.mul(DARK_TINTED), risen), mix(pale, tint, risen.mul(PALE_TINTED)), checks(world));
   const shadow = shade ? shade(world) : null;
   // What the tiles mirror with nothing standing over them: the scene, or a studio.
   const room = ({ bounce }) => (sky ? sky(bounce, null, world) : studio(c, bounce));
-  const seenFrom = (from, show) => polished({ colour, world, normal, from, show, sky, shadow });
+  // The same as the eye's own picture has it, where the scene can follow a ray to what
+  // stands in the way.
+  const near = ({ n, bounce }) => (traced ? traced(bounce, world.add(n.mul(CLEAR)), n) : room({ bounce }));
+  const seenFrom = (from, show, light = daytime) => polished({ colour, world, normal, from, show, sky, shadow, ...light });
 
   // Under the sheet the rows' curtains still stand; the one at the camera's end of the
   // ridge is the sheet's cut face, a pale tile's edge in shadow.
@@ -50,7 +60,7 @@ export const tileSkin = (c, { step = 1 } = {}) => sheetSkin(c, ({ normal, world,
   const drawn = (seen) => (ebb > 0 ? seen : mix(c.ground, seen, fade));
   if (!mirror) return { colour: drawn(seenFrom(c.camera.position, room)), curtain };
 
-  const sheet = seenFrom(c.camera.position, ({ n, bounce }) => mirror({ n, room: room({ bounce }) }));
+  const sheet = seenFrom(c.camera.position, ({ n, bounce }) => mirror({ n, room: near({ n, bounce }) }));
   // The sheet is solid below its surface. Seen from under the floor's level, as its mirror
   // sees it, only faces turned towards the eye are drawn, not the surface's underside:
   // each face's own normal, from how the point moves across the pixel, turned upwards,
@@ -64,7 +74,7 @@ export const tileSkin = (c, { step = 1 } = {}) => sheetSkin(c, ({ normal, world,
   return {
     colour: haze ? haze(drawn(sheet)) : drawn(sheet),
     plain: {
-      colour: seenFrom(cameraPosition, room),
+      colour: seenFrom(cameraPosition, room, plainly),
       opacity: select(dot(outward, cameraPosition.sub(world)).lessThan(0).or(height.lessThan(LEVEL)), float(0), float(1)),
     },
     curtain,

@@ -810,8 +810,10 @@ function makeThing(name, set) {
       ...shared, shared, surface, ripples,
       world: { ...world, add: (body) => { const b = world.add(body); if (b) added.push(b); return b; } },
       rules: set.rules ?? null, light: set.ridge?.light ?? null, sky: set.ridge?.sky ?? null, air: set.ridge?.air ?? null,
-      apron: set.ridge?.apron ?? 0, water: set.ridge?.water ?? null,
-      reflect: surroundings.reflect, look: surroundings.look, reader: surroundings.reader,
+      apron: set.ridge?.apron ?? 0, water: set.ridge?.water ?? null, coat: set.ridge?.coat ?? null,
+      // A scene that follows rays shows by them what is seen along a direction, and needs
+      // no picture taken for it.
+      reflect: surroundings.reflect, look: set.ridge?.seen ? ({ d, from }) => set.ridge.seen(d, from) : surroundings.look, reader: surroundings.reader,
     };
     return entryOf('object', name).build(o);
   } catch (error) {

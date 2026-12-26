@@ -8,8 +8,8 @@ import { SLOTS, findEntry } from '../src/looks/index.js';
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
 
-test('the table has the 82 settings', () => {
-  expect(SETTINGS.length).toBe(82);
+test('the table has the 83 settings', () => {
+  expect(SETTINGS.length).toBe(83);
   expect(byName.peak).toMatchObject({ default: 0.25, min: 0.05, max: 1.5, step: 0.01, label: 'height', group: 'basic' });
   expect(byName.gamma).toMatchObject({ group: 'more', folder: 'music reactivity' });
   expect(byName.lineWidth).toMatchObject({ label: 'line width', group: 'more', folder: 'shape' });
@@ -152,6 +152,16 @@ test('the highway preset is the note board with its string, its five colours and
   expect(encode(defaults('highway'), null)).toBe('preset=highway');
   expect(decode('preset=highway&notes=4').values.notes).toBe(4);
   expect(LAYOUTS.highway).toEqual({ sleeve: false, framing: 23, view: { position: [0.18, 8.58, 23.29], target: [0.03, 2.25, -6.13] } });
+});
+
+test('the presets lit by rays keep every row at full height and carry no grain', () => {
+  for (const [preset, scene, line] of [['nightswim', 'natatorium', 'poolwater'], ['plaza', 'plaza', 'tiles'], ['lacquer', 'lacquer', 'lacquer']]) {
+    expect(PRESETS).toContain(preset);
+    expect(defaults(preset)).toMatchObject({ scene, line, grain: 0, flow: 'away' });
+    expect(encode(defaults(preset), null)).toBe(`preset=${preset}`);
+  }
+  // The pool takes metal as well as water, and nothing else.
+  expect(allowed({ scene: 'natatorium' }, 'line')).toEqual(['poolwater', 'quicksilver']);
 });
 
 test('the hellscape preset is the river of lava with skulls dropping in, and its link is its name alone', () => {
@@ -428,12 +438,12 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
   // The 2D presets have no scene, or one that is itself flat.
   for (const preset of groups[0].choices) expect(['none', 'highway'], preset).toContain(defaults(preset).scene);
   for (const preset of groups[1].choices) expect(defaults(preset).scene, preset).not.toBe('none');
-  expect(groups[1].choices).toEqual(['bathtime', 'bliss', 'clearwater', 'dunes', 'frozen', 'glowtide', 'greatwave', 'hellscape', 'lagoon', 'moon', 'motocross', 'northpole', 'shore', 'snare', 'vapor']);
+  expect(groups[1].choices).toEqual(['bathtime', 'bliss', 'clearwater', 'dunes', 'frozen', 'glowtide', 'greatwave', 'hellscape', 'lacquer', 'lagoon', 'moon', 'motocross', 'nightswim', 'northpole', 'plaza', 'shore', 'snare', 'vapor']);
   // The lines are in two groups: for the ridge on its own, then those the scenes take.
   const lines = SETTINGS.find((s) => s.name === 'line');
   expect(lines.groups.map((group) => group.label)).toEqual(['2D', '3D']);
   expect([...lines.choices].sort()).toEqual(SLOTS.line.map((entry) => entry.name).sort());
-  expect(lines.groups[1].choices).toEqual(['celsea', 'clearwater', 'dirt', 'dust', 'glowtide', 'lava', 'mercury', 'packice', 'petrol', 'sand', 'skin', 'snow', 'surf', 'tiles', 'turf', 'woodcut']);
+  expect(lines.groups[1].choices).toEqual(['celsea', 'clearwater', 'dirt', 'dust', 'glowtide', 'lacquer', 'lava', 'mercury', 'packice', 'petrol', 'poolwater', 'quicksilver', 'sand', 'skin', 'snow', 'surf', 'tiles', 'turf', 'woodcut']);
   // A flat scene's lines are with the 2D ones.
   for (const scene of SLOTS.scene) for (const line of scene.lines ?? []) expect(lines.groups[scene.flat ? 0 : 1].choices, scene.name).toContain(line);
   // The two lists of filters are in the filters' four kinds, every filter in one of them.

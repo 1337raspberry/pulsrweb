@@ -30,10 +30,13 @@ const SHADED = 0.8;
 
 // Which tile the world point `world` is on: 0 on a dark one and 1 on a pale. Where tiles
 // are smaller than a pixel it is the share of the pixel that is pale, so that the checks
-// grey out towards the horizon instead of glittering. For the fragment stage.
-export function checks(world) {
+// grey out towards the horizon instead of glittering. How much of the world the pixel covers
+// there is worked out from its neighbours, unless given as `across`, in world units, which
+// it must be inside a branch, where a pixel's neighbours cannot be asked. For the fragment
+// stage.
+export function checks(world, across = null) {
   const p = vec2(world.x, world.z).div(TILE);
-  const wide = max(abs(dFdx(p)), abs(dFdy(p))).add(1e-4);
+  const wide = (across ? vec2(across.div(TILE)) : max(abs(dFdx(p)), abs(dFdy(p)))).add(1e-4);
   // A pixel's share of each stripe, from the integral of a square wave across it.
   const waved = (x) => abs(fract(x.mul(0.5)).sub(0.5));
   const share = waved(p.sub(wide.mul(0.5))).sub(waved(p.add(wide.mul(0.5)))).mul(2).div(wide);
@@ -52,15 +55,17 @@ export const tileColours = (c) => ({
 // `show({ n, bounce, world })` is what it mirrors, from its normal and the way the eye's
 // ray leaves it. `sky(d, blur)`, if there is one, is the scene's sky along a direction,
 // which lights it; `shadow`, if given, is how much of the key light is kept off this
-// point, 0 to 1. For the fragment stage.
-export function polished({ colour, world, normal, from = cameraPosition, eye = normalize(from.sub(world)), show, sky = null, shadow = null }) {
+// point, 0 to 1. A scene that works its own light out may give `lit({ n, world, above, sun })`,
+// the light on the tile there in place of this file's, and `key`, the way to its own key
+// light for the glint. For the fragment stage.
+export function polished({ colour, world, normal, from = cameraPosition, eye = normalize(from.sub(world)), show, sky = null, shadow = null, lit = null, key: own = null }) {
   const facing = normalize(normal);
   const n = select(dot(facing, eye).lessThan(0), facing.negate(), facing);
   const bounce = reflect(eye.negate(), n);
-  const key = normalize(vec3(...KEY));
+  const key = own ?? normalize(vec3(...KEY));
   const { above, sun } = daylight(sky);
   const kept = shadow ? float(1).sub(shadow.mul(SHADED)) : float(1);
-  const light = sun.mul(clamp(dot(n, key).add(WRAP).div(1 + WRAP), 0, 1)).mul(kept.mul(KEY_LIGHT)).add(above.mul(SKY_LIGHT)).add(LEAST);
+  const light = lit ? lit({ n, world, above, sun }) : sun.mul(clamp(dot(n, key).add(WRAP).div(1 + WRAP), 0, 1)).mul(kept.mul(KEY_LIGHT)).add(above.mul(SKY_LIGHT)).add(LEAST);
   const glance = float(1).sub(clamp(dot(n, eye), 0, 1)).pow(5);
   const glint = dot(bounce, key).max(0).pow(GLINT_POWER).mul(GLINT);
   return mix(colour.mul(light), show({ n, bounce, world }), mix(MIRRORED[0], MIRRORED[1], glance)).add(sun.mul(glint).mul(kept));

@@ -20,7 +20,7 @@ export const FLAT_PRESETS = [
   'nosta', 'camino', 'struggler', 'lighthole', 'dmg', 'heatgraph', 'mirrorhole', 'fizzy', 'ttyworld', 'bart', 'helltube', 'sub', 'cathode', 'pulse', 'tower', 'bold', 'moshtext', 'spacedots', '3ddvd',
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway',
 ];
-export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'greatwave', 'glowtide', 'clearwater', 'frozen', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape'];
+export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'greatwave', 'glowtide', 'clearwater', 'frozen', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'nightswim', 'plaza', 'lacquer'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -379,6 +379,25 @@ const PRESET_VALUES = {
     ...IMMERSIVE, scene: 'hellscape', line: 'lava', backdrop: 'cinders', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
     grain: 0, skulls: 6, spires: 10, ribs: 2,
   },
+  // Black lacquer at dusk with the ridge's lines laid on it in metal, the newest still
+  // glowing, and heavy polished balls rolling among the peaks.
+  lacquer: {
+    ...IMMERSIVE, scene: 'lacquer', line: 'lacquer', peak: 0.62, rows: 230, spacing: 0.2, speed: 66, span: 1.7, spread: 0, edgeTaper: 0.22,
+    fov: 44, depthScale: 0.6, grain: 0, orbs: 6,
+  },
+  // The vapor scene's floor of checks with its sun low behind the ridge, seen with a clean
+  // lens: long soft shadows coming at the eye, and hills that mirror one another.
+  plaza: {
+    ...IMMERSIVE, scene: 'plaza', line: 'tiles', backdrop: 'retrosun', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
+    fov: 47, tilt: 17, grain: 0, balls: 4, teapots: 2, prisms: 2, busts: 2,
+  },
+  // A swimming pool indoors at night, a tube of light on the far wall for each band of the
+  // sound and lamps under the water for the bass: every peak, ball and duck mirrored in
+  // every other. The line `quicksilver` fills it with liquid metal instead.
+  nightswim: {
+    ...IMMERSIVE, scene: 'natatorium', line: 'poolwater', peak: 0.62, rows: 200, spacing: 0.3, speed: 66, span: 1.3, spread: 0, edgeTaper: 0.2,
+    fov: 44, depthScale: 0.55, grain: 0, balls: 4, ducks: 3,
+  },
   // A note highway floating in space: five lanes in their five colours, the live row the
   // string across its strike line, and gems riding under the rows towards it.
   highway: {
@@ -679,6 +698,9 @@ export const PRESET_COLOURS = {
   northpole: { palette: 'nord', colours: 'frost' },
   hellscape: { palette: 'gruvbox', colours: 'yellow-red' },
   highway: { palette: 'tokyo-night', colours: 'teal-blue' },
+  lacquer: { palette: 'tokyo-night', colours: 'magenta-orange' },
+  plaza: { palette: 'dracula', colours: 'purple-orange' },
+  nightswim: { palette: 'tokyo-night', colours: 'blue-red' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
@@ -753,6 +775,9 @@ export const LAYOUTS = {
   motocross: { sleeve: false, framing: 12.7 },
   northpole: { sleeve: false, framing: 12.7 },
   hellscape: { sleeve: false, framing: 12.7 },
+  nightswim: { sleeve: false, framing: 12.7 },
+  plaza: { sleeve: false, framing: 12.7 },
+  lacquer: { sleeve: false, framing: 12.7 },
   highway: { sleeve: false, framing: 23, view: { position: [0.18, 8.58, 23.29], target: [0.03, 2.25, -6.13] } },
 };
 

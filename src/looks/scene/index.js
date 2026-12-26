@@ -14,5 +14,8 @@ import motocross from './motocross.js';
 import northpole from './northpole.js';
 import hellscape from './hellscape.js';
 import highway from './highway.js';
+import plaza from './plaza.js';
+import lacquer from './lacquer.js';
+import natatorium from './natatorium.js';
 
-export default [none, sea, shore, lagoon, hills, dunes, vapor, moon, snare, motocross, northpole, hellscape, highway];
+export default [none, sea, shore, lagoon, hills, dunes, vapor, moon, snare, motocross, northpole, hellscape, highway, natatorium, plaza, lacquer];

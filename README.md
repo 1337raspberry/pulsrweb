@@ -13,7 +13,7 @@ pulsr turns whatever you are listening to into a ridge of lines that moves with 
 ## Using it
 
 - **P** opens the options. Pick a preset, or put a look together from a shape, line, tint, backdrop, filter and colours.
-- **3D scenes** put the ridge in a world (a metal sea, hills, dunes, a tiled floor, the moon, a snare drum, a motocross track, the North Pole and a lava river), with things to drop into it. These can be graphically heavy
+- **3D scenes** put the ridge in a world (a metal sea, hills, dunes, a tiled floor, the moon, a snare drum, a motocross track, the North Pole, a lava river, a swimming pool at night and black lacquer at dusk), with things to drop into it. These can be graphically heavy
 - **R** puts on a random look, and shift+R goes back one. "no 3D worlds" keeps random looks light; "even more random" lets anything go.
 - **A** is auto mode. changes the look by itself, to a random one or to the bank's next slot.
 - **The bank:** shift and a number key keep a look, and the number key itself puts it back.
@@ -116,12 +116,12 @@ Numbers can be whole or decimal. Names are sent as text.
 
 | setting | in the options | takes |
 | --- | --- | --- |
-| `preset` | visual preset | division, 3ddvd, 4am, bart, blip, bold, borealis, bside, camino, cathode, diorama, dmg, elevate, fizzy, flashy, floob, funnies, harmonics, heatgraph, helltube, highway, lido, lighthole, lightspeed, llama, magma, mirrorhole, moshtext, nosta, obi, og, openlate, p100, polygraph, pulse, redpill, runner, saver, snowday, spacecam, spacedots, struggler, sub, sumi, tower, tspin, ttyl, ttyworld, vlookup, walldots, woims, bathtime, bliss, clearwater, dunes, frozen, glowtide, greatwave, hellscape, lagoon, moon, motocross, northpole, shore, snare, vapor |
+| `preset` | visual preset | division, 3ddvd, 4am, bart, blip, bold, borealis, bside, camino, cathode, diorama, dmg, elevate, fizzy, flashy, floob, funnies, harmonics, heatgraph, helltube, highway, lido, lighthole, lightspeed, llama, magma, mirrorhole, moshtext, nosta, obi, og, openlate, p100, polygraph, pulse, redpill, runner, saver, snowday, spacecam, spacedots, struggler, sub, sumi, tower, tspin, ttyl, ttyworld, vlookup, walldots, woims, bathtime, bliss, clearwater, dunes, frozen, glowtide, greatwave, hellscape, lacquer, lagoon, moon, motocross, nightswim, northpole, plaza, shore, snare, vapor |
 | `palette` | palette | ayu, catppuccin, dracula, everforest, gotham, greyscale, gruvbox, kanagawa, nord, one-dark, rose-pine, solarized, tokyo-night |
 | `colours` | colours | a name from the colours list of the palette that is on |
-| `scene` | 3d scene | none, dunes, hellscape, highway, hills, lagoon, moon, motocross, northpole, sea, shore, snare, vapor |
+| `scene` | 3d scene | none, dunes, hellscape, highway, hills, lacquer, lagoon, moon, motocross, natatorium, northpole, plaza, sea, shore, snare, vapor |
 | `shape` | shape | barrel, bounce, bundle, canyon, drum, flat, galaxy, hallway, joyride, marble, meander, mobius, plumbing, puddle, radar, rollup, sandwich, smallworld, totem, traces, twirl, vinyl, wormhole |
-| `line` | line | area, bricks, chrome, clay, dashed, dots, drip, fairy, flames, glass, grid, neon, nib, papercut, ribbon, scope, sketch, skyline, solid, sparks, string, veils, wireframe, yarn, zap, celsea, clearwater, dirt, dust, glowtide, lava, mercury, packice, petrol, sand, skin, snow, surf, tiles, turf, woodcut |
+| `line` | line | area, bricks, chrome, clay, dashed, dots, drip, fairy, flames, glass, grid, neon, nib, papercut, ribbon, scope, sketch, skyline, solid, sparks, string, veils, wireframe, yarn, zap, celsea, clearwater, dirt, dust, glowtide, lacquer, lava, mercury, packice, petrol, poolwater, quicksilver, sand, skin, snow, surf, tiles, turf, woodcut |
 | `tint` | tint | none, borealis, chameleon, crest, embers, flashbulb, frets, glitter, haze, oilslick, onetwo, p7, prism, recede, redline, redshift, relief, series, sonar, swell, teletext, thermal, tidelines, wake |
 | `backdrop` | backdrop | aurora, bokashi, channels, cinders, cityglow, clearnight, coldsun, cutout, daydream, dusk, earthrise, eclipse, gasgiant, glyphfall, graticule, maze, moons, nebula, pipes, plain, retrosun, ricochet, smokies, spreadsheet, stargazer, studio, summer |
 | `filter` | filter | none, bleed, bonfire, deepend, echo, foil, fringe, glowup, haze, solarise, spot, tiltshift, tubes, vignette, arcade, blueprint, bodycam, cctv, cel, flurry, fpv, holo, ledwall, mirage, nightsight, onebit, pixelart, plotarea, pocket, pressrun, ps1, scope, stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, washi, windowpane, xerox, braille, teletext, tty, typewriter, fluted, kaleido, mirror, mosh, vortex |
@@ -158,6 +158,7 @@ Numbers can be whole or decimal. Names are sent as text.
 | `beachballs` | beachballs | 0 to 3 |
 | `notes` | notes | 0 to 24 |
 | `sparks` | sparks | 0 to 6 |
+| `orbs` | orbs | 0 to 8 |
 | `peak` | height | 0.05 to 1.5 |
 | `speed` | speed | 2 to 80 |
 | `rows` | depth | 10 to 240 |

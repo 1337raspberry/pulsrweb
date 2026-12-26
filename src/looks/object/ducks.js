@@ -95,6 +95,9 @@ const duckGeometry = () => joined([
   part(new SphereGeometry(1, 16, 10), YELLOW, { scale: [0.2, 0.42, 0.72], at: [-0.9, 0.1, -0.1] }),
 ]);
 
+// The duck as a few balls: `[x, y, z, radius, colour]` each, in the same terms.
+const SEEN = [[0, 0.02, 0, 0.92, YELLOW], [0, 0.98, 0.6, 0.62, YELLOW], [0, 0.9, 1.22, 0.24, ORANGE]];
+
 const MOST = 8;
 
 export default {
@@ -113,11 +116,14 @@ export default {
       const radius = size * BALL;
       const body = world.add({ radius, mass: radius ** 3 * DENSITY, bounce: BOUNCE, buoyant: true });
       body.live = false;
+      const q = new Quaternion();
+      // What of it a scene that follows rays shows of it: its body and its head, as balls.
+      body.seen = { turn: q, parts: SEEN.map(([x, y, z, r, colour]) => [x * size, y * size, z * size, r * size, colour]) };
       return {
         body, size, wait: FIRST + i * APART, out: true, afloat: false,
         home: (Math.random() - 0.5) * 2, berth: BERTH_FROM + Math.random() * BERTH_SPREAD,
         yaw: Math.random() * Math.PI * 2, turn: (Math.random() - 0.5) * 2 * IDLE_TURN,
-        q: new Quaternion(), spin: new Vector3(),
+        q, spin: new Vector3(),
       };
     });
 

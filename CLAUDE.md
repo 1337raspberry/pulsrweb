@@ -92,6 +92,9 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - The lagoon's ridge, the sea round it and its land are all drawn by the line style (`lib/line-ink.js`), so that they match at the join: the scene only sets them out, and a new way of drawing it is a list of settings for `inkwater`.
 - A pattern on a steep wave is laid out by world units and by how far below the crest a point is (`lively.peak` in `sheetSkin`), because anything read off the sheet's slope or its neighbours' heights is stretched into streaks there.
 - Whatever `inkwater` draws of a mirror is also read once outside it (`mirrors` in `line-ink.js`), because `surroundings.reader` cannot see inside a function node.
+- What rays meet (`lib/ridge-rays.js`) is the ridge laid out again from the sheet's levels, so a change to where `sheetSkin` puts its rows or its apron is made in `survey` there too, or reflections part from the ridge.
+- A function used more than once in a ray shader is given `setLayout(taking(...))`, because otherwise it is written out afresh at every use and the look takes seconds to compile.
+- Derivatives (`fwidth`, `dFdx`) in a ray shader are taken before any branch, because inside one they are undefined and leave dark specks.
 - The shore offers only `away` and `rear view` (its `flows`), because its sea is pushed by the rows' history; the rear view is the away layout mirrored by the shore's own `lay`, so whatever in the shore reads where a row lies goes through `mirrored`.
 
 ## Desktop

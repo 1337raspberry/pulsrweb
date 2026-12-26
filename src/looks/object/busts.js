@@ -35,7 +35,7 @@ const PLINTH_DARK = 0.6;
 const TURNED = 0.42;
 // Each bust: where it stands, its height with its plinth in world units, and how far it
 // is turned.
-const PLACES = [
+export const PLACES = [
   { at: [-30, 0, -46], size: 16, turn: 0.5 },
   { at: [21, 0, -80], size: 17, turn: -0.45 },
   { at: [-38, 0, -92], size: 19, turn: 0.4 },
