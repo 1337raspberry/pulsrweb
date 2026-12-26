@@ -121,9 +121,10 @@ const GROWS = 2.5;
 // `shine` for each place, `{ at: [x, y, z], size, turn }` (`turn` the radians it is turned
 // about the upright, 0 if left out), the first `n` of them shown. With `move(place, clock,
 // i)` a copy is put each frame where that says instead, `{ at: { x, y, z }, turn }` with
-// `turn` a quaternion, `clock` being the seconds it has run. Gives back what an object
-// entry's build gives.
-export function standing(o, geometry, shine, places, { move = null } = {}) {
+// `turn` a quaternion, `clock` being the seconds it has run; `appears(place, clock, i,
+// camera)` is told as each copy starts to grow into the scene from nothing. Gives back what
+// an object entry's build gives.
+export function standing(o, geometry, shine, places, { move = null, appears = null } = {}) {
   const drawn = copies(o, geometry, shine, places.length);
   const upright = new Vector3(0, 1, 0);
   const still = places.map(({ at, turn = 0 }) => ({
@@ -139,11 +140,12 @@ export function standing(o, geometry, shine, places, { move = null } = {}) {
       count = Math.min(Math.max(Math.round(n), 0), places.length);
     },
     leaving: () => shown.some((share) => share > 0),
-    frame({ dt }) {
+    frame({ dt, camera }) {
       if (dt > 0) clock += dt;
       let last = 0;
       places.forEach((place, i) => {
         const want = i < count ? 1 : 0;
+        if (want && shown[i] <= 0 && dt > 0) appears?.(place, clock, i, camera);
         shown[i] += (want - shown[i]) * Math.min(Math.max(dt, 0) * GROWS, 1);
         if (Math.abs(want - shown[i]) < 1e-3) shown[i] = want;
         if (shown[i] <= 0) return;

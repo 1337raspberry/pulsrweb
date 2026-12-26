@@ -1,16 +1,19 @@
 // A cube drawn by one chrome tube: a single closed pipe bent eighteen times, so that it
 // runs along every edge of a cube and comes back to where it began, after the old
-// workstation maker's emblem. It hangs in the sky far beyond the ridge and turns slowly
-// about its long diagonal. It has no weight and touches nothing.
-import { CubicBezierCurve3, CurvePath, LineCurve3, Quaternion, TubeGeometry, Vector3 } from 'three/webgpu';
+// workstation maker's emblem. It hangs in the sky far beyond the ridge. It always appears
+// as the emblem is drawn, seen straight down its long diagonal with one face on top, and
+// turns slowly about the upright from there. It has no weight and touches nothing.
+import { CubicBezierCurve3, CurvePath, Euler, LineCurve3, Matrix4, Quaternion, TubeGeometry, Vector3 } from 'three/webgpu';
 import { mix, vec3 } from 'three/tsl';
 import { shiny, standing } from '../lib/object-kit.js';
 
-// The pipe's radius, for a cube whose long runs are 1 from bend to bend; its short runs,
-// shorter by the pipe's width and a gap, so that two runs along one edge lie side by side;
-// and the radius its middle line bends at.
-const PIPE = 0.15;
-const SHORT = 1 - PIPE * 2 - 0.03;
+// The pipe's radius, for a cube whose long runs are 1 from bend to bend, and how much shorter
+// its short runs are, which is how far apart, along each of two sides, the two runs down one
+// edge lie; and the radius its middle line bends at. The gap between two such runs is a
+// little under half the pipe's width.
+const PIPE = 0.1;
+const APART = 0.203;
+const SHORT = 1 - APART;
 const BEND = PIPE * 1.2;
 // How finely the pipe is made: steps along it for each run and its bend, and round it.
 const FINE = [28, 20];
@@ -24,13 +27,21 @@ const RUNS = [
   [back(Z), 1], [Y, 0], [back(X), 1], [back(Y), 1], [X, 0], [Z, 1],
   [back(X), 1], [back(Z), 0], [Y, 1], [Z, 1], [back(Y), 0], [X, 1],
 ];
+// The corner the emblem is seen from: of the pipe's own, the one where it runs twice along
+// each of the three edges that meet, which look alike from there.
+const NEAR = new Vector3(1, -1, 1).normalize();
+// Turns the pipe so that corner faces +z, with one of its edges running straight down.
+const EMBLEM = (() => {
+  const up = new Vector3(0, -1, 0).addScaledVector(NEAR, NEAR.y).normalize();
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(up, NEAR), up, NEAR)).invert();
+})();
 // How far chrome takes the colour of the palette's middle colour.
 const TINTED = 0.15;
 // Each cube: where it hangs and the length of its long runs, in world units, the seconds
 // a turn takes, and how far it wanders each way over how many seconds.
 const PLACES = [
-  { at: [48, 25, -235], size: 12, period: 70, wander: [9, 1.5, 7], round: 180 },
-  { at: [-52, 48, -450], size: 19, period: 95, wander: [16, 2.5, 12], round: 240 },
+  { at: [48, 25, -235], size: 13.8, period: 70, wander: [9, 1.5, 7], round: 180 },
+  { at: [-52, 48, -450], size: 21.8, period: 95, wander: [16, 2.5, 12], round: 240 },
 ];
 
 // The pipe as one closed tube, its middle at the origin.
@@ -67,21 +78,33 @@ export default {
   weightless: true,
   chance: 0.2,
   build: (o) => {
-    // Stood on a corner, so that it turns about the diagonal that runs up through it.
-    const diagonal = new Vector3(1, 1, 1).normalize();
     const upright = new Vector3(0, 1, 0);
-    const stood = new Quaternion().setFromUnitVectors(diagonal, upright);
+    // What each cube was turned by as it appeared, and when that was.
+    const began = PLACES.map(() => ({ facing: EMBLEM.clone(), clock: 0 }));
+    const away = new Vector3();
+    const tilt = new Euler(0, 0, 0, 'YXZ');
+    const appears = (place, clock, i, camera) => {
+      if (camera) away.copy(camera.position).sub(put(place, clock, i));
+      else away.set(0, 0, 1);
+      tilt.set(-Math.atan2(away.y, Math.hypot(away.x, away.z)), Math.atan2(away.x, away.z), 0);
+      began[i].facing.setFromEuler(tilt).multiply(EMBLEM);
+      began[i].clock = clock;
+    };
     const turn = new Quaternion();
-    const at = { x: 0, y: 0, z: 0 };
-    const move = (place, clock, i) => {
+    const at = new Vector3();
+    const put = (place, clock, i) => {
       const round = (clock / place.round) * Math.PI * 2 + i * 1.7;
-      at.x = place.at[0] + Math.cos(round) * place.wander[0];
-      at.y = place.at[1] + Math.sin(round * 2) * place.wander[1];
-      at.z = place.at[2] + Math.sin(round) * place.wander[2];
-      turn.setFromAxisAngle(upright, (clock / place.period) * Math.PI * 2 + i * 0.9).multiply(stood);
-      return { at, turn };
+      return at.set(
+        place.at[0] + Math.cos(round) * place.wander[0],
+        place.at[1] + Math.sin(round * 2) * place.wander[1],
+        place.at[2] + Math.sin(round) * place.wander[2],
+      );
+    };
+    const move = (place, clock, i) => {
+      turn.setFromAxisAngle(upright, ((clock - began[i].clock) / place.period) * Math.PI * 2).multiply(began[i].facing);
+      return { at: put(place, clock, i), turn };
     };
     const colour = mix(vec3(0.9), o.stops[1], TINTED);
-    return standing(o, pipe(), shiny(o, { colour, gloss: 1, afar: true }), PLACES, { move });
+    return standing(o, pipe(), shiny(o, { colour, gloss: 1, afar: true }), PLACES, { move, appears });
   },
 };
