@@ -59,6 +59,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - A WebGPU device hands on at most 16 varyings from the vertex stage, and the ridge's own line already uses ten (packed as `pointed`, `sided`, `aged` in `src/scene/ridge-mesh.js`), so a new line style or tint packs its own `varying`s into vec4s.
 - A geometry attribute's name becomes an identifier in the shader, so it must not be a GLSL or WGSL keyword (`out` compiled on WebGPU and failed on WebGL).
 - A mesh built by hand winds its triangles counter-clockwise seen from outside, because wound the other way its near side is culled and its inside shows, lit as if nothing were wrong.
+- A negative number to a power is not a number in a shader and is drawn black, but WebKit's WebGPU gives a number for it, so look for black specks and lines in Chromium, never only in Safari or a Mac web view.
 - `mx_worley_noise_vec2` gives squared distances, so take their roots.
 - The canvas's multisampled picture and its depth are not kept after the pass (`unstored` in chain.js), which saves about 270 MB on a tiled GPU, so nothing may read the frame buffer's samples after its pass.
 - On WebKit before 28 no texture is made memoryless (`src/scene/webkit.js`), because its WebGPU loses the device when anything is submitted while a pass on such a texture is still being recorded, as a picture drawn into a texture part way through a scene does.

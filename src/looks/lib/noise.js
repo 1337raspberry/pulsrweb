@@ -100,11 +100,14 @@ const inTable = (p, { texels }, size) => p.mul(texels).add(0.5).div(size);
 // Reading between texels draws a straight line from one to the next, which cuts the tops off
 // the noise's hills and the bottoms off its hollows: its spread comes out narrower, by this
 // much at the tables' spacing (the exact noise's spread over the filtered table's, measured
-// over many points). Each read is widened back by it.
+// over many points). Each read is widened back by it, and then held to the -1 to 1 the noise
+// is promised to keep to: widened, its deepest hollows come to a hundredth or two under -1,
+// where the power of `noise * 0.5 + 0.5` is not a number on most graphics cards, and is
+// drawn as a black line or patch.
 const FLATTENED3 = 1.048;
 const FLATTENED2 = 1.022;
-const read3 = (p) => texture3D(noise3Table, inTable(p, NOISE3, SIZE3)).level(0).r.mul(FLATTENED3);
-const read2 = (p) => texture(noise2Table, inTable(p, NOISE2, SIZE2)).level(0).r.mul(FLATTENED2);
+const read3 = (p) => texture3D(noise3Table, inTable(p, NOISE3, SIZE3)).level(0).r.mul(FLATTENED3).clamp(-1, 1);
+const read2 = (p) => texture(noise2Table, inTable(p, NOISE2, SIZE2)).level(0).r.mul(FLATTENED2).clamp(-1, 1);
 
 // Perlin noise at `p`, a vec2 or vec3, about -1 to 1: as mx_noise_float.
 const perlin = Fn(([p], builder) => {
