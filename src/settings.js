@@ -227,6 +227,8 @@ const LAGOON = {
   ...IMMERSIVE, scene: 'lagoon', rows: 135, spacing: 0.5, speed: 26, peak: 0.6, span: 2, spread: 1.6, edgeTaper: 0.16, depthScale: 0.55,
   fadeCurve: 0, alpha: 1, gamma: 4, grain: 0,
 };
+// The same sea in fewer rows, further apart and quicker, so that its waves are longer.
+const LONG_SWELL = { rows: 61, spacing: 1.24, speed: 39 };
 // What each preset changes from the table. `closeup` is pulsr's own through a wide lens
 // from close in and almost level; `sheet` has rows that come at the camera, all showing
 // the live shape, so their near edge is in view. The presets after those are whole
@@ -305,20 +307,19 @@ const PRESET_VALUES = {
     flow: 'rear view', depthScale: 0.64, fadeCurve: 3, gamma: 4.5, gain: 1.55, grain: 0, flamingos: 1, beachballs: 2,
   },
   // A cartoon's bay on a summer's day: the music is its sea, flat blue under white lines of
-  // foam, running away between rocks and stacks, with a little boat out on it and rubber
-  // ducks afloat.
+  // foam, running away between rocks and stacks, with a little boat out on it.
   lagoon: {
-    ...LAGOON, line: 'celsea', backdrop: 'cutout', boat: 1, ducks: 3,
+    ...LAGOON, ...LONG_SWELL, line: 'celsea', backdrop: 'cutout', boat: 1,
   },
   // The same bay as a woodblock print, its waves curling over in claws of foam.
   greatwave: {
-    ...LAGOON, line: 'woodcut', backdrop: 'bokashi', filter: 'washi', peak: 0.72, gain: 1.3,
+    ...LAGOON, ...LONG_SWELL, line: 'woodcut', backdrop: 'bokashi', filter: 'washi', peak: 0.72, gain: 1.3,
   },
   // The same bay at night, the water giving light where the music has just moved it.
   glowtide: {
     ...LAGOON, line: 'glowtide', backdrop: 'clearnight', filter: 'glowup',
   },
-  // The same bay in clear water over pale sand, with the ducks back.
+  // The same bay in clear water over pale sand, with rubber ducks afloat.
   clearwater: {
     ...LAGOON, line: 'clearwater', backdrop: 'summer', ducks: 3,
   },
@@ -766,7 +767,7 @@ export const LAYOUTS = {
   flashy: { ...OPEN, view: { position: [-1.5, 0.19, 5.2], target: [2, -0.01, -5.22] } },
   bathtime: { sleeve: false, framing: 12.7 },
   shore: { sleeve: false, framing: 12.7, view: { position: [-0.03, 5.22, 25.52], target: [0, 1.6, -6] } },
-  lagoon: { sleeve: false, framing: 12.7 },
+  lagoon: { ...OPEN, view: { position: [0, 8.71, 27.23], target: [0, 4.2, -7] } },
   greatwave: { sleeve: false, framing: 12.7 },
   glowtide: { sleeve: false, framing: 12.7 },
   clearwater: { sleeve: false, framing: 12.7 },

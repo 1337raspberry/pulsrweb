@@ -32,7 +32,7 @@ const SHADED = [0.36, 0.29, 0.46];
 
 // The boat's size, in world units to each of its own: its hull is 4.4 of those long, from
 // -2.2 at the stern to 2.2 at the stem, and floats with the water at 0.
-const SIZE = 1.4;
+const SIZE = 0.7;
 const LONG = 2.2;
 const BEAM = 0.92;
 const KEEL = -0.5;
