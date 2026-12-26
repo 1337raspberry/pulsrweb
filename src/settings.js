@@ -16,7 +16,7 @@ import { FILTER_KINDS as KINDS, LISTED, listedAs } from './looks/manifest.js';
 export const FLAT_PRESETS = [
   'division', 'immersive', 'closeup',
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
-  'lido', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'harmonics', 'polygraph',
+  'lido', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'harmonics', 'polygraph', 'p31',
   'nosta', 'camino', 'struggler', 'lighthole', 'dmg', 'heatgraph', 'mirrorhole', 'fizzy', 'ttyworld', 'bart', 'helltube', 'sub', 'cathode', 'pulse', 'tower', 'bold', 'moshtext', 'spacedots', '3ddvd',
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway',
 ];
@@ -433,6 +433,12 @@ const PRESET_VALUES = {
     ...IMMERSIVE, shape: 'traces', backdrop: 'channels', filter: 'cel',
     speed: 60, peak: 0.5, lineWidth: 2, spread: 0, smooth: 0, grain: 0, noise: 0, edgeTaper: 0, gamma: 3.7,
   },
+  // The ridge played as a sound into an oscilloscope: one spot of green light tracing every
+  // row, leaps and all, on the glass of an old tube.
+  p31: {
+    ...IMMERSIVE, shape: 'beam', backdrop: 'faceplate',
+    rows: 26, spacing: 0.7, speed: 12, peak: 0.6, lineWidth: 1.2, depthScale: 0.6, fadeCurve: 0.5, alpha: 1, tilt: 20,
+  },
   // A pencil sketch mirrored in a puddle at dusk, its colours drifting, played back off a
   // worn tape.
   nosta: {
@@ -657,6 +663,7 @@ export const PRESET_COLOURS = {
   p100: { palette: 'greyscale', colours: 'white' },
   harmonics: { palette: 'greyscale', colours: 'white' },
   polygraph: { palette: 'greyscale', colours: 'white' },
+  p31: { palette: 'greyscale', colours: 'phosphor' },
   nosta: { palette: 'ayu', colours: 'blue-purple' },
   camino: { palette: 'ayu', colours: 'blue-purple' },
   struggler: { palette: 'rose-pine', colours: 'moon iris-love' },
@@ -735,6 +742,7 @@ export const LAYOUTS = {
   vlookup: { sleeve: false, framing: 14.8, target: [0, 3.47, -2.5] },
   p100: { sleeve: false, framing: 9, target: [0, 2.5, -6] },
   polygraph: { sleeve: false, framing: 12.7 },
+  p31: { sleeve: false, framing: 12.8, target: [0, 1.9, -7] },
   nosta: { ...OPEN, view: { position: [10.78, 2.64, 14.66], target: [-0.74, 0.24, -5] } },
   camino: { ...CLOSE, view: { position: [-0.59, 2.55, 5.03], target: [0, 2, -5] } },
   struggler: { ...OPEN, view: { position: [-0.06, 12.74, 12.35], target: [-0.01, 0.09, -8.35] } },

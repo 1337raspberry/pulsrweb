@@ -29,6 +29,7 @@ export const LISTED = {
     { name: 'hallway', layout: { sleeve: false, fits: true, tilt: 0, framing: 13.5, target: [0, 4.5, -9], orbit: { azimuth: [-30, 30], polar: [70, 110] } } },
     { name: 'bundle', layout: { sleeve: false, tilt: 0, framing: 9, target: [0, 0, 0], orbit: { azimuth: [0, 0], polar: [90, 90] } } },
     { name: 'traces' },
+    { name: 'beam', widens: true },
   ],
   line: [
     { name: 'solid' },
@@ -128,6 +129,7 @@ export const LISTED = {
     { name: 'ricochet' },
     { name: 'graticule' },
     { name: 'channels' },
+    { name: 'faceplate' },
   ],
   filter: [
     { name: 'none' },

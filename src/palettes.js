@@ -13,6 +13,7 @@ export const PALETTES = [
       { name: 'grey-white', background: '#000000', text: '#bbbbbb', stops: ['#808080', '#bbbbbb', '#ffffff'] },
       { name: 'white-grey', background: '#000000', text: '#bbbbbb', stops: ['#ffffff', '#bbbbbb', '#777777'] },
       { name: 'silver', background: '#000000', text: '#bbbbbb', stops: ['#999999', '#aaaaaa', '#cccccc'] },
+      { name: 'phosphor', background: '#020604', text: '#9fd8ae', stops: ['#0a8f4a', '#2dff78', '#d8ffe2'] },
     ],
   },
   {
