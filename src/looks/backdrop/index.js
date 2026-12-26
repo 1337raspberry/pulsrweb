@@ -6,7 +6,6 @@ import summer from './summer.js';
 import cutout from './cutout.js';
 import bokashi from './bokashi.js';
 import clearnight from './clearnight.js';
-import coldsun from './coldsun.js';
 import moons from './moons.js';
 import earthrise from './earthrise.js';
 import smokies from './smokies.js';
@@ -30,4 +29,4 @@ import ricochet from './ricochet.js';
 import graticule from './graticule.js';
 import channels from './channels.js';
 
-export default [plain, dusk, daydream, summer, cutout, bokashi, clearnight, coldsun, moons, earthrise, smokies, retrosun, cityglow, glyphfall, aurora, gasgiant, eclipse, stargazer, nebula, cinders, studio, spreadsheet, pipes, maze, ricochet, /* plasma, */ graticule, channels];
+export default [plain, dusk, daydream, summer, cutout, bokashi, clearnight, moons, earthrise, smokies, retrosun, cityglow, glyphfall, aurora, gasgiant, eclipse, stargazer, nebula, cinders, studio, spreadsheet, pipes, maze, ricochet, /* plasma, */ graticule, channels];

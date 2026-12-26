@@ -155,7 +155,7 @@ function lampsOf(c) {
 const SHORE_STEP = 0.8;
 const ROUND = 0.8;
 function softLand(c, style, offLand) {
-  const { coats, soft, wet = null } = style.land;
+  const { coats, wet = null } = style.land;
   const at = positionWorld;
   const face = normalize(normalWorld).toVar();
   const coat = attribute('coat', 'float');
@@ -184,9 +184,7 @@ function softLand(c, style, offLand) {
   const rock = tone[0].mul(beds.mul(0.4).add(0.76));
   const lies = smoothstep(0.42, 0.62, face.y.add(speck.mul(0.55)));
   let colour = select(coat.lessThan(0.5), rock, mix(rock, select(coat.lessThan(1.5), tone[1], tone[2]), select(coat.lessThan(1.5), 1, lies)));
-  if (soft.snow) colour = mix(colour, inkOf(c, soft.snow), smoothstep(0.4, 0.6, n.y.add(speck.mul(0.3))));
   colour = select(tree, select(coat.greaterThan(3.5), tone[4], tone[3]), colour);
-  if (soft.snow) colour = mix(colour, inkOf(c, soft.snow), select(coat.greaterThan(2.5).and(coat.lessThan(3.5)), smoothstep(0.55, 0.75, n.y.add(speck.mul(0.4))), 0));
   const sunlit = dot(n, normalize(vec3(...SUN))).max(0);
   const lit = colour.mul(sunlit.mul(vec3(0.98, 0.93, 0.84)).add(n.y.mul(0.16).add(0.3).mul(vec3(0.82, 0.95, 1.12))));
   if (!wet) return lit;
@@ -220,7 +218,7 @@ function landIn(c, style, offLand, lamps) {
 // What a line style gives back to be a drawn sea, in the style `style`: inkwater.js's
 // settings, and `land`, what the scene's land is painted in (`coats`, a lit, a half lit and a
 // shaded colour for each of COATS in lagoon-land.js, `wet` for rock by the water, and `soft`,
-// for land that is to look real, which may have `snow` on it), `spray` (`{ tint, size, glow }`)
+// for land that is to look real), `spray` (`{ tint, size, glow }`)
 // and `curl`, how far a tall wave's crest hangs over to one side, in world units.
 //
 // In a scene, `c.scene` may give, besides what it gives any sheet, `lagoon`: the sea round

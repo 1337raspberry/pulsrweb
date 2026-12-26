@@ -1,5 +1,5 @@
 // Drawn water: one shader for many ways of drawing a sea, each a list of settings (see the
-// line styles that use it: celsea, woodcut, glowtide, clearwater and packice). What it can draw:
+// line styles that use it: celsea, woodcut, glowtide and clearwater). What it can draw:
 //
 // - cells: a field of cells whose edges creep about, brightest where two meet. On the bed
 //   of shallow water they are the sun's light, focused by the waves; lifted to the surface
@@ -10,22 +10,19 @@
 // - foam: along the crests, in rings round whatever stands in the water, and in lines that
 //   run in to its shores.
 // - glow: light where the water has only just moved, broken into sparks.
-// - ice: the cells' edges as cracks with walls that go down into it, each plate leaning its
-//   own way, and snow lying on it in patches.
 // - a bed, a mirror of the sky, and glints of the key light, for water nearer the real thing.
 //
 // The looks, and how the cells, the stripes, the sparks and the lines along the shore are
 // worked out, follow "stylized water" in dxu's wobble-fx (MIT, stylized-water/docs/pond.mjs
 // and surface.mjs in https://github.com/dxu/wobble-fx), rewritten for a sea that the music
 // raises, on this project's own noise.
-import { Color, DataTexture, DataUtils, HalfFloatType, NearestFilter, RGFormat, RepeatWrapping } from 'three/webgpu';
+import { Color } from 'three/webgpu';
 import {
-  Fn, Loop, abs, cameraPosition, clamp, cos, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, length, max, min, mix, normalize, pow, reflect, refract, select, sin, smoothstep, step, texture, vec2, vec3,
+  Fn, Loop, abs, cameraPosition, clamp, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, length, max, min, mix, normalize, pow, reflect, refract, select, sin, smoothstep, step, vec2, vec3,
 } from 'three/tsl';
 import { hash22 } from './backdrop-kit.js';
 import { NOISE2 } from './noise-tables.js';
 import { mx_noise_float } from './noise.js';
-import { randomFrom } from './random.js';
 
 // World units to a unit of the patterns' own ground, in which every size below is given.
 const GROUND = 1 / 7;
@@ -42,8 +39,6 @@ const CLAW = 1.15;
 const TALON = 3.1;
 const LAST = 0.07;
 const LIPPED = [1.3, 3];
-// The plates of ice repeat after this many cells each way.
-const PLATES = 16;
 
 const linear = (hex) => {
   const c = new Color(hex);
@@ -70,6 +65,9 @@ const smoothNoise = Fn(([p]) => {
   const tap = (x, y) => mx_noise_float(vec2(x, y));
   return mix(mix(tap(h1.x, h1.y), tap(h0.x, h1.y), low.x), mix(tap(h1.x, h0.y), tap(h0.x, h0.y), low.x), low.y).mul(0.5).add(0.5);
 });
+// The most light water that glows gives off, well over what its brightest crests do.
+const BRIGHTEST = 12;
+
 // A hard edge where `value` passes `at`, a pixel or so wide.
 export const cut = (value, at = 0.5) => {
   const v = float(value).toVar();
@@ -138,7 +136,7 @@ export const sparksAt = (q, t) => {
     const cell = floor(p);
     const pick = hash22(cell).toVar();
     const d = length(fract(p).sub(0.5).sub(pick.sub(0.5).mul(0.64)));
-    const blink = pow(sin(t.mul(pick.x.mul(3).add(1.5)).add(pick.y.mul(40))).mul(0.5).add(0.5), 2).mul(0.65).add(0.35);
+    const blink = pow(sin(t.mul(pick.x.mul(3).add(1.5)).add(pick.y.mul(40))).mul(0.5).add(0.5).max(0), 2).mul(0.65).add(0.35);
     const size = max(length(fwidth(p)).mul(0.9), 0.13).toVar();
     const dotted = exp(d.mul(d).div(size.mul(size).mul(0.4)).negate()).mul(3.4);
     sum = sum.add(blink.mul(step(0.45, pick.y)).mul(mix(dotted, 0.42, smoothstep(0.5, 1.4, size))));
@@ -157,75 +155,8 @@ export const sparksAt = (q, t) => {
 // what the sky shows along a direction, or null.
 export const inkwater = (c, style, at) => Fn(() => drawn(c, style, at))();
 
-// The plates of ice keep still, so what tells one from the next is worked out once and kept:
-// two numbers from 0 to 1 for each cell.
-let picks = null;
-function picksOf() {
-  if (picks) return picks;
-  const random = randomFrom(83);
-  picks = new DataTexture(Uint16Array.from({ length: PLATES * PLATES * 2 }, () => DataUtils.toHalfFloat(random())), PLATES, PLATES, RGFormat, HalfFloatType);
-  picks.minFilter = NearestFilter;
-  picks.magFilter = NearestFilter;
-  picks.wrapS = RepeatWrapping;
-  picks.wrapT = RepeatWrapping;
-  picks.needsUpdate = true;
-  return picks;
-}
-
-// Ice at the ground's point `q`, seen along `ray`: `{ cracks, walls, plate }`, how much of
-// the point is a crack at the surface, how much of a crack's wall is seen through the ice,
-// and the numbers of the plate it is in.
-const iceAt = (c, q, ray, { scale, jitter, sharp, warp, deep }) => {
-  const down = ray.xz.div(max(ray.y.negate(), 0.22)).toVar();
-  const p = meander(q, float(0), warp).mul(scale).toVar();
-  const g = floor(p).toVar();
-  const w = fract(p).toVar();
-  // The numbers of a cell, and the way to its middle.
-  const pickOf = (cell) => texture(picksOf(), g.add(cell).add(0.5).div(PLATES)).level(0).rg;
-  const toMiddle = (cell, pick) => cell.add(0.5).add(sin(pick.mul(Math.PI * 2)).mul(jitter)).sub(w);
-  // The plate the point is in: the cell whose middle is nearest.
-  const nearest = float(8).toVar();
-  const home = vec2(0).toVar();
-  const middle = vec2(0).toVar();
-  const own = vec2(0).toVar();
-  Loop(3, 3, ({ i, j }) => {
-    const cell = vec2(float(i).sub(1), float(j).sub(1)).toVar();
-    const pick = pickOf(cell).toVar();
-    const d = toMiddle(cell, pick).toVar();
-    const nearer = dot(d, d).lessThan(nearest).toVar();
-    home.assign(select(nearer, cell, home));
-    middle.assign(select(nearer, d, middle));
-    own.assign(select(nearer, pick, own));
-    nearest.assign(min(nearest, dot(d, d)));
-  });
-  // It ends half way to each of its neighbours' middles, in straight sides. So how far the
-  // nearest side is, and how far down the line of sight goes before it passes out through
-  // one, which is where it meets a crack's wall, are both worked out exactly.
-  const side = float(8).toVar();
-  const met = float(1).toVar();
-  const heading = down.mul(deep * scale).toVar();
-  Loop(5, 5, ({ i, j }) => {
-    const cell = home.add(vec2(float(i).sub(2), float(j).sub(2))).toVar();
-    const apart = toMiddle(cell, pickOf(cell)).sub(middle).toVar();
-    const long = length(apart).toVar();
-    const off = dot(middle.add(apart.mul(0.5)), apart).div(max(long, 1e-4)).toVar();
-    const nearing = dot(heading, apart).div(max(long, 1e-4)).toVar();
-    const other = long.greaterThan(1e-3).toVar();
-    side.assign(select(other, min(side, off), side));
-    met.assign(select(other.and(nearing.greaterThan(1e-5)), min(met, off.div(max(nearing, 1e-5))), met));
-  });
-  const top = vec3(side.mul(2), own).toVar();
-  const far = max(length(dFdx(p)), length(dFdy(p))).mul(c.pixelRatio).toVar();
-  const lost = smoothstep(0.05, 0.2, far).toVar();
-  const wide = max(far.mul(0.9), 1 / sharp).toVar();
-  const cracks = smoothstep(0, wide, top.x).oneMinus();
-  const walls = met.clamp(0, 1).oneMinus().pow(1.3);
-  return { cracks: mix(cracks, 0.1, lost), walls: mix(walls, 0.22, lost), plate: mix(top.yz, vec2(0.5), lost) };
-};
-
 function drawn(c, style, { world, on = world, normal, stood = float(0), moved = null, tint = null, land = null, sky = null }) {
-  // Ice keeps still.
-  const t = style.ice ? float(0) : c.time;
+  const t = c.time;
   const ray = normalize(world.sub(cameraPosition)).toVar();
   const up = normalize(normal).toVar();
   const n = select(up.y.lessThan(0), up.negate(), up).toVar();
@@ -276,22 +207,6 @@ function drawn(c, style, { world, on = world, normal, stood = float(0), moved = 
     // A little softer than a pixel: the sheet's own points show in a harder edge.
     const soft = max(fwidth(turned).mul(0.8), 0.012);
     lay(inkOf(c, shade), smoothstep(float(0.34).sub(soft), float(0.34).add(soft), turned).oneMinus().mul(cut(high, 0.35)));
-  }
-
-  // Ice: plates with cracks between them, whose walls are seen going down through it.
-  if (style.ice) {
-    const { walls, cracks, thin, dye = 0 } = style.ice;
-    const { cracks: open, walls: wall, plate } = iceAt(c, q, ray, style.ice);
-    // Each plate leans its own way, and takes the light as it does.
-    const leaning = normalize(n.add(vec3(plate.x.sub(0.5), 0, plate.y.sub(0.5)).mul(0.9))).toVar();
-    const light = dot(leaning, sun).max(0).toVar();
-    const cloudy = smoothNoise(x.mul(2.3)).mul(0.6).add(noise(x.mul(9)).mul(0.4)).toVar();
-    // Where it is heaved up it is thin, and the light comes through.
-    const through = tint && dye ? mix(inkOf(c, thin), tint, dye) : inkOf(c, thin);
-    lay(through, clamp(high.mul(0.17).add(cloudy.mul(0.5)).sub(0.12).add(plate.x.sub(0.5).mul(0.25)), 0, 0.85));
-    colour.mulAssign(light.mul(0.75).add(0.45));
-    lay(inkOf(c, walls), wall.mul(0.7));
-    lay(inkOf(c, cracks), open);
   }
 
   if (style.under) {
@@ -408,22 +323,6 @@ function drawn(c, style, { world, on = world, normal, stood = float(0), moved = 
     if (lip) lay(inkOf(c, lip.fold), folds);
   }
 
-  if (style.ice) {
-    // Snow, blown into drifts that lie on what is level, lit softly.
-    const { snow } = style.ice;
-    const p = vec2(x.x.mul(0.88).add(x.y.mul(0.48)), x.y.mul(0.88).sub(x.x.mul(0.48))).mul(vec2(1.5, 3.1)).toVar();
-    const drift = (at) => smoothNoise(at).mul(0.62).add(noise(at.mul(2.7).add(5)).mul(0.26)).add(noise(at.mul(7.1).add(9)).mul(0.12));
-    const body = drift(p).toVar();
-    const lies = body.add(n.y.sub(1).mul(0.3)).add(crest.clamp(0, 1.2).mul(0.16)).add(noise(x.mul(41)).sub(0.5).mul(0.05)).toVar();
-    const deep = smoothstep(snow.from, snow.from + 0.05, lies).toVar();
-    const rise = vec2(drift(p.add(vec2(0.12, 0))), drift(p.add(vec2(0, 0.12)))).sub(body).mul(7).toVar();
-    const lit = dot(normalize(n.sub(vec3(rise.x, 0, rise.y))), sun).max(0);
-    const grain = noise(x.mul(160)).sub(0.5).mul(smoothstep(0.2, 0.6, length(fwidth(x.mul(160)))).oneMinus()).mul(0.1);
-    // Too far off to draw, the drifts are their average.
-    const lost = smoothstep(0.12, 0.45, max(length(dFdx(p)), length(dFdy(p))).mul(c.pixelRatio)).toVar();
-    lay(mix(inkOf(c, snow.shaded), inkOf(c, snow.tint), mix(clamp(lit.mul(1.35).sub(0.08).add(grain), 0, 1), 0.7, lost)), mix(deep, 0.35, lost));
-  }
-
   if (style.glow) {
     // Light only where the water has just risen, fading as its row goes back.
     const { tint: own, dye, from, life, still } = style.glow;
@@ -432,7 +331,9 @@ function drawn(c, style, { world, on = world, normal, stood = float(0), moved = 
     const swirl = noise(x.mul(vec2(3.4, 5.2)).add(t.mul(0.22))).toVar();
     let lit = float(0);
     if (moved) {
-      const fresh = exp(moved.z.div(life).negate());
+      // At a wave's edge a sample may lie just off its triangle, where what is handed over
+      // runs past its range: unbounded, one such pixel blooms into a ball of light.
+      const fresh = exp(moved.z.max(0).div(life).negate());
       const risen = smoothstep(from[0], from[1], moved.y).mul(fresh);
       // It gathers along the crests and in threads down their sides, the body under them dark.
       const thread = linesAt(c, q, t, style.cells);
@@ -444,7 +345,7 @@ function drawn(c, style, { world, on = world, normal, stood = float(0), moved = 
     const shine = lit.add(edge).toVar();
     const light = mix(lamp.mul(lamp).mul(1.1), lamp.mul(1.35), smoothstep(0, 0.9, shine)).mul(shine).add(mix(lamp, vec3(1), 0.45).mul(grains.mul(shine.mul(1.1).add(smoothstep(0.62, 0.86, swirl).mul(still).mul(smoothstep(0.006, 0.022, length(fwidth(x)).mul(c.pixelRatio)).oneMinus())))));
     // On a light background the light is ink, which stains.
-    colour.assign(mix(colour.add(light), colour.mul(mix(vec3(1), lamp, clamp(shine.mul(1.1).add(grains.mul(shine).mul(0.6)), 0, 1))), c.light));
+    colour.assign(mix(colour.add(min(light, vec3(BRIGHTEST))), colour.mul(mix(vec3(1), lamp, clamp(shine.mul(1.1).add(grains.mul(shine).mul(0.6)), 0, 1))), c.light));
   }
   return colour;
 }

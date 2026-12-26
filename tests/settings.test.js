@@ -438,12 +438,12 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
   // The 2D presets have no scene, or one that is itself flat.
   for (const preset of groups[0].choices) expect(['none', 'highway'], preset).toContain(defaults(preset).scene);
   for (const preset of groups[1].choices) expect(defaults(preset).scene, preset).not.toBe('none');
-  expect(groups[1].choices).toEqual(['bathtime', 'bliss', 'causeway', 'clearwater', 'dunes', 'frozen', 'glowtide', 'greatwave', 'hellscape', 'lacquer', 'lagoon', 'moon', 'motocross', 'nightswim', 'northpole', 'plaza', 'shore', 'snare', 'vapor']);
+  expect(groups[1].choices).toEqual(['bathtime', 'bliss', 'causeway', 'clearwater', 'dunes', 'glowtide', 'greatwave', 'hellscape', 'lacquer', 'lagoon', 'moon', 'motocross', 'nightswim', 'northpole', 'plaza', 'shore', 'snare', 'vapor']);
   // The lines are in two groups: for the ridge on its own, then those the scenes take.
   const lines = SETTINGS.find((s) => s.name === 'line');
   expect(lines.groups.map((group) => group.label)).toEqual(['2D', '3D']);
   expect([...lines.choices].sort()).toEqual(SLOTS.line.map((entry) => entry.name).sort());
-  expect(lines.groups[1].choices).toEqual(['celsea', 'clearwater', 'dirt', 'dust', 'glowtide', 'lacquer', 'lava', 'mercury', 'packice', 'petrol', 'poolwater', 'quicksilver', 'sand', 'skin', 'snow', 'surf', 'tiles', 'turf', 'woodcut']);
+  expect(lines.groups[1].choices).toEqual(['celsea', 'clearwater', 'dirt', 'dust', 'glowtide', 'lacquer', 'lava', 'mercury', 'petrol', 'poolwater', 'quicksilver', 'sand', 'skin', 'snow', 'surf', 'tiles', 'turf', 'woodcut']);
   // A flat scene's lines are with the 2D ones.
   for (const scene of SLOTS.scene) for (const line of scene.lines ?? []) expect(lines.groups[scene.flat ? 0 : 1].choices, scene.name).toContain(line);
   // The two lists of filters are in the filters' four kinds, every filter in one of them.

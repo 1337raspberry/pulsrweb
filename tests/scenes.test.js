@@ -525,10 +525,10 @@ test('the shore takes its own things, and no other scene does', () => {
   expect(defaults('shore').beachballs).toBe(2);
 });
 
-test('the lagoon is one sea in five ways of drawing it, each with a preset', () => {
+test('the lagoon is one sea in four ways of drawing it, each with a preset', () => {
   const lagoon = SLOTS.scene.find((e) => e.name === 'lagoon');
-  expect(lagoon.lines).toEqual(['celsea', 'woodcut', 'glowtide', 'clearwater', 'packice']);
-  const presets = { lagoon: 'celsea', greatwave: 'woodcut', glowtide: 'glowtide', clearwater: 'clearwater', frozen: 'packice' };
+  expect(lagoon.lines).toEqual(['celsea', 'woodcut', 'glowtide', 'clearwater']);
+  const presets = { lagoon: 'celsea', greatwave: 'woodcut', glowtide: 'glowtide', clearwater: 'clearwater' };
   for (const [preset, line] of Object.entries(presets)) {
     expect(defaults(preset), preset).toMatchObject({ scene: 'lagoon', line, grain: 0 });
     expect(encode(defaults(preset), null)).toBe(`preset=${preset}`);

@@ -64,10 +64,10 @@ const halfAt = (z) => z.negate().max(0).mul(WIDENS).add(HALF);
 export default {
   name: 'lagoon',
   shapes: ['flat'],
-  lines: ['celsea', 'woodcut', 'glowtide', 'clearwater', 'packice'],
+  lines: ['celsea', 'woodcut', 'glowtide', 'clearwater'],
   flows: ['away'],
   objects: ['ducks', 'balls', 'cubes', 'torus'],
-  backdrops: ['cutout', 'bokashi', 'clearnight', 'coldsun', 'stargazer', 'plain', 'dusk', 'daydream', 'summer', 'retrosun', 'smokies', 'gasgiant', 'eclipse', 'aurora', 'nebula', 'cinders', 'moons'],
+  backdrops: ['cutout', 'bokashi', 'clearnight', 'stargazer', 'plain', 'dusk', 'daydream', 'summer', 'retrosun', 'smokies', 'gasgiant', 'eclipse', 'aurora', 'nebula', 'cinders', 'moons'],
   rules: {
     gravity: 22,
     liquid: true,

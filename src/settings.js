@@ -20,7 +20,7 @@ export const FLAT_PRESETS = [
   'nosta', 'camino', 'struggler', 'lighthole', 'dmg', 'heatgraph', 'mirrorhole', 'fizzy', 'ttyworld', 'bart', 'helltube', 'sub', 'cathode', 'pulse', 'tower', 'bold', 'moshtext', 'spacedots', '3ddvd',
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway',
 ];
-export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'greatwave', 'glowtide', 'clearwater', 'frozen', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'causeway', 'nightswim', 'plaza', 'lacquer'];
+export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'greatwave', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'causeway', 'nightswim', 'plaza', 'lacquer'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -224,7 +224,7 @@ const SHEET = { ...IMMERSIVE, tilt: 2, flow: 'towards live', trench: 0.25, rows:
 // The lagoon's sea, whatever it is drawn in: broad swells, running away slowly enough to be
 // followed, as deep as the bay is before its islands.
 const LAGOON = {
-  ...IMMERSIVE, scene: 'lagoon', rows: 110, spacing: 0.5, speed: 26, peak: 0.6, span: 2, spread: 1.6, edgeTaper: 0.16, depthScale: 0.55,
+  ...IMMERSIVE, scene: 'lagoon', rows: 135, spacing: 0.5, speed: 26, peak: 0.6, span: 2, spread: 1.6, edgeTaper: 0.16, depthScale: 0.55,
   fadeCurve: 0, alpha: 1, gamma: 4, grain: 0,
 };
 // What each preset changes from the table. `closeup` is pulsr's own through a wide lens
@@ -321,10 +321,6 @@ const PRESET_VALUES = {
   clearwater: {
     ...LAGOON, line: 'clearwater', backdrop: 'summer', ducks: 3,
   },
-  // The same bay frozen over, the music heaving up the ice.
-  frozen: {
-    ...LAGOON, line: 'packice', backdrop: 'coldsun',
-  },
   // Green downs under a clear sky, the music raising hills in the lawn, with chrome balls
   // dropped on the beat to roll about on it.
   bliss: {
@@ -395,7 +391,7 @@ const PRESET_VALUES = {
   // sound and lamps under the water for the bass: every peak, ball and duck mirrored in
   // every other. The line `quicksilver` fills it with liquid metal instead.
   nightswim: {
-    ...IMMERSIVE, scene: 'natatorium', line: 'poolwater', peak: 0.62, rows: 200, spacing: 0.3, speed: 66, span: 1.3, spread: 0, edgeTaper: 0.2,
+    ...IMMERSIVE, scene: 'natatorium', line: 'poolwater', peak: 0.62, rows: 200, spacing: 0.3, speed: 66, span: 1.8, spread: 0, edgeTaper: 0.2,
     fov: 44, depthScale: 0.55, grain: 0, balls: 4, ducks: 3,
   },
   // An inlet between shores of basalt columns at sundown, the music the sea coming up it:
@@ -695,7 +691,6 @@ export const PRESET_COLOURS = {
   greatwave: { palette: 'solarized', colours: 'light blue-green' },
   glowtide: { palette: 'tokyo-night', colours: 'teal-blue' },
   clearwater: { palette: 'solarized', colours: 'light blue-green' },
-  frozen: { palette: 'solarized', colours: 'light blue-green' },
   bliss: { palette: 'solarized', colours: 'light blue-green' },
   dunes: { palette: 'rose-pine', colours: 'moon gold-love' },
   vapor: { palette: 'solarized', colours: 'light blue-magenta' },
@@ -774,7 +769,6 @@ export const LAYOUTS = {
   greatwave: { sleeve: false, framing: 12.7 },
   glowtide: { sleeve: false, framing: 12.7 },
   clearwater: { sleeve: false, framing: 12.7 },
-  frozen: { sleeve: false, framing: 12.7 },
   bliss: { sleeve: false, framing: 12.7 },
   dunes: { sleeve: false, framing: 12.7 },
   vapor: { sleeve: false, framing: 12.7 },

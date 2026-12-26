@@ -81,7 +81,7 @@ export default {
   name: 'lacquer',
   shapes: ['flat'],
   lines: ['lacquer'],
-  objects: ['orbs'],
+  objects: ['orbs', 'torus', 'tubecube'],
   flows: ['away'],
   rules: landRules(GROUND),
   // From low over the lacquer in front, a little to one side, the horizon in the upper third.
