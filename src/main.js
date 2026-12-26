@@ -34,6 +34,7 @@ import { createBackdrop } from './scene/backdrop.js';
 import { createSurroundings } from './scene/surroundings.js';
 import { createSurface } from './scene/surface.js';
 import { createRipples } from './scene/ripples.js';
+import { createMeshlets } from './scene/meshlets.js';
 import { createWorld } from './scene/world.js';
 import { createSplitclock } from './splitclock/splitclock.js';
 import { BufferGeometry, Float32BufferAttribute, Points, PointsNodeMaterial } from 'three/webgpu';
@@ -2334,7 +2335,9 @@ function start() {
   surface = createSurface(shared.ridge);
   ripples = createRipples();
   world = createWorld({ surface, ripples });
-  Object.assign(more, { surroundings, world, ripples });
+  // Fetched only once a scene asks for it.
+  const meshlets = createMeshlets(stage.renderer);
+  Object.assign(more, { surroundings, world, ripples, meshlets });
   backdrop = createBackdrop({ scene: stage.scene, shared, resolution: stage.resolution, pixelRatio: stage.pixelRatio, renderer: stage.renderer, more });
   splitclock = createSplitclock({
     stage, ring, signals: shared.signals, log,
@@ -2425,7 +2428,7 @@ function start() {
   if (OUTPUT) linkDesk(opening);
 
   // A hook for checking the page from a console.
-  window.pulsr = { ring, ridge, stats, stage, splitclock, pace, surroundings, world, surface, ripples, things, mesh, shared, values, set, panel, sheetView, lookAhead: () => ahead, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
+  window.pulsr = { ring, ridge, stats, stage, splitclock, pace, surroundings, meshlets, world, surface, ripples, things, mesh, shared, values, set, panel, sheetView, lookAhead: () => ahead, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
 }
 
 // The page's keys: each does what control/keys.js says it does.

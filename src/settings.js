@@ -20,7 +20,7 @@ export const FLAT_PRESETS = [
   'nosta', 'camino', 'struggler', 'lighthole', 'dmg', 'heatgraph', 'mirrorhole', 'fizzy', 'ttyworld', 'bart', 'helltube', 'sub', 'cathode', 'pulse', 'tower', 'bold', 'moshtext', 'spacedots', '3ddvd',
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway',
 ];
-export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'greatwave', 'glowtide', 'clearwater', 'frozen', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'nightswim', 'plaza', 'lacquer'];
+export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'greatwave', 'glowtide', 'clearwater', 'frozen', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'causeway', 'nightswim', 'plaza', 'lacquer'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -398,6 +398,13 @@ const PRESET_VALUES = {
     ...IMMERSIVE, scene: 'natatorium', line: 'poolwater', peak: 0.62, rows: 200, spacing: 0.3, speed: 66, span: 1.3, spread: 0, edgeTaper: 0.2,
     fov: 44, depthScale: 0.55, grain: 0, balls: 4, ducks: 3,
   },
+  // An inlet between shores of basalt columns at sundown, the music the sea coming up it:
+  // the columns along the water rising and falling with their bands, and light running out
+  // through the cracks between them on the beat.
+  causeway: {
+    ...IMMERSIVE, scene: 'causeway', line: 'surf', backdrop: 'plain', peak: 0.6, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
+    grain: 0,
+  },
   // A note highway floating in space: five lanes in their five colours, the live row the
   // string across its strike line, and gems riding under the rows towards it.
   highway: {
@@ -697,6 +704,7 @@ export const PRESET_COLOURS = {
   motocross: { palette: 'solarized', colours: 'light blue-magenta' },
   northpole: { palette: 'nord', colours: 'frost' },
   hellscape: { palette: 'gruvbox', colours: 'yellow-red' },
+  causeway: { palette: 'tokyo-night', colours: 'magenta-orange' },
   highway: { palette: 'tokyo-night', colours: 'teal-blue' },
   lacquer: { palette: 'tokyo-night', colours: 'magenta-orange' },
   plaza: { palette: 'dracula', colours: 'purple-orange' },
@@ -775,6 +783,7 @@ export const LAYOUTS = {
   motocross: { sleeve: false, framing: 12.7 },
   northpole: { sleeve: false, framing: 12.7 },
   hellscape: { sleeve: false, framing: 12.7 },
+  causeway: { sleeve: false, framing: 12.7 },
   nightswim: { sleeve: false, framing: 12.7 },
   plaza: { sleeve: false, framing: 12.7 },
   lacquer: { sleeve: false, framing: 12.7 },

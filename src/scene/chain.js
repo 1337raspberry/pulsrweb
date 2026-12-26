@@ -30,6 +30,29 @@ export function unstored(target, depth) {
   return target;
 }
 
+// The targets that are drawn afresh every frame, so that their textures can be thrown away
+// at any moment between two and are made again as they are next drawn into.
+const redrawn = new Set();
+const met = new WeakSet();
+
+// Counts `target` among them. Returns the target.
+export function drawnAfresh(target) {
+  if (target && !met.has(target)) {
+    met.add(target);
+    redrawn.add(new WeakRef(target));
+  }
+  return target;
+}
+
+// Has every one of them make its textures again.
+export function remakeDrawn() {
+  for (const ref of redrawn) {
+    const target = ref.deref();
+    if (target) target.dispose();
+    else redrawn.delete(ref);
+  }
+}
+
 // A render target for a view's picture, `width` by `height` pixels, drawn with `renderer`:
 // in linear colour, as the canvas's picture is before it is converted for the screen, with
 // the canvas's depth, stencil and antialiasing, and filtered for being stretched. Whatever
@@ -192,7 +215,7 @@ export function createChains({ renderer, backend }) {
         scenePass = pass(scene, camera);
         // The filters read the resolved picture, never its samples; the first may read the
         // samples' depth, which is kept.
-        unstored(scenePass.renderTarget, false);
+        drawnAfresh(unstored(scenePass.renderTarget, false));
       }
       let colour = scenePass.getTextureNode('output');
       let output = colour;

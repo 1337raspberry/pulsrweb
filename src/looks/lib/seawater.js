@@ -74,16 +74,23 @@ const ripplesAt = (c, world, away) => {
 // - `tint`, if given, is a colour that dyes the water where it stands up.
 // - `sky(d, blur)`, if there is one, is the scene's sky along a direction, which it mirrors
 //   and is lit by; with none it mirrors a calm sky in the palette's colours.
+// - `rippled`, if true, says that the normal has the small ripples in it already, so none
+//   are laid over it.
+// - `froth`, if given, is how much of the point foam covers, 0 to 1, in patches of the
+//   caller's own, besides what `foam` lays there.
 // Gives back its `colour`, and `opacity`: how much of it is seen, which is less than all of
 // it only where it is a film over the bed.
-export function seawater(c, { world, normal, depth, stood = float(0), bottom = null, foam = null, tint = null, sky = null }) {
+export function seawater(c, { world, normal, depth, stood = float(0), bottom = null, foam = null, tint = null, sky = null, rippled = false, froth = null }) {
   const toEye = cameraPosition.sub(world);
   const eye = normalize(toEye);
   const through = depth.add(stood);
-  const fine = ripplesAt(c, world, length(toEye)).mul(smoothstep(0.02, 0.3, through));
   const up = normalize(normal);
   const level = select(up.y.lessThan(0), up.negate(), up);
-  const n = normalize(level.sub(vec3(fine.x, 0, fine.y)));
+  let n = level;
+  if (!rippled) {
+    const fine = ripplesAt(c, world, length(toEye)).mul(smoothstep(0.02, 0.3, through));
+    n = normalize(level.sub(vec3(fine.x, 0, fine.y)));
+  }
 
   // What it mirrors.
   const facing = max(dot(n, eye), 0);
@@ -107,7 +114,8 @@ export function seawater(c, { world, normal, depth, stood = float(0), bottom = n
   const [broad, small] = FOAM_PATCHES;
   const patches = mx_noise_float(vec2(world.x, world.z).mul(broad).add(vec2(c.time.mul(0.15), 0))).mul(0.5)
     .add(mx_noise_float(vec2(world.x, world.z).mul(small)).mul(0.25)).add(0.5);
-  const cover = smoothstep(patches.mul(0.8), patches.mul(0.8).add(0.3), foam.mul(1.15));
+  const lying = smoothstep(patches.mul(0.8), patches.mul(0.8).add(0.3), foam.mul(1.15));
+  const cover = froth ? max(lying, froth) : lying;
   const white = sun.mul(max(dot(n, normalize(vec3(...KEY))), 0).mul(0.6).add(0.4)).add(above.mul(SKY_LIT)).mul(FOAM);
   return { colour: mix(water, white, cover), opacity: max(film, cover.mul(smoothstep(0, FILM[0] * 2, through))) };
 }

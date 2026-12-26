@@ -31,7 +31,8 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'three', test: /node_modules[\\/]three[\\/]build[\\/]/, priority: 2 },
-            { name: 'kit', test: /src[\\/]looks[\\/]lib[\\/]/, priority: 1 },
+            // The basalt is large and one scene's alone, so it stays with that scene.
+            { name: 'kit', test: /src[\\/]looks[\\/]lib[\\/](?!basalt|causeway-site|meshlet-levels)/, priority: 1 },
           ],
         },
       },

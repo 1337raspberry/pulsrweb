@@ -96,6 +96,15 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - A function used more than once in a ray shader is given `setLayout(taking(...))`, because otherwise it is written out afresh at every use and the look takes seconds to compile.
 - Derivatives (`fwidth`, `dFdx`) in a ray shader are taken before any branch, because inside one they are undefined and leave dark specks.
 - The shore offers only `away` and `rear view` (its `flows`), because its sea is pushed by the rows' history; the rear view is the away layout mirrored by the shore's own `lay`, so whatever in the shore reads where a row lies goes through `mirrored`.
+- `src/scene/meshlets.js` overrides private methods of three's meshlet pipeline as they are in 0.188 (`_isMeshlet`, `_getClusters`, `_hasClusters`, `_drawBatches`, `_ready`) and builds its clusters object by hand, so check each against `MeshletDrawingPipeline.js` on any upgrade of three.
+- A scene asks for meshlets by handing over a light geometry with the full one's clusters (`meshlets.give`), and only those geometries take that way, because three's pipeline would otherwise take every mesh it can and change how the other scenes are drawn.
+- Import the meshlet pipeline and meshoptimizer only inside `meshlets.ask()` or a worker, never at the top of a file the page loads, because they carry wasm that the first load must not grow by.
+- A mesh with meshlets always has a light geometry that looks right by itself, because WebGL 2 never draws clusters and WebGPU does not until the workers have cut them.
+- Things the music moves among meshlets are moved by their instance matrices, not by a `positionNode` that reads them, because the pipeline cannot bound a vertex shader's moves and stops culling the mesh.
+- A meshlet material is opaque, with no `polygonOffset`, `vertexColors`, `flatShading` or `onBeforeRender`, and its matrices are not mirrored, because the pipeline draws such a mesh the ordinary way, as its light geometry, without a word.
+- A scene that draws meshlets calls `meshlets.hold()` as it is built and what that gives back in its `dispose`, because an unkept multisampled picture lives in tile memory alone, and a pass of more triangles than an Apple GPU has room to sort must put the picture by half way: with no memory behind it the GPU faulted and the page lost it, about one fresh load in thirty at the worst.
+- New meshlets are drawn coarse for their first frames (`NEW_STRAY`), because what is hidden is known only from the frame before and the first frame would draw them all.
+- The causeway raises its crests through `keep` with shares above 1, never below, and `crested` (`causeway.js`) and `crestedAt` (`causeway-site.js`) must agree, because physics stands on the second and the live row must keep its full height.
 
 ## Desktop
 

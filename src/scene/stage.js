@@ -8,7 +8,7 @@ import { texture, uniform } from 'three/tsl';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { canvasSize, fitTo } from './view-math.js';
 import { COVER_FOV, createRig } from './rig.js';
-import { createChains, unstored } from './chain.js';
+import { createChains, drawnAfresh, unstored } from './chain.js';
 
 // A picture drawn into a texture (`rtt`) is drawn with a material of its own, handed the
 // context of the material that first read it. That context carries the reader's own vertex
@@ -50,7 +50,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   // The picture is drawn multisampled into a target of three's own and resolved as the pass
   // ends; nothing reads its samples or its depth afterwards.
   const frameBufferTarget = renderer._getFrameBufferTarget.bind(renderer);
-  renderer._getFrameBufferTarget = () => unstored(frameBufferTarget(), true);
+  renderer._getFrameBufferTarget = () => drawnAfresh(unstored(frameBufferTarget(), true));
   // Both backends report a lost device or context through this hook.
   const reportLoss = renderer.onDeviceLost;
   renderer.onDeviceLost = (info) => {

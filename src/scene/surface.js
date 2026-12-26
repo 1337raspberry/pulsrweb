@@ -241,8 +241,8 @@ export function createSurface(ridge) {
   };
 
   // How much of its height the surface keeps at `a` along a row at `z`, where the scene
-  // holds it down.
-  const keptAt = (a, z) => (round?.keep ? clamp01(round.keep(a, z)) : 1);
+  // holds it down, or more than 1 where it raises it.
+  const keptAt = (a, z) => (round?.keep ? Math.max(round.keep(a, z), 0) : 1);
 
   // The height on face `n` at `a`, `z`, along its `up`, or null off it.
   function heightOn(n, a, z) {
