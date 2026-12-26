@@ -24,6 +24,8 @@ export const SHEET_SURFACE = { blur: BLUR, across: true, apron: true };
 // row, and what stands in the way is looked for this many points apart.
 const BROW_EVERY = 3;
 const BROW_STRIDE = 4;
+// How many points to either side are looked at for the highest near a point (see `lively`).
+const PEAK_READS = 9;
 
 // How much of its height a row keeps under an ebb of `ebb` rows at the far end: 1 clear of
 // the ebb, easing to 0 at the far end, so the furthest row drawn is level. As `ebbAt` in
@@ -67,12 +69,28 @@ const ebbOf = (depth, shown, away, ebb) => {
 // throws its shadow there. The brows are worked out once a frame into a table of their
 // own, a few points apart along each row, which the sheet then reads.
 //
+// With `lively` (`{ apart, rows }`) it is handed `moved` as well, how the water there is
+// moving, as a vec3 varying: how far the point stands over the row's points the share
+// `apart` of the row to either side of it, in world units, which is most along a crest and
+// below 0 in a trough; how much its level has risen over the last `rows` rows; and how many
+// rows back from the live one it is. In an apron the last two are the live row's. With
+// `lively.peak`, a share of the row, `moved` is a vec4, whose last is how far the point lies
+// under the highest point of its row within that share to either side, in world units; in an
+// apron, under that of the live row.
+//
+// `round` works the normal out from points that many apart along the row, and that many rows,
+// rather than next to each other: a tone cut from it then has a smooth edge, where the small
+// steps from row to row would notch it.
+//
+// `bend(point)` moves a point of the sheet once it is placed, as a wave whose crest hangs
+// over is moved, and the finish is then handed `unbent`, where the point was before.
+//
 // The sheet's levels are worked out once a frame as well, into a table with a texel for
 // every point of every row of the sheet. Each vertex needs its own level and those of the
 // four points round it, for its normal, and every picture the sheet is drawn in (the
 // frame's own, and those its surroundings are mirrored from) needs them again: read from
 // the table, each is one texel in place of the whole of the smoothing.
-export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
+export function sheetSkin(c, dress, { step = 1, brow = null, lively = null, bend = null, round: rounded = 1 } = {}) {
   // The sheet may be put on in another view, for inspecting it (see metal-views.js).
   const view = c.inspect?.sheet ?? 'metal';
   if (view === 'lines') return {};
@@ -141,9 +159,10 @@ export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
   const sheetLevel = (v, j) => textureLoad(levels.texture, ivec2(j, v)).x;
   const rowLevel = (v, j) => textureLoad(levels.texture, ivec2(j, v)).y;
   const levelAt = (k, j) => sheetLevel(k.add(A), j);
+  const place = bend ? (...at) => bend(c.place(...at)) : c.place;
   const point = (v, j) => {
     const r = rowOf(v);
-    return c.place(c.alongAt(j), sheetLevel(v, j).mul(r.rise), r);
+    return place(c.alongAt(j), sheetLevel(v, j).mul(r.rise), r);
   };
 
   // Each instance joins row `k` (its top edge) to the next (its bottom edge). A vertex
@@ -156,12 +175,13 @@ export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
   const i = c.index;
   const r = rowOf(k);
   const level = sheetLevel(k, i).toVar();
-  const here = c.place(c.alongAt(i), level.mul(r.rise), r).toVar();
-  const run = point(k, min(i.add(1), last)).sub(point(k, max(i.sub(1), 0)));
-  const across = point(prevV(k), i).sub(point(nextV(k), i));
+  const here = place(c.alongAt(i), level.mul(r.rise), r).toVar();
+  const further = (step, v) => Array.from({ length: rounded }).reduce((at) => step(at), v);
+  const run = point(k, min(i.add(rounded), last)).sub(point(k, max(i.sub(rounded), 0)));
+  const across = point(further(prevV, k), i).sub(point(further(nextV, k), i));
   const crossed = mirrored ? select(mirrored, cross(run, across), cross(across, run)) : cross(across, run);
   // Where two rows stand in one place there is no slope to read: the shape's own up.
-  const lifted = c.place(c.alongAt(i), level.mul(r.rise).add(0.05), r).sub(here);
+  const lifted = place(c.alongAt(i), level.mul(r.rise).add(0.05), r).sub(here);
   const normal = modelWorldMatrix.mul(vec4(select(crossed.length().lessThan(1e-7), lifted, crossed), 0)).xyz.normalize();
   const world = modelWorldMatrix.mul(vec4(here, 1)).xyz;
 
@@ -170,6 +190,7 @@ export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
 
   const vNormal = varying(normal);
   const vWorld = varying(world);
+  const vUnbent = bend ? varying(modelWorldMatrix.mul(vec4(c.place(c.alongAt(i), level.mul(r.rise), r), 1)).xyz) : vWorld;
   // The point's level, how strongly its row is drawn, and how near and how far it is. A row
   // in the ebb sinks rather than fades: it is drawn more strongly the further it has sunk.
   // Where the scene holds the sheet down the level told is the one it keeps, as drawn.
@@ -178,6 +199,28 @@ export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
   const height = told.x;
   const fade = told.y;
   const tint = c.tintOf({ t: clamp(height.div(GRADIENT_TOP), 0, 1), height, fade, age, near: told.z, far: told.w });
+
+  // How the water moves at the point: see `lively` above.
+  let vMoved = null;
+  if (lively) {
+    const beside = Math.max(Math.round(lively.apart * last), 1);
+    const sides = sheetLevel(k, max(i.sub(beside), 0)).add(sheetLevel(k, min(i.add(beside), last))).mul(0.5);
+    // An apron's rows are the live row's fronts, and rise as it does, by as much of it as
+    // they stand.
+    const own = max(k, A).toVar();
+    const standing = sheetLevel(own, i).toVar();
+    const share = clamp(level.div(max(standing, 1e-3)), 0, 1);
+    const risen = standing.sub(sheetLevel(min(own.add(lively.rows), end.add(A)), i)).mul(share);
+    const told = [level.sub(sides).mul(r.rise), risen, r.depth];
+    if (lively.peak) {
+      let highest = standing;
+      for (let n = 1; n <= PEAK_READS; n++) {
+        const off = Math.round((lively.peak * last * n) / PEAK_READS);
+        highest = max(highest, sheetLevel(own, max(i.sub(off), 0)), sheetLevel(own, min(i.add(off), last)));
+      }
+      vMoved = varying(vec4(...told, highest.sub(level).mul(r.rise)));
+    } else vMoved = varying(vec3(...told));
+  }
 
   // The brows: a table with a column for every few points of a row and a line for every
   // row of the sheet, each worked out from the row's own levels, smoothed along the row as
@@ -223,7 +266,7 @@ export function sheetSkin(c, dress, { step = 1, brow = null } = {}) {
     renderer.setMRT(mrt);
   };
 
-  const dressed = dress({ normal: vNormal, world: vWorld, height, fade, tint, ebb, brow: vBrow });
+  const dressed = dress({ normal: vNormal, world: vWorld, height, fade, tint, ebb, brow: vBrow, moved: vMoved, unbent: vUnbent });
   const viewed = (colour) => {
     if (view === 'grid') return meshOver(c, colour, { strip, apron: A });
     if (view === 'mesh') return meshOver(c, flatSheet(c, height), { strip, apron: A });

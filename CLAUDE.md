@@ -89,6 +89,9 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - State that must outlive a rebuilt scene (the shore's water and grid, the highway's run) is kept at module level and moved on once per `tick.seconds`, whoever asks.
 - `flamingos` are placed by their matrix and lifted in the vertex shader (`o.water.surface`), because the water exists only on the GPU and no ordinary-code surface can hold them; likewise the physics cannot see it, so a ball's rise is added in the vertex shader (`o.water.lift`).
 - A float's shade is drawn with no depth test, because the sheet's calm rows stand a few centimetres over the water and hid a shade laid on it.
+- The lagoon's ridge, the sea round it and its land are all drawn by the line style (`lib/line-ink.js`), so that they match at the join: the scene only sets them out, and a new way of drawing it is a list of settings for `inkwater`.
+- A pattern on a steep wave is laid out by world units and by how far below the crest a point is (`lively.peak` in `sheetSkin`), because anything read off the sheet's slope or its neighbours' heights is stretched into streaks there.
+- Whatever `inkwater` draws of a mirror is also read once outside it (`mirrors` in `line-ink.js`), because `surroundings.reader` cannot see inside a function node.
 - The shore offers only `away` and `rear view` (its `flows`), because its sea is pushed by the rows' history; the rear view is the away layout mirrored by the shore's own `lay`, so whatever in the shore reads where a row lies goes through `mirrored`.
 
 ## Desktop

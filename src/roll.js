@@ -198,6 +198,14 @@ function presetsFitting(list, held) {
   });
 }
 
+// One of `presets`, each of the scenes they are in as likely as any other, however many of
+// them are in it.
+function pickByScene(presets, random) {
+  const scene = pick([...new Set(presets.map((preset) => defaults(preset).scene))], random);
+  const among = presets.filter((preset) => defaults(preset).scene === scene);
+  return among.length > 1 ? pick(among, random) : among[0];
+}
+
 // Every setting as `preset` has it, its own colours included, with what is held as it
 // is and now and then a filter added where the preset leaves room for one.
 function rollPreset(preset, random, held) {
@@ -229,7 +237,7 @@ export function roll(random = Math.random, wild = false, held = {}, { flat = fal
     const kind = random();
     const list = kind < AS_IS.scenic ? (flat ? [] : SCENE_PRESETS) : kind < AS_IS.scenic + AS_IS.flat ? (flat ? WHOLE_SCENELESS : WHOLE_FLAT) : [];
     const fits = presetsFitting(list, held);
-    if (fits.length) return { ...rollPreset(pick(fits, random), random, held), whole: true };
+    if (fits.length) return { ...rollPreset(kind < AS_IS.scenic ? pickByScene(fits, random) : pick(fits, random), random, held), whole: true };
   }
   return assemble(random, wild, held, flat);
 }

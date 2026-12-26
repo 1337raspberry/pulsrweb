@@ -10,11 +10,13 @@ import { middleAt, trackAt } from '../src/looks/scene/motocross.js';
 import { snowAt } from '../src/looks/scene/northpole.js';
 import { hellAt, middleAt as riverAt, volcanoAt } from '../src/looks/scene/hellscape.js';
 import { RING_FADE, RING_SPEED } from '../src/scene/ripples.js';
+import { LANDS, landGeometry, offLand } from '../src/looks/lib/lagoon-land.js';
+import { rockAt } from '../src/looks/scene/lagoon.js';
 import { seenHalfAt, waterlineAt } from '../src/looks/scene/shore.js';
 
 test('the registries', () => {
   expect(SLOTS.scene[0].name).toBe('none');
-  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'shore', 'hills', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'highway']);
+  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'shore', 'lagoon', 'hills', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'highway']);
   expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'riders', 'baubles', 'presents', 'candycanes', 'firs', 'snowmen', 'sleigh', 'skulls', 'spires', 'ribs', 'flamingos', 'beachballs', 'notes', 'sparks']);
   // An object is a setting of its own name, so the names must not meet.
   const names = SETTINGS.map((s) => s.name);
@@ -521,6 +523,43 @@ test('the shore takes its own things, and no other scene does', () => {
   // The preset opens with one float and two balls.
   expect(defaults('shore').flamingos).toBe(1);
   expect(defaults('shore').beachballs).toBe(2);
+});
+
+test('the lagoon is one sea in five ways of drawing it, each with a preset', () => {
+  const lagoon = SLOTS.scene.find((e) => e.name === 'lagoon');
+  expect(lagoon.lines).toEqual(['celsea', 'woodcut', 'glowtide', 'clearwater', 'packice']);
+  const presets = { lagoon: 'celsea', greatwave: 'woodcut', glowtide: 'glowtide', clearwater: 'clearwater', frozen: 'packice' };
+  for (const [preset, line] of Object.entries(presets)) {
+    expect(defaults(preset), preset).toMatchObject({ scene: 'lagoon', line, grain: 0 });
+    expect(encode(defaults(preset), null)).toBe(`preset=${preset}`);
+  }
+  expect(allowed({ scene: 'lagoon' }, 'flow')).toEqual(['away']);
+  // Where the physics lays a point of the rows is undone by where it finds one.
+  const { lay, from } = lagoon.rules.rim({ width: 32 });
+  for (const [x, z] of [[-16, 0], [5, 2], [9, -30]]) {
+    const [flatX, flatZ] = from(...lay(x, z));
+    expect(flatX).toBeCloseTo(x);
+    expect(flatZ).toBeCloseTo(z);
+  }
+});
+
+test('the lagoon knows how far off its land is, and its land stands where it says', () => {
+  for (const land of LANDS) expect(offLand(LANDS, ...land.at), land.kind).toBeLessThan(0);
+  expect(offLand(LANDS, 0, -10)).toBeGreaterThan(5);
+  const [rock] = LANDS.filter((land) => land.kind === 'rock');
+  expect(rockAt(...rock.at)).toBeCloseTo(rock.high);
+  expect(rockAt(0, -10)).toBeLessThan(0);
+  // Every corner of a land's faces at the water is on the outline the sea is told of.
+  const geometry = landGeometry(LANDS);
+  const { position, coat } = geometry.attributes;
+  expect(coat.count).toBe(position.count);
+  let checked = 0;
+  for (let i = 0; i < position.count; i++) {
+    if (Math.abs(position.getY(i)) > 1e-4 || coat.getX(i) > 2) continue;
+    checked += 1;
+    expect(offLand(LANDS, position.getX(i), position.getZ(i))).toBeLessThan(0.01);
+  }
+  expect(checked).toBeGreaterThan(100);
 });
 
 test('the shore is a level sea with sand standing out of it, and its rows are a fan', () => {

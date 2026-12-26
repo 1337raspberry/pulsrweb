@@ -20,7 +20,7 @@ export const FLAT_PRESETS = [
   'nosta', 'camino', 'struggler', 'lighthole', 'dmg', 'heatgraph', 'mirrorhole', 'fizzy', 'ttyworld', 'bart', 'helltube', 'sub', 'cathode', 'pulse', 'tower', 'bold', 'moshtext', 'spacedots', '3ddvd',
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway',
 ];
-export const SCENE_PRESETS = ['bathtime', 'shore', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape'];
+export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'greatwave', 'glowtide', 'clearwater', 'frozen', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -221,6 +221,12 @@ const IMMERSIVE = {
 };
 const CLOSEUP = { ...IMMERSIVE, tilt: 5, fov: 75 };
 const SHEET = { ...IMMERSIVE, tilt: 2, flow: 'towards live', trench: 0.25, rows: 100, speed: 50 };
+// The lagoon's sea, whatever it is drawn in: broad swells, running away slowly enough to be
+// followed, as deep as the bay is before its islands.
+const LAGOON = {
+  ...IMMERSIVE, scene: 'lagoon', rows: 110, spacing: 0.5, speed: 26, peak: 0.6, span: 2, spread: 1.6, edgeTaper: 0.16, depthScale: 0.55,
+  fadeCurve: 0, alpha: 1, gamma: 4, grain: 0,
+};
 // What each preset changes from the table. `closeup` is pulsr's own through a wide lens
 // from close in and almost level; `sheet` has rows that come at the camera, all showing
 // the live shape, so their near edge is in view. The presets after those are whole
@@ -297,6 +303,27 @@ const PRESET_VALUES = {
   shore: {
     ...IMMERSIVE, scene: 'shore', line: 'surf', backdrop: 'daydream', peak: 0.56, rows: 10, spacing: 0.69, speed: 50, span: 2, spread: 2.5, edgeTaper: 0.12,
     flow: 'rear view', depthScale: 0.64, fadeCurve: 3, gamma: 4.5, gain: 1.55, grain: 0, flamingos: 1, beachballs: 2,
+  },
+  // A cartoon's bay on a summer's day: the music is its sea, flat blue under white lines of
+  // foam, running away between rocks and stacks, with rubber ducks afloat on it.
+  lagoon: {
+    ...LAGOON, line: 'celsea', backdrop: 'cutout', ducks: 3,
+  },
+  // The same bay as a woodblock print, its waves curling over in claws of foam.
+  greatwave: {
+    ...LAGOON, line: 'woodcut', backdrop: 'bokashi', filter: 'washi', peak: 0.72, gain: 1.3,
+  },
+  // The same bay at night, the water giving light where the music has just moved it.
+  glowtide: {
+    ...LAGOON, line: 'glowtide', backdrop: 'clearnight', filter: 'glowup',
+  },
+  // The same bay in clear water over pale sand, with the ducks back.
+  clearwater: {
+    ...LAGOON, line: 'clearwater', backdrop: 'summer', ducks: 3,
+  },
+  // The same bay frozen over, the music heaving up the ice.
+  frozen: {
+    ...LAGOON, line: 'packice', backdrop: 'coldsun',
   },
   // Green downs under a clear sky, the music raising hills in the lawn, with chrome balls
   // dropped on the beat to roll about on it.
@@ -638,6 +665,11 @@ export const PRESET_COLOURS = {
   flashy: { palette: 'gotham', colours: 'blue-green' },
   bathtime: { palette: 'catppuccin', colours: 'latte mauve-peach' },
   shore: { palette: 'catppuccin', colours: 'latte blue-pink' },
+  lagoon: { palette: 'solarized', colours: 'light blue-green' },
+  greatwave: { palette: 'solarized', colours: 'light blue-green' },
+  glowtide: { palette: 'tokyo-night', colours: 'teal-blue' },
+  clearwater: { palette: 'solarized', colours: 'light blue-green' },
+  frozen: { palette: 'solarized', colours: 'light blue-green' },
   bliss: { palette: 'solarized', colours: 'light blue-green' },
   dunes: { palette: 'rose-pine', colours: 'moon gold-love' },
   vapor: { palette: 'solarized', colours: 'light blue-magenta' },
@@ -708,6 +740,11 @@ export const LAYOUTS = {
   flashy: { ...OPEN, view: { position: [-1.5, 0.19, 5.2], target: [2, -0.01, -5.22] } },
   bathtime: { sleeve: false, framing: 12.7 },
   shore: { sleeve: false, framing: 12.7, view: { position: [-0.03, 5.22, 25.52], target: [0, 1.6, -6] } },
+  lagoon: { sleeve: false, framing: 12.7 },
+  greatwave: { sleeve: false, framing: 12.7 },
+  glowtide: { sleeve: false, framing: 12.7 },
+  clearwater: { sleeve: false, framing: 12.7 },
+  frozen: { sleeve: false, framing: 12.7 },
   bliss: { sleeve: false, framing: 12.7 },
   dunes: { sleeve: false, framing: 12.7 },
   vapor: { sleeve: false, framing: 12.7 },

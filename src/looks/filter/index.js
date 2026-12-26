@@ -55,6 +55,7 @@ import blueprint from './blueprint.js';
 // import cracked from './cracked.js';
 // import ripple from './ripple.js';
 import bleed from './bleed.js';
+import washi from './washi.js';
 import ps1 from './ps1.js';
 import pixelart from './pixelart.js';
 
@@ -64,7 +65,7 @@ import pixelart from './pixelart.js';
 // and a distortion bends or folds it.
 export const KINDS = [
   { label: 'modifiers', entries: [bleed, bonfire, deepend, echo, foil, fringe, glowup, haze, solarise, spot, tiltshift, tubes, vignette] },
-  { label: 'overlays', entries: [arcade, blueprint, bodycam, cctv, cel, /* cracked, */ flurry, fpv, holo, ledwall, mirage, nightsight, onebit, pixelart, plotarea, pocket, pressrun, ps1, /* ripple, */ scope, /* slitscan, */ stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, windowpane, xerox] },
+  { label: 'overlays', entries: [arcade, blueprint, bodycam, cctv, cel, /* cracked, */ flurry, fpv, holo, ledwall, mirage, nightsight, onebit, pixelart, plotarea, pocket, pressrun, ps1, /* ripple, */ scope, /* slitscan, */ stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, washi, windowpane, xerox] },
   { label: 'text', entries: [braille, teletext, tty, typewriter] },
   { label: 'distort', entries: [fluted, kaleido, mirror, mosh, vortex] },
 ];

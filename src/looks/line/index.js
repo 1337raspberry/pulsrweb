@@ -33,7 +33,12 @@ import dirt from './dirt.js';
 import snow from './snow.js';
 import lava from './lava.js';
 import surf from './surf.js';
+import celsea from './celsea.js';
+import woodcut from './woodcut.js';
+import glowtide from './glowtide.js';
+import clearwater from './clearwater.js';
+import packice from './packice.js';
 import wireframe from './wireframe.js';
 import string from './string.js';
 
-export default [solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip, mercury, petrol, turf, sand, tiles, dust, skin, dirt, snow, lava, surf, wireframe, string];
+export default [solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip, mercury, petrol, turf, sand, tiles, dust, skin, dirt, snow, lava, surf, celsea, woodcut, glowtide, clearwater, packice, wireframe, string];
