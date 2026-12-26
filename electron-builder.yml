@@ -47,6 +47,8 @@ afterPack: scripts/after-pack.cjs
 extraResources:
   - from: desktop/notices
     to: notices
+  - from: THIRD_PARTY_LICENSES.txt
+    to: notices/THIRD_PARTY_LICENSES.txt
 
 mac:
   category: public.app-category.music

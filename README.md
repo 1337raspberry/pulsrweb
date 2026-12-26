@@ -240,4 +240,4 @@ The head of David on the `busts` is cut down from the scan of a plaster cast of 
 
 ## Licence
 
-MIT
+MIT. The licences of the code it carries or adapts from others are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
