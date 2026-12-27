@@ -5,8 +5,9 @@
 // round the camp has one for each band; and every beat throws an ember up off the world, to
 // fall back, to go round it, or to be lost among the planets, as gravity has it.
 //
-// Over a long rise in the music the sun swells and reddens. On a drop it goes: a ring of blue
-// light runs out from it past every planet, and in a while it is morning.
+// Over a long rise in the music the sun swells and reddens. On a drop, or when it has been
+// swollen for as long as it can bear, it goes: a ring of blue light runs out from it past every
+// planet, and in a while it is morning.
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry, SphereGeometry, Vector3,
 } from 'three/webgpu';
@@ -121,7 +122,7 @@ function carryOn(tick, ridge) {
 
   // The sun.
   const was = sun.state.front;
-  const state = sun.advance(dt, { energy: heard.energy.value, drop: heard.drop.value });
+  const state = sun.advance(dt, { energy: heard.energy.value, drop: heard.drop.value, beat });
   for (const name of Object.keys(lights.sun)) lights.sun[name].value = state[name];
   // What is on the stick browns while the music is loud, and is a fresh one after the sun goes.
   if (was < 0 && state.front >= 0) now.toast = 0;

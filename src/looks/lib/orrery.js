@@ -270,9 +270,18 @@ const SETTLES = 9;
 // It goes at most once in this long.
 const RESTS = 40;
 // Nor does it go before this much of the music has been heard: the first loud bar is no drop.
-const HEARD = 25;
+const HEARD = 7;
 // How strong a drop has to be.
 const DROPPED = 0.55;
+// Much music is loud from end to end and never drops. The sun is under strain for as long as
+// it is swollen past STRAINED, and swells on with it; after this long it can hold no more, and
+// goes on the next beat this strong, or shortly after if none comes. Calm eases the strain.
+const STRAINED = 0.6;
+const BEARS = 50;
+const BEAT = 0.6;
+const WAITS = 1.05;
+// How much of its calm size it gains by the energy, and by the strain.
+const GAINS = { energy: 0.45, strain: 0.4 };
 // After it goes: how long it takes to fall in, how fast the light runs out from it in world
 // units a second, when the night is over and how long the morning takes to come.
 const FALLS_IN = 0.3;
@@ -293,25 +302,33 @@ const ease = (from, to, x) => {
 export function createSun() {
   const state = { size: 1, heat: 0, shines: 1, core: 0, front: -1, left: 0, morning: 0 };
   let swollen = 0;
+  // How much of what it can bear it has borne, 1 when it is ready to go.
+  let strain = 0;
   // Seconds since it last went.
   let gone = Infinity;
   let heard = 0;
+  // How big it was as it went.
+  let burst = 1;
 
   function go() {
     gone = 0;
+    burst = 1 + swollen * GAINS.energy + strain * GAINS.strain;
+    strain = 0;
   }
 
-  function advance(dt, { energy = 0, drop = 0 }) {
+  function advance(dt, { energy = 0, drop = 0, beat = 0 }) {
     gone += dt;
     if (energy > 0.02) heard += dt;
-    if (drop > DROPPED && gone > RESTS && heard > HEARD) go();
+    if (gone > RESTS) strain = Math.max(strain + (swollen > STRAINED ? dt : -2 * dt) / BEARS, 0);
+    const over = strain >= WAITS || (strain >= 1 && beat > BEAT);
+    if ((over || drop > DROPPED) && gone > RESTS && heard > HEARD) go();
     const calm = gone > NIGHT + DAWNS;
     const wanted = calm ? ease(0.35, 0.95, energy) : 0;
     if (gone >= FALLS_IN) swollen += (wanted - swollen) * (1 - Math.exp(-dt / (wanted > swollen ? SWELLS : gone < NIGHT ? 0.1 : SETTLES)));
-    const full = 1 + swollen * 0.75;
+    const full = 1 + swollen * GAINS.energy + Math.min(strain, 1) * GAINS.strain;
     const back = ease(NIGHT, NIGHT + DAWNS, gone);
     const fell = ease(0, FALLS_IN, gone);
-    state.size = gone === Infinity ? full : gone < NIGHT ? full + (0.16 - full) * fell : 0.16 + (full - 0.16) * back;
+    state.size = gone === Infinity ? full : gone < NIGHT ? burst + (0.16 - burst) * fell : 0.16 + (full - 0.16) * back;
     state.heat = gone < NIGHT ? swollen : Math.max(swollen, (1 - ease(0.3, 1, back)) * 0.8);
     state.shines = gone < NIGHT ? 1 - fell : back;
     state.core = gone < NIGHT + DAWNS ? fell * (Math.exp(-gone / 0.9) + 0.18) * (1 - back) : 0;

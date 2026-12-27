@@ -89,14 +89,28 @@ const run = (sun, seconds, heard) => {
 };
 test('the sun goes on a drop, not before some music has been heard, and not twice running', () => {
   const sun = createSun();
-  expect(run(sun, 20, { energy: 0.8, drop: 1 })).toBe(0);
+  expect(run(sun, 6, { energy: 0.8, drop: 1 })).toBe(0);
   expect(run(sun, 40, { energy: 0.8, drop: 1 })).toBe(1);
   expect(run(sun, 40, { energy: 0.8, drop: 1 })).toBe(1);
+});
+test('music that is loud throughout and never drops sends the sun too, on a beat, now and then', () => {
+  const sun = createSun();
+  expect(run(sun, 40, { energy: 1 })).toBe(0);
+  // It has swelled on all the while.
+  expect(sun.state.size).toBeGreaterThan(1.6);
+  // Ready to go, it waits a little for a beat.
+  while (!(run(sun, 1 / 60, { energy: 1, beat: 1 }))) expect(sun.state.size).toBeLessThan(1.9);
+  // The rest of its going, then two more in four minutes.
+  run(sun, BLAST.lasts, { energy: 1, beat: 1 });
+  expect(run(sun, 240, { energy: 1, beat: 1 })).toBe(2);
+});
+test('calm music never sends the sun', () => {
+  expect(run(createSun(), 300, { energy: 0.4, beat: 1 })).toBe(0);
 });
 test('the sun swells and reddens with the energy, and is whole again after it goes', () => {
   const sun = createSun();
   run(sun, 30, { energy: 1, drop: 0 });
-  expect(sun.state.size).toBeGreaterThan(1.6);
+  expect(sun.state.size).toBeGreaterThan(1.5);
   expect(sun.state.heat).toBeGreaterThan(0.8);
   sun.go();
   run(sun, 2, { energy: 0 });
