@@ -21,7 +21,7 @@ export const FLAT_PRESETS = [
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway', 'sigil',
   'spaghettify', 'plughole',
 ];
-export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers', 'minidisc', 'launchbay'];
+export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers', 'minidisc', 'launchbay', 'marshmallow'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -435,6 +435,12 @@ const PRESET_VALUES = {
     ...IMMERSIVE, scene: 'launchbay', line: 'poolwater', peak: 0.62, rows: 125, spacing: 0.3, speed: 60, span: 1.8, spread: 0, edgeTaper: 0.2,
     fov: 50, depthScale: 0.5, grain: 0,
   },
+  // A campfire on a very small round world, the ridge its mountains going over the edge of it,
+  // with a sun and its planets close behind and embers thrown up among them on the beat.
+  marshmallow: {
+    ...IMMERSIVE, scene: 'campsite', line: 'heath', peak: 0.5, rows: 150, spacing: 0.14, speed: 36, span: 1.65, spread: 0, edgeTaper: 0.12, gamma: 2.4, floorCut: 0.5,
+    fov: 44, depthScale: 0.8, grain: 0,
+  },
   // A note highway floating in space: five lanes in their five colours, the live row the
   // string across its strike line, and gems riding under the rows towards it.
   highway: {
@@ -770,6 +776,7 @@ export const PRESET_COLOURS = {
   vespers: { palette: 'ayu', colours: 'blue-purple' },
   minidisc: { palette: 'dracula', colours: 'cyan-pink' },
   launchbay: { palette: 'gotham', colours: 'cyan-red' },
+  marshmallow: { palette: 'gotham', colours: 'green-orange' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
@@ -855,6 +862,7 @@ export const LAYOUTS = {
   minidisc: { sleeve: false, framing: 12.7 },
   launchbay: { sleeve: false, framing: 12.7 },
   highway: { sleeve: false, framing: 23, view: { position: [0.18, 8.58, 23.29], target: [0.03, 2.25, -6.13] } },
+  marshmallow: { sleeve: false, framing: 15.2 },
 };
 
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));

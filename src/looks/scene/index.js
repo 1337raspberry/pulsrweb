@@ -23,5 +23,6 @@ import coldstart from './coldstart.js';
 import nave from './nave.js';
 import minidisc from './minidisc.js';
 import launchbay from './launchbay.js';
+import campsite from './campsite.js';
 
-export default [none, sea, shore, lagoon, hills, dunes, vapor, moon, snare, motocross, northpole, hellscape, fionnsway, highway, natatorium, plaza, lacquer, haar, coldstart, nave, minidisc, launchbay];
+export default [none, sea, shore, lagoon, hills, dunes, vapor, moon, snare, motocross, northpole, hellscape, fionnsway, highway, natatorium, plaza, lacquer, haar, coldstart, nave, minidisc, launchbay, campsite];
