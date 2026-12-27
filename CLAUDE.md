@@ -147,6 +147,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 ## Wallpaper
 
 - The wallpaper (`wallpaper.html`, `src/wallpaper/`) draws its look as a splitclock view (`createView`), so a preset set in a scene cannot go in `LOOKS` (`src/wallpaper/looks.js`); a wallpaper test holds to it.
+- The wallpaper draws the site's own presets, but a copy already published stays as it was built: a changed look reaches it only with a new `npm run wallpaper` that is published again, and a new flat look only once its preset is named in `LOOKS` as well.
 - `wallpaper.html` takes the host's settings and sound in a plain inline script, because a host may send them before the page's module has run.
 - The page holds itself to the host's frame rate, because hosts are not bound to limit it.
 - `src/wallpaper/picker.js` works by mouse moves and left clicks alone and draws its own list, because a wallpaper is given no keys and, on some hosts, no wheel and no right click.
