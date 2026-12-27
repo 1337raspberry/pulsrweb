@@ -419,7 +419,7 @@ const PRESET_VALUES = {
   // A ruined gothic nave at night, its floor flooded: the rose window is the spectrum, a petal
   // to a band, and its coloured light falls down the nave on the ridge, which is dark glass.
   vespers: {
-    ...IMMERSIVE, scene: 'nave', line: 'obsidian', peak: 0.68, rows: 170, spacing: 0.27, speed: 62, span: 1.3, spread: 0, edgeTaper: 0.16, gamma: 2.3, floorCut: 0.52, smooth: 0.05,
+    ...IMMERSIVE, scene: 'nave', line: 'obsidian', peak: 0.92, rows: 170, spacing: 0.27, speed: 62, span: 1.72, spread: 0, edgeTaper: 0.16, gamma: 4.4, floorCut: 0.67, smooth: 0.05,
     fov: 44, depthScale: 0.7, grain: 0,
   },
   // An open minidisc deck, the disc's cartridge cut away: the music written in relief round the
@@ -852,8 +852,8 @@ export const LAYOUTS = {
   lacquer: { sleeve: false, framing: 12.7 },
   haar: { sleeve: false, framing: 12.7 },
   bios: { sleeve: false, framing: 12.7 },
-  vespers: { sleeve: false, framing: 12.7, view: { position: [2.1, 4.6, 22.5], target: [0, 6.7, -14] } },
-  minidisc: { sleeve: false, framing: 12.7 },
+  vespers: { sleeve: false, framing: 12.7, view: { position: [3.4, 6.18, 23.07], target: [1.43, 6.55, -13.5] } },
+  minidisc: { sleeve: false, framing: 12.7, view: { position: [1.48, 9.2, 28.21], target: [3.75, 1.12, 0.32] } },
   launchbay: { sleeve: false, framing: 12.7 },
   highway: { sleeve: false, framing: 23, view: { position: [0.18, 8.58, 23.29], target: [0.03, 2.25, -6.13] } },
   marshmallow: { sleeve: false, framing: 15.2 },
