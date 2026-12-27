@@ -20,5 +20,6 @@ import lacquer from './lacquer.js';
 import natatorium from './natatorium.js';
 import haar from './haar.js';
 import coldstart from './coldstart.js';
+import nave from './nave.js';
 
-export default [none, sea, shore, lagoon, hills, dunes, vapor, moon, snare, motocross, northpole, hellscape, fionnsway, highway, natatorium, plaza, lacquer, haar, coldstart];
+export default [none, sea, shore, lagoon, hills, dunes, vapor, moon, snare, motocross, northpole, hellscape, fionnsway, highway, natatorium, plaza, lacquer, haar, coldstart, nave];
