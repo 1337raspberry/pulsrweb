@@ -13,7 +13,7 @@ pulsr turns whatever you are listening to into a ridge of lines that moves with 
 ## Using it
 
 - **P** opens the options. Pick a preset, or put a look together from a shape, line, tint, backdrop, filter and colours.
-- **3D scenes** put the ridge in a world (a metal sea, hills, dunes, a tiled floor, the moon, a snare drum, a motocross track, the North Pole, a lava river, a swimming pool at night, black lacquer at dusk and a field of glass towers), with things to drop into it. These can be graphically heavy
+- **3D scenes** put the ridge in a world (a metal sea, hills, dunes, a tiled floor, the moon, a snare drum, a motocross track, the North Pole, a lava river, a swimming pool at night, black lacquer at dusk, a railway bridge in sea fog, a field of glass towers, a ruined nave, the inside of a minidisc deck, a dock with a giant robot in it and a campfire on a very small planet), with things to drop into it. These can be graphically heavy
 - **R** puts on a random look, and shift+R goes back one. "no 3D worlds" keeps random looks light; "even more random" lets anything go.
 - **A** is auto mode. changes the look by itself, to a random one or to the bank's next slot.
 - **The bank:** shift and a number key keep a look, and the number key itself puts it back.

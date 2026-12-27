@@ -43,6 +43,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - Anything a look draws has to be in the `group` it returns, because looks are built and compiled ahead (`makeAhead`, `stage.prepare`) and anything outside the group compiles on first sight and hitches.
 - A look being rehearsed ahead must not disturb what the look that is on shows.
 - An entry that keeps state at module level goes in `PANEL_LEFT_OUT` (roll.js), because the splitclock (`src/splitclock/`) draws several looks at once and two copies would share that state; a roll test finds one that is missing.
+- A shape that draws in place of the ridge (`sigil`, `accretion`) goes in `KEPT_OUT` (roll.js), because a rolled line or tint has nothing to draw on there and the roll comes out as the same picture again.
 - What a look needs worked out from its settings goes in `src/scene/look-setup.js`, not `main.js`, because the page's own look and the splitclock's panes both use it and must agree.
 - The renderer compiles one look ahead at a time, and only while the view it is for is drawn each frame, so turning the splitclock on calls `stage.stopPreparing()`: a page look left half made would hold up every pane.
 - Every look is written for both a dark and a light background (`light` uniform; the light version is usually ink on paper), and a change of lightness rebuilds the look.
@@ -77,6 +78,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - A big-pixel filter (`lib/filter-cells.js`) needs two fills: the strongest colour inside a pixel for the bare ridge, whose lines are thinner than a pixel, and a read at the pixel's middle in a scene (`context.scenic`).
 - Only the first filter's `depth` lines up with its picture (`!colour.isRTTNode`).
 - `sheetSkin` works its smoothed levels into a float texture once a frame instead of smoothing in the vertex shader, which made a 500 kB shader with 252 texture reads a vertex; so whatever calls a ridge mesh's `frame` must pass the renderer, or the sheet lies flat.
+- Bright light at the rim of a steep crest breaks into dots unless the sheet is read inside its triangles (`inside` in `line-sheet.js`; a scene asks `surf` for it with its own `inside`), because a pixel on a triangle's edge is otherwise given values from past the edge.
 - A line's `surface` entry is repeated in ordinary code by `src/scene/surface.js`, and a scene's `lay` hook by its `rules.rim`, so that physics stands on what is drawn: each pair must agree.
 - Hard shadows on moon dust come from a per-row brow table (`sheetSkin(c, dress, { brow })`), because searching for the brow per vertex in the vertex shader ran at 44 fps; the table holds 60.
 - On the `snare` the live row must stand at full height, or the picture lags the music; an `apron` brings it down to the hoop in front.
