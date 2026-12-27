@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { APRON, BARS, MAP, PITCH, comesFrom, createBars, createSled, figures, heightsOf, segmentsOf, softened, spectral, sunkAt, turnOf } from '../src/looks/lib/deck-works.js';
+import { APRON, BARS, MAP, PITCH, comesFrom, createBars, createSled, figures, heightsOf, segmentsOf, shutterAt, softened, spectral, sunkAt, turnOf } from '../src/looks/lib/deck-works.js';
 
 test('the rows and the apron in front of them go once round the disc', () => {
   for (const rows of [10, 220, 240]) expect(turnOf(rows) * (rows - 1 + APRON)).toBeCloseTo(Math.PI * 2, 9);
@@ -72,4 +72,11 @@ test('the map of heights holds the highest thing over each place', () => {
   const soft = softened(map, 4);
   expect(soft.reduce((a, b) => Math.max(a, b), -9)).toBeLessThanOrEqual(3.001);
   expect(soft[0]).toBeCloseTo(-5, 4);
+});
+
+test('the shutter snaps shut on a drop, and springs open again to where it was', () => {
+  expect(shutterAt(0)).toBe(1);
+  expect(shutterAt(0.1)).toBe(0);
+  for (let t = 0; t < 2; t += 0.01) expect(shutterAt(t) >= 0 && shutterAt(t) <= 1).toBe(true);
+  expect(shutterAt(1.4)).toBeGreaterThan(0.999);
 });

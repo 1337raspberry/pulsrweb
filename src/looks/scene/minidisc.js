@@ -1,18 +1,19 @@
-// The inside of a minidisc deck, seen from very close: a small disc turning in its cartridge,
-// the top half of it off, over the rails, gears and boards that serve it, and behind it the
-// deck's glass display with a bar for each band of the sound. The ridge is written round the
+// The inside of a minidisc deck, seen from close to: a small disc turning in its cartridge over
+// the rails, gears and boards that serve it, and behind it the deck's glass display with a bar
+// for each band of the sound. The cartridge's lid is cut away where the music stands and left
+// whole over the front, with the shutter slid open on it. The ridge is written round the
 // disc: the live row stands along a radius of it, at its full height as it is heard, over the
 // laser that writes it, and the disc carries it off round the turn, sinking, to be written
 // over when it comes back. The display's light falls on everything, as much of it as there
 // are segments lit, and the disc's grooves break it into colours (see lib/deck-light.js).
 //
 // What a scene takes is listed by slot, as in sea.js.
-import { AdditiveBlending, BackSide, BoxGeometry, Color, CustomBlending, CylinderGeometry, Group, InstancedMesh, Mesh, MeshBasicNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RingGeometry, Vector3 } from 'three/webgpu';
-import { Break, Discard, Fn, If, Loop, abs, atan, cameraProjectionMatrix, cameraViewMatrix, clamp, dot, exp, float, floor, fract, fwidth, instanceIndex, int, length, max, min, mix, mod, normalWorld, normalize, positionGeometry, positionWorld, reflect, refract, select, smoothstep, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, CustomBlending, CylinderGeometry, FrontSide, Group, InstancedMesh, Mesh, MeshBasicNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RingGeometry, SRGBColorSpace, Vector3 } from 'three/webgpu';
+import { Break, Discard, Fn, If, Loop, abs, atan, cameraProjectionMatrix, cameraViewMatrix, clamp, dot, exp, float, floor, fract, fwidth, instanceIndex, int, length, max, min, mix, mod, normalWorld, normalize, positionGeometry, positionWorld, reflect, refract, select, smoothstep, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { dither, follow } from '../lib/backdrop-kit.js';
 import { createDeckLight, LASER, onFilm } from '../lib/deck-light.js';
-import { GEARS, WORM, buildParts, buildShell, buildShutter, pinionAt } from '../lib/deck-parts.js';
-import { APRON, BARS, DISC, GLASS, LIVE_AT, PITCH, SINKS, THINS, createBars, createSled, figures } from '../lib/deck-works.js';
+import { GEARS, LABEL, SHELL, SHUTTER, WORM, buildLid, buildParts, buildShell, buildShutter, pinionAt } from '../lib/deck-parts.js';
+import { APRON, BARS, DISC, GLASS, LIVE_AT, PITCH, SINKS, THINS, createBars, createSled, figures, shutterAt } from '../lib/deck-works.js';
 import { mx_noise_float } from '../lib/noise.js';
 import { taking } from '../lib/ridge-rays.js';
 
@@ -54,6 +55,36 @@ const PILOT = { radius: 0.13, square: 1.5 };
 const MOTES = 150;
 const AIR = { at: [2.5, 3.6, 1], half: [15, 3.8, 12] };
 
+// The label somebody wrote for the disc, in felt pen, `LABEL_PIXELS` to a world unit.
+const LABEL_PIXELS = 150;
+function writtenLabel() {
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [LABEL.wide * LABEL_PIXELS, LABEL.high * LABEL_PIXELS];
+  const g = canvas.getContext('2d');
+  const [w, h] = [canvas.width, canvas.height];
+  g.fillStyle = '#efece2';
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = '#d4583a';
+  g.fillRect(0, 0, w, h * 0.1);
+  g.fillStyle = '#9db4c4';
+  for (const y of [0.55, 0.88]) g.fillRect(w * 0.04, h * y, w * 0.92, 3);
+  g.fillStyle = '#1b2350';
+  const pen = (text, x, y, size, lean) => {
+    g.save();
+    g.translate(w * x, h * y);
+    g.rotate(lean);
+    g.font = `${size * h}px "Marker Felt", "Segoe Print", "Comic Neue", cursive`;
+    g.fillText(text, 0, 0);
+    g.restore();
+  };
+  pen('LOUD ONES', 0.06, 0.52, 0.38, -0.012);
+  pen('do not tape over (again)', 0.07, 0.84, 0.23, -0.008);
+  const drawn = new CanvasTexture(canvas);
+  drawn.colorSpace = SRGBColorSpace;
+  drawn.anisotropy = 8;
+  return drawn;
+}
+
 const clear = () => ({ transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor });
 
 export default {
@@ -63,8 +94,8 @@ export default {
   objects: [],
   flows: ['away'],
   rules: { gravity: 26, liquid: false, ground: 0 },
-  // From just over the front of the cartridge, close.
-  layout: { sleeve: false, azimuth: 3, tilt: 25, framing: 15.4, target: [4.2, 2.1, 0.4], reach: SEEN, orbit: { azimuth: [-60, 60], polar: [25, 86] } },
+  // From over the front of the cartridge, far enough back for all four of its corners.
+  layout: { sleeve: false, azimuth: 3, tilt: 32, framing: 21, target: [0.9, 1.6, 0], reach: SEEN, orbit: { azimuth: [-60, 60], polar: [25, 86] } },
   build: (s) => {
     const { stops, ridge, signals } = s;
     const eye = s.camera.position;
@@ -149,6 +180,8 @@ export default {
     // The window's light at `p` once it has been through the ridge, and under the disc: dyed,
     // and beyond the disc's rim broken into colours by its grooves, which turn each wavelength
     // out by its own angle, d sin a = w, so that the shadow of the rim has a rainbow round it.
+    // The shutter's shade falls through the window beside it. `drawn` is the x of its left end.
+    const drawn = uniform(SHUTTER.open);
     const past = Fn(([p]) => {
       const k = light.key;
       const from = max(p.y.negate(), 0).div(k.y).add(0.05).toVar();
@@ -170,7 +203,11 @@ export default {
         got.mulAssign(smoothstep(-0.1, 0.1, out).oneMinus().mul(-0.22).add(1));
         got.addAssign(vec3(hump(615, 75), hump(540, 70), hump(455, 65)).mul(select(out.greaterThan(0), float(0.85), float(0))));
       });
-      return got;
+      const up = max(float(SHUTTER.at).sub(p.y), 0).div(k.y).toVar();
+      const q = p.xz.add(k.xz.mul(up)).sub(vec2(drawn.add(SHUTTER.wide / 2), SHELL.half[1] - SHUTTER.deep / 2)).toVar();
+      const beside = abs(q).sub(vec2(SHUTTER.wide / 2, SHUTTER.deep / 2)).toVar();
+      const shaded = smoothstep(up.mul(-0.12).sub(0.02), up.mul(0.12).add(0.02), max(beside.x, beside.y)).oneMinus().mul(smoothstep(0, 0.08, up));
+      return got.mul(shaded.mul(-0.62).add(1));
     }).setLayout(taking('pastRidge', 'vec3', { p: 'vec3' }));
 
     // What a ray off the disc meets of the ridge: how much of it is stopped, and at what level.
@@ -303,7 +340,7 @@ export default {
       mesh.frustumCulled = false;
       mesh.renderOrder = order;
       into.add(mesh);
-      made.push(geometry);
+      if (!made.includes(geometry)) made.push(geometry);
       if (!made.includes(material)) made.push(material);
       return mesh;
     };
@@ -381,24 +418,44 @@ export default {
     });
 
     // The cartridge: thin tinted plastic, brightest along its edges, where the light that
-    // gets into it comes out.
-    const tinted = new MeshBasicNodeMaterial(clear());
-    tinted.colorNode = Fn(() => {
+    // gets into it comes out. `flat` and `upright` are how much a level face of it and a wall
+    // cover what is behind them, and `side` which of its faces are drawn.
+    const cartridge = ({ flat, upright, glows = 1, side = FrontSide, ...rest }) => {
+      const material = new MeshBasicNodeMaterial({ ...clear(), side, ...rest });
+      material.colorNode = Fn(() => {
+        const p = positionWorld;
+        const toEye = normalize(eye.sub(p)).toVar();
+        // A far wall is seen from inside the plastic, and lit from outside it.
+        const n = normalize(normalWorld).mul(side === BackSide ? -1 : 1).toVar();
+        const facing = clamp(abs(dot(n, toEye)), 0, 1).toVar();
+        const bounce = normalize(reflect(toEye.negate(), n)).toVar();
+        const answer = facing.oneMinus().pow(5).mul(0.9).add(0.05);
+        const tint = day ? plastic(float(0.45)) : mix(pure(stops[1]), vec3(1), 0.06);
+        const lit = light.fromGlass(p, n, 0.5).add(light.fromRoom(p, n)).add(light.fromLaser(p, n).mul(0.6)).mul(day ? past(p) : 1);
+        // A bevel turns neither up nor out: it is where the edge glow leaves.
+        const bevel = smoothstep(0.2, 0.6, abs(n.y)).mul(smoothstep(0.8, 0.98, abs(n.y)).oneMinus());
+        const wallward = smoothstep(0.5, 0.9, abs(n.y)).oneMinus();
+        const colour = light.seenAlong(p, bounce, float(0.03)).mul(answer).add(tint.mul(lit).mul(bevel.mul(1.3).add(wallward.mul(0.3)).mul(glows).add(flat * 0.48)));
+        return vec4(onFilm(colour).add(dither()), mix(float(flat), upright, wallward).add(bevel.mul(0.15)));
+      })();
+      return material;
+    };
+    put(buildShell(), cartridge({ flat: 0.42, upright: 0.7 }), 3);
+    // Its lid, over the disc and the music: its far walls first, seen through its face.
+    const lid = buildLid();
+    put(lid, cartridge({ flat: 0.1, upright: 0.6, glows: 6, side: BackSide, depthWrite: false }), 8);
+    put(lid, cartridge({ flat: 0.17, upright: 0.6, glows: 4 }), 8.1);
+
+    const writing = writtenLabel();
+    made.push(writing);
+    const paper = new MeshBasicNodeMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    paper.colorNode = Fn(() => {
       const p = positionWorld;
-      const toEye = normalize(eye.sub(p)).toVar();
-      const n = normalize(normalWorld).toVar();
-      const facing = clamp(dot(n, toEye), 0, 1).toVar();
-      const bounce = normalize(reflect(toEye.negate(), n)).toVar();
-      const answer = facing.oneMinus().pow(5).mul(0.9).add(0.05);
-      const tint = day ? plastic(float(0.45)) : mix(pure(stops[1]), vec3(1), 0.06);
-      const lit = light.fromGlass(p, n, 0.5).add(light.fromRoom(p, n)).add(light.fromLaser(p, n).mul(0.6)).mul(day ? past(p) : 1);
-      // A bevel turns neither up nor out: it is where the edge glow leaves.
-      const bevel = smoothstep(0.2, 0.6, abs(n.y)).mul(smoothstep(0.8, 0.98, abs(n.y)).oneMinus());
-      const wallward = smoothstep(0.5, 0.9, abs(n.y)).oneMinus();
-      const colour = light.seenAlong(p, bounce, float(0.03)).mul(answer).add(tint.mul(lit).mul(bevel.mul(1.3).add(wallward.mul(0.3)).add(0.2)));
-      return vec4(onFilm(colour).add(dither()), mix(float(0.42), 0.7, wallward).add(bevel.mul(0.15)));
+      const n = vec3(0, 1, 0);
+      const lit = light.fromGlass(p, n, 0.4).add(light.fromRoom(p, n)).add(light.fromLaser(p, n).mul(0.3));
+      return onFilm(texture(writing, uv()).rgb.mul(lit)).add(dither());
     })();
-    put(buildShell(), tinted, 3);
+    put(new PlaneGeometry(LABEL.wide, LABEL.high).rotateX(-Math.PI / 2), paper).position.set(LABEL.at[0], SHELL.top + 0.015, LABEL.at[1]);
 
     // The disc's face, and the clear edge under it.
     const disc = new MeshBasicNodeMaterial({ ...clear(), polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
@@ -413,18 +470,24 @@ export default {
     })();
     put(new CylinderGeometry(DISC.radius, DISC.radius - 0.03, DISC.thick, 192, 1, true).translate(0, -DISC.thick / 2, 0), edge, 4);
 
-    // The shutter, drawn over the disc that runs under it.
+    // The shutter, drawn over the disc that runs under it: brushed along the edge it slides on.
+    // Sheet as thin as this is never quite flat, and by day it is the bow in it that shows it
+    // for metal, as the pale room and the dark gap in it are drawn out across its face.
     const spring = new MeshBasicNodeMaterial();
     spring.colorNode = Fn(() => {
       const p = positionWorld;
       const toEye = normalize(eye.sub(p)).toVar();
-      const scratch = mx_noise_float(vec2(p.x.mul(0.35), p.z.mul(11))).mul(0.006);
-      const n = normalize(normalize(normalWorld).add(vec3(0, 0, scratch))).toVar();
-      const base = vec3(0.78, 0.79, 0.8);
-      const lit = light.fromGlass(p, n).add(light.fromRoom(p, n)).add(light.fromLaser(p, n));
-      return onFilm(light.seenAlong(p, normalize(reflect(toEye.negate(), n)), float(0.16)).mul(light.mirrors(base, dot(n, toEye))).add(base.mul(lit).mul(0.3))).add(dither());
+      const at = vec2(p.x.sub(drawn), p.z);
+      const scratch = mx_noise_float(vec2(at.x.mul(0.35), at.y.mul(11))).add(mx_noise_float(vec2(at.x.mul(0.8).add(5), at.y.mul(37))).mul(0.6)).toVar();
+      const n = normalize(normalWorld).toVar();
+      const level = smoothstep(0.7, 0.95, n.y);
+      const bow = day ? vec3(at.x.div(SHUTTER.wide).sub(0.5).mul(0.16), 0, at.y.sub(SHELL.half[1] - SHUTTER.deep / 2).div(SHUTTER.deep).mul(0.62).sub(0.14)).mul(level) : vec3(0);
+      n.assign(normalize(n.add(bow).add(vec3(0, 0, scratch.mul(day ? 0.03 : 0.006)))));
+      const base = vec3(0.78, 0.79, 0.8).mul(scratch.mul(0.07).add(1));
+      const lit = light.fromGlass(p, n).add(light.fromRoom(p, n)).add(light.fromLaser(p, n)).add(day ? 0 : light.white.mul(max(dot(n, normalize(vec3(0.5, 0.4, 0.77))), 0)).mul(0.3));
+      return onFilm(light.seenAlong(p, normalize(reflect(toEye.negate(), n)), float(0.16)).mul(light.mirrors(base, dot(n, toEye))).mul(day ? 0.8 : 1).add(base.mul(lit).mul(day ? 0.16 : 0.3))).add(dither());
     })();
-    put(buildShutter(), spring);
+    const shutter = put(buildShutter(), spring);
 
     // The laser's cone, from the lens up to its point on the disc, seen in the dust.
     const beam = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
@@ -479,6 +542,8 @@ export default {
         light.shine(bars.level);
         works.update({ peakAt: heard('peakAt'), drop: heard('drop'), dt });
         figures(works.track, seconds).forEach((bits, i) => { light.shows.array[i] = bits; });
+        drawn.value = SHUTTER.shut + (SHUTTER.open - SHUTTER.shut) * shutterAt(works.seeking);
+        shutter.position.x = drawn.value;
         const beat = heard('beat');
         light.beat.value = beat;
         light.loud.value = Math.max(heard('level') > 0.86 ? 1 : 0, light.loud.value * Math.exp(-dt / FALLS));

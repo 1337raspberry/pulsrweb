@@ -39,7 +39,7 @@ export const turnOf = (rows) => (2 * Math.PI) / Math.max(rows - 1 + APRON, 1);
 export const SINKS = 1.7;
 export const sunkAt = (share) => (1 - Math.min(Math.max(share, 0), 1)) ** SINKS;
 // From where to where round the turn the plastic thins away to the bare disc, as shares of it.
-export const THINS = [0.5, 0.7];
+export const THINS = [0.42, 0.59];
 
 // Light of the wavelength `nm` as red, green and blue, each 0 to 1: three smooth humps that
 // follow how the eye's own colours lie along the spectrum.
@@ -127,6 +127,19 @@ export function createSled() {
     sled.at = (from ?? rest) + ((to ?? rest) - (from ?? rest)) * t * t * (3 - 2 * t);
   };
   return sled;
+}
+
+// How far open the cartridge's shutter stands `since` seconds after a drop, 0 shut to 1: it
+// snaps shut in `SHUTS[0]`, is held until `SHUTS[1]`, and is let go against its stop, where it
+// bounces `BOUNCES` times a second, less by `CALMS` each second.
+const SHUTS = [0.06, 0.2];
+const BOUNCES = 4;
+const CALMS = 7;
+export function shutterAt(since) {
+  if (since < SHUTS[0]) return 1 - since / SHUTS[0];
+  if (since < SHUTS[1]) return 0;
+  const free = since - SHUTS[1];
+  return 1 - Math.abs(Math.cos(free * BOUNCES * Math.PI)) * Math.exp(-free * CALMS);
 }
 
 // The map of heights: the highest thing over each place on the deck, for the shade that parts

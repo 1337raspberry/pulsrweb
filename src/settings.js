@@ -422,10 +422,10 @@ const PRESET_VALUES = {
     ...IMMERSIVE, scene: 'nave', line: 'obsidian', peak: 0.68, rows: 170, spacing: 0.27, speed: 62, span: 1.3, spread: 0, edgeTaper: 0.16, gamma: 2.3, floorCut: 0.52, smooth: 0.05,
     fov: 44, depthScale: 0.7, grain: 0,
   },
-  // A minidisc deck with its lid off, from very close: the music written in relief round the
+  // An open minidisc deck, the disc's cartridge cut away: the music written in relief round the
   // turning disc, and the deck's own glass display behind it as the bars.
   minidisc: {
-    ...IMMERSIVE, scene: 'minidisc', line: 'polycarb', peak: 0.56, rows: 220, speed: 60, spread: 1.4, gamma: 3.2, edgeTaper: 0.12,
+    ...IMMERSIVE, scene: 'minidisc', line: 'polycarb', peak: 0.68, rows: 220, speed: 60, spread: 1.4, gamma: 3.2, edgeTaper: 0.12,
     depthScale: 1, fadeCurve: 0, alpha: 1, grain: 0,
   },
   // A giant machine held in an underground dock, up to its chest in coolant: rams down both

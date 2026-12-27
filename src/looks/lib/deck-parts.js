@@ -21,8 +21,20 @@ export const LEVEL = { plate: -3, board: -3.75, rear: -1.5, rail: -2.35, floor: 
 export const BOARDS = { main: [[-16, 1.4], [-11.4, 9.5]], rear: [[-13.5, 17.5], [-15.4, -11.9]], side: [[13.1, 18.5], [-9.6, -2.6]] };
 export const SIDE = -2.4;
 // The cartridge, in world units: half its width and depth, how far its corners are rounded,
-// the heights its floor and walls run between, and how thick the walls are.
-export const SHELL = { half: [11.35, 10.95], corner: 0.9, foot: -0.75, floor: -0.56, top: 0.5, wall: 0.34 };
+// the heights of its foot, its floor, the seam its two halves meet at and its top, and how
+// thick the walls are.
+export const SHELL = { half: [11.35, 10.95], corner: 0.9, foot: -0.75, floor: -0.56, seam: 0.5, top: 0.84, wall: 0.34 };
+// Where its lid is cut away: at which z on the left and on the right, how far in front of the live row (radians),
+// and at which radius it goes round the hub and round the disc's rim.
+export const CUT = { left: 1.3, right: 3.2, beside: 0.21, hub: 2.95, rim: 10.4 };
+// The recess in the lid the shutter slides in, from one x to the other and how far in from the
+// front edge; the window in its floor, as x from and to and how far in from the edge it starts;
+// and the shutter: its size, how high its face is, and the x of its left end open and shut.
+export const RECESS = { from: -9.5, to: 2, deep: 7.3 };
+export const WINDOW = { x: [-1.5, 1.6], edge: 0.5 };
+export const SHUTTER = { wide: 7.2, deep: 7.25, thick: 0.07, at: 0.76, open: -9.35, shut: -5.3 };
+// The paper label on the lid: its middle in x and z, and its size.
+export const LABEL = { at: [6.6, 9.15], wide: 7.6, high: 2.5 };
 // The gears, in the sled's own frame (x along the rails): each where it stands, how many
 // teeth, how tall and at what height. Both are on one post: the worm on the motor's shaft turns
 // the large one, and the brass one under it pushes the sled's rack. A gear is `TOOTH` in radius
@@ -410,6 +422,9 @@ export function buildParts(day) {
   for (const [x, z] of [[-hx + 1, -hz + 1], [hx - 1, -hz + 1], [-hx + 1, hz - 1], [hx - 1, hz - 1]]) {
     put('brass', at(lathe([[0.62, LEVEL.plate], [0.62, SHELL.foot - 0.02], [0.3, SHELL.foot], [0.3, 0.12], [0.12, 0.42], [0, 0.44]], 28), x, 0, z), [x, z]);
   }
+  // The tab in its front edge that keeps it from being written over, in its slot.
+  put('slot', at(new BoxGeometry(1.7, 0.42, 0.05), 8.9, -0.12, hz));
+  put('red', at(box(0.72, 0.4, 0.2, 0.04, 2), 9.38, -0.12, hz));
   // The arms of the holder that carries it in, down both sides, sheet steel bent up and drilled.
   for (const s of [-1, 1]) {
     const arm = roundedOutline(Shape, -10.4, -0.55, 10.8, 0.75, 0.35);
@@ -529,27 +544,8 @@ export function buildParts(day) {
   return { still: still.join(), sled: sled.join(), lens: lens.join(), gears, worm: worm.join(), hub: hub.join() };
 }
 
-// The cartridge the disc came in, its top half off: a floor open under the disc, walls, ribs
-// and the corner that keeps it from going in wrong way up. Seen through, so apart from the rest.
-export function buildShell() {
-  const { half: [hx, hz], corner, foot, floor, top, wall } = SHELL;
-  const outline = (kind, inset, r) => roundedOutline(kind, -hx + inset, -hz + inset, hx - inset, hz - inset, r);
-  const parts = [];
-  const base = outline(Shape, 0, corner);
-  base.holes.push(ring(DISC.radius + 0.22));
-  parts.push(slab(base, floor, floor - foot, 0.05, 40));
-  const walls = outline(Shape, 0, corner);
-  walls.holes.push(outline(Path, wall, corner - wall));
-  parts.push(slab(walls, top, top - floor, 0.09, 12));
-  // The low lip round the disc.
-  const lip = new Shape().absarc(0, 0, DISC.radius + 0.42, 0, Math.PI * 2, false);
-  lip.holes.push(ring(DISC.radius + 0.22));
-  parts.push(slab(lip, floor + 0.32, 0.34, 0.05, 72));
-  // Pillars for the screws at its corners, and ribs across them.
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    parts.push(lathe([[0.2, floor], [0.2, top - 0.05], [0.24, top], [0.46, top], [0.52, top - 0.06], [0.52, floor]].reverse(), 24).translate(sx * (hx - 1.95), 0, sz * (hz - 0.95)));
-    parts.push(new RoundedBoxGeometry(0.14, 0.62, 1.7, 1, 0.04).translate(sx * (hx - 0.95), floor + 0.3, sz * (hz - 2.4)));
-  }
+// Joins `parts` into one shape with positions and normals only, and lets go of them.
+function joined(parts) {
   const plain = parts.map((part) => {
     const each = part.index ? part.toNonIndexed() : part;
     if (each !== part) part.dispose();
@@ -561,22 +557,101 @@ export function buildShell() {
   return whole;
 }
 
-// The cartridge's shutter, slid aside: spring steel folded over its edge, pressed with ridges.
+// The lower half of the cartridge the disc came in: a floor open under the disc, walls, ribs
+// and the posts its screws go into. Seen through, so apart from the rest.
+export function buildShell() {
+  const { half: [hx, hz], corner, foot, floor, seam, wall } = SHELL;
+  const outline = (kind, inset, r) => roundedOutline(kind, -hx + inset, -hz + inset, hx - inset, hz - inset, r);
+  const parts = [];
+  const base = outline(Shape, 0, corner);
+  base.holes.push(ring(DISC.radius + 0.22));
+  parts.push(slab(base, floor, floor - foot, 0.05, 40));
+  const walls = outline(Shape, 0, corner);
+  walls.holes.push(outline(Path, wall, corner - wall));
+  parts.push(slab(walls, seam, seam - floor, 0.06, 12));
+  // The low lip round the disc.
+  const lip = new Shape().absarc(0, 0, DISC.radius + 0.42, 0, Math.PI * 2, false);
+  lip.holes.push(ring(DISC.radius + 0.22));
+  parts.push(slab(lip, floor + 0.32, 0.34, 0.05, 72));
+  // Pillars for the screws at its corners, and ribs across them.
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    parts.push(lathe([[0.2, floor], [0.2, seam - 0.05], [0.24, seam], [0.46, seam], [0.52, seam - 0.06], [0.52, floor]].reverse(), 24).translate(sx * (hx - 1.95), 0, sz * (hz - 0.95)));
+    parts.push(new RoundedBoxGeometry(0.14, 0.62, 1.7, 1, 0.04).translate(sx * (hx - 0.95), floor + 0.3, sz * (hz - 2.4)));
+  }
+  return joined(parts);
+}
+
+// The upper half, cut away where the music stands: clear plate over the front of the disc, with
+// the recess the shutter slides in, the window in it, and what is moulded on its face. It is
+// drawn in x and -z, so its angles are the disc's own.
+export function buildLid() {
+  const { half: [hx, hz], corner, seam, top } = SHELL;
+  const { from, to, deep } = RECESS;
+  const { left, right, beside, hub, rim } = CUT;
+  const s = new Shape();
+  s.moveTo(-hx, -left);
+  s.lineTo(-hx, -hz + corner);
+  s.absarc(-hx + corner, -hz + corner, corner, Math.PI, Math.PI * 1.5, false);
+  s.lineTo(from, -hz);
+  s.lineTo(from, -hz + deep);
+  s.lineTo(to, -hz + deep);
+  s.lineTo(to, -hz);
+  s.lineTo(hx - corner, -hz);
+  s.absarc(hx - corner, -hz + corner, corner, -Math.PI / 2, 0, false);
+  // Up the right-hand side, and back round the disc's rim to the live row.
+  const turn = LIVE_AT - beside;
+  s.lineTo(hx, -right);
+  s.absarc(0, 0, rim, -Math.asin(right / rim), turn, true);
+  // In along the live row, and round the hub.
+  s.absarc(0, 0, hub, turn, -Math.PI + Math.asin(left / hub), true);
+  s.closePath();
+  const parts = [slab(s, top, top - seam, 0.055, 40)];
+  // The floor of the recess, and the window through it.
+  const bed = roundedOutline(Shape, from, -hz, to, -hz + deep, 0.05);
+  const [w0, w1] = WINDOW.x;
+  bed.holes.push(roundedOutline(Path, w0, -hz + WINDOW.edge, w1, -hz + deep - 0.45, 0.28));
+  parts.push(slab(bed, seam + 0.1, 0.1, 0.03, 10));
+  // Grip ridges down both sides.
+  const grip = (x, z) => parts.push(new RoundedBoxGeometry(1.05, 0.14, 0.17, 2, 0.06).translate(x, top + 0.03, z));
+  for (let i = 0; i < 7; i++) for (const side of [-1, 1]) grip(side * (hx - 0.85), 4.3 + i * 0.38);
+  // The arrow that says which way in it goes, at the back of the left-hand ridges.
+  const arrow = new Shape();
+  arrow.moveTo(-0.5, -0.4);
+  arrow.lineTo(0.5, -0.4);
+  arrow.lineTo(0, 0.55);
+  arrow.closePath();
+  parts.push(slab(arrow, top + 0.1, 0.14, 0.04).translate(-hx + 0.95, 0, 3.2));
+  return joined(parts);
+}
+
+// The shutter: one strip of spring steel folded over the cartridge's front edge, with
+// ridges pressed in it for a thumb. Its left end stands at x 0.
 export function buildShutter() {
-  const [wide, deep] = [6.4, 4.1];
-  const outline = roundedOutline(Shape, 0, 0, wide, deep, 0.22);
-  const window = roundedOutline(Path, 0.8, 1.35, 1.75, deep - 0.6, 0.3);
-  outline.holes.push(window);
-  const parts = [slab(outline, SHELL.top + 0.13, 0.1, 0.035, 8)];
-  for (let i = 0; i < 6; i++) parts.push(new CapsuleGeometry(0.075, 2.0, 4, 10).rotateX(Math.PI / 2).translate(2.7 + i * 0.52, SHELL.top + 0.12, -2.1));
-  parts.push(new RoundedBoxGeometry(wide, 1.35, 0.1, 2, 0.04).translate(wide / 2, SHELL.top - 0.56, 0.02));
-  const plain = parts.map((part) => {
-    const each = part.index ? part.toNonIndexed() : part;
-    if (each !== part) part.dispose();
-    each.deleteAttribute('uv');
-    return each;
-  });
-  const whole = mergeGeometries(plain).translate(-9.4, 0, SHELL.half[1] + 0.08);
-  for (const part of plain) part.dispose();
-  return whole;
+  const { wide, deep, thick, at: y } = SHUTTER;
+  const [out, bend, foot] = [SHELL.half[1] + 0.1, 0.2, SHELL.foot - 0.06];
+  // Its face, and then the bend and the fold down the front, as one outline from the side.
+  const face = new Shape();
+  const [near, far, round] = [bend - out, deep - out, 0.45];
+  face.moveTo(0, near);
+  face.lineTo(wide, near);
+  face.lineTo(wide, far - round);
+  face.absarc(wide - round, far - round, round, 0, Math.PI / 2, false);
+  face.lineTo(round, far);
+  face.absarc(round, far - round, round, Math.PI / 2, Math.PI, false);
+  face.closePath();
+  const fold = new Shape();
+  fold.moveTo(out - bend, y - thick);
+  fold.absarc(out - bend, y - bend, bend - thick, Math.PI / 2, 0, true);
+  fold.lineTo(out - thick, foot);
+  fold.lineTo(out, foot);
+  fold.lineTo(out, y - bend);
+  fold.absarc(out - bend, y - bend, bend, 0, Math.PI / 2, false);
+  fold.closePath();
+  const strip = new ExtrudeGeometry(fold, { depth: wide - 0.03, bevelThickness: 0.015, bevelSize: 0.015, bevelOffset: -0.015, bevelSegments: 1, curveSegments: 8 });
+  const parts = [slab(face, y, thick, 0.015, 8), strip.rotateY(-Math.PI / 2).translate(wide - 0.015, 0, 0)];
+  for (let i = 0; i < 5; i++) {
+    parts.push(new CapsuleGeometry(0.085, deep * 0.5, 4, 10).rotateX(Math.PI / 2).translate(0.75 + i * 0.42, y - 0.01, out - deep * 0.5));
+    parts.push(new CapsuleGeometry(0.07, 0.6, 4, 10).translate(0.75 + i * 0.42, (y + foot) / 2, out - 0.01));
+  }
+  return joined(parts);
 }
