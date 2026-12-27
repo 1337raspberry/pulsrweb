@@ -19,6 +19,7 @@ export const FLAT_PRESETS = [
   'lido', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'harmonics', 'polygraph', 'sillyscope',
   'nosta', 'camino', 'struggler', 'lighthole', 'dmg', 'heatgraph', 'mirrorhole', 'fizzy', 'ttyworld', 'bart', 'helltube', 'sub', 'cathode', 'pulse', 'tower', 'bold', 'moshtext', 'spacedots', '3ddvd',
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway', 'sigil',
+  'spaghettify', 'plughole',
 ];
 export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -650,6 +651,17 @@ const PRESET_VALUES = {
     ...IMMERSIVE, shape: 'sigil', backdrop: 'flyer', filter: 'gleam', peak: 0.6, speed: 40, rows: 78, spread: 0, smooth: 0, grain: 0, noise: 0,
     edgeTaper: 0, axisCurve: 1, attack: 1, decay: 0.16, lineWidth: 1, fov: 34,
   },
+  // A black hole with the music for the disk round it: the live row leaps out of the rim, and
+  // what was heard winds inward, heating as it goes, until it is swallowed.
+  spaghettify: {
+    ...IMMERSIVE, shape: 'accretion',
+    peak: 0.52, rows: 130, speed: 34, span: 1, edgeTaper: 0, spread: 0.6, grain: 0, fov: 46,
+  },
+  // The same from high over it: the whole of what is remembered, going round and down.
+  plughole: {
+    ...IMMERSIVE, shape: 'accretion',
+    peak: 0.95, rows: 230, speed: 24, span: 1, edgeTaper: 0, spread: 0.9, decay: 0.3, grain: 0, fov: 40,
+  },
 };
 // A preset that is a whole look comes with colours of its own: a palette, and the entry
 // of it to use. Picking the preset picks them; they can be changed afterwards like any other.
@@ -727,6 +739,8 @@ export const PRESET_COLOURS = {
   nightswim: { palette: 'tokyo-night', colours: 'blue-red' },
   sigil: { palette: 'rose-pine', colours: 'pine-gold' },
   haar: { palette: 'nord', colours: 'frost' },
+  spaghettify: { palette: 'kanagawa', colours: 'violet-pink' },
+  plughole: { palette: 'kanagawa', colours: 'violet-pink' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
@@ -739,6 +753,7 @@ const SLEEVE = { sleeve: true };
 const OPEN = { sleeve: false, framing: 12.7 };
 const CLOSE = { sleeve: false, framing: 17.7, target: [0, 2.53, -7.05] };
 export const LAYOUTS = {
+  plughole: { ...OPEN, view: { position: [4.2, 28, 21.5], target: [1.4, 0, 1.2] } },
   division: SLEEVE,
   immersive: OPEN,
   closeup: { ...CLOSE, back: 1.17 },

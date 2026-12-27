@@ -80,8 +80,9 @@ const SCENIC = 0.2;
 const SCENIC_WILD = 0.5;
 const PRESENT = 0.5;
 
-// Entries made for one preset, which need the rest of that preset's look to make sense.
-const KEPT_OUT = { shape: ['traces', 'beam', 'sigil'], backdrop: ['spreadsheet', 'channels', 'faceplate'], filter: ['plotarea', 'teletext'] };
+// Entries made for one preset, which need the rest of that preset's look to make sense, or
+// which draw in place of the ridge and so leave the rolled line and tint nothing to do.
+const KEPT_OUT = { shape: ['traces', 'beam', 'sigil', 'accretion'], backdrop: ['spreadsheet', 'channels', 'faceplate'], filter: ['plotarea', 'teletext'] };
 // The share of rolls that leave a slot at its first, plain entry. A roll then changes a
 // few things about the picture rather than all of them at once.
 const PLAIN = { tint: 0.25, backdrop: 0.4, filter: 0.5 };

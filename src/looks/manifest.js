@@ -31,6 +31,7 @@ export const LISTED = {
     { name: 'traces' },
     { name: 'beam', widens: true },
     { name: 'sigil', layout: { sleeve: false, azimuth: 9, tilt: 5, framing: 13.9, target: [0, -0.15, 0], orbit: { azimuth: [-60, 60], polar: [45, 125] } } },
+    { name: 'accretion', layout: { sleeve: false, tilt: 2.4, azimuth: 0, framing: 16, target: [1.1, 0.75, 0], orbit: { azimuth: 'free', polar: [2, 88] } } },
   ],
   line: [
     { name: 'solid' },
