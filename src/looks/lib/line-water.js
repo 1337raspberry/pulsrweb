@@ -38,6 +38,8 @@ const SHADED = 0.5;
 //   place of the ripples it has otherwise.
 // - `froth({ world, normal, stood })`: how much of the water foam covers there, 0 to 1,
 //   wherever it stands, as on a breaking crest; `normal` is without the small waves.
+// - `inside`: true to have all of these read inside the sheet's triangles (see line-sheet.js),
+//   for light at the very rim of a wave, which would break up into dots there otherwise.
 // Where the scene has an ebb the rows sink into the sea at the far end instead of fading
 // with age.
 export const waterSkin = (c) => sheetSkin(c, ({ normal, world, fade, tint, ebb }) => {
@@ -63,4 +65,4 @@ export const waterSkin = (c) => sheetSkin(c, ({ normal, world, fade, tint, ebb }
     colour: ebb > 0 ? seen : mix(c.ground, seen, fade),
     curtain: { colour: mix(c.ground, vec3(...CUT).mul(mix(CUT_FOOT, 1, c.up)), c.fade) },
   };
-}, { step: WATER_STEP });
+}, { step: WATER_STEP, inside: Boolean(c.scene?.inside) });
