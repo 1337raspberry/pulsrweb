@@ -51,8 +51,8 @@ const THROUGH = 10;
 const OFF = 5;
 // An orb's own size, in world units.
 const ORB = 0.07;
-// How long the mist stays red after a drop, in seconds, and how soon it clears. The first beat
-// after a silence counts as a drop too, but is only the music starting.
+// How long the mist stays red after a drop, in seconds, and how soon it clears. A drop
+// within SETTLED seconds of a silence is only the music coming in.
 const ALARM_HOLDS = 0.55;
 const ALARM_CLEARS = 0.35;
 const SETTLED = 4;

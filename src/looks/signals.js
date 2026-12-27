@@ -20,7 +20,8 @@
 //   flux       how much is changing, absolute: calm music sits low, busy drums high
 //   energy     slow, over seconds: how much is going on (changes, beats, level) against
 //              the most there has been lately; low in a breakdown, rising through a build-up
-//   drop       1 when the bass comes back after a lull, fading over about a second
+//   drop       1 when the bass comes in well over anything it has done for some seconds,
+//              fading over about a second
 //   silence    1 once nothing has been heard for a moment, 0 as soon as anything is
 //   width      stereo spread: 0 for mono, towards 1 the more the bands are panned apart
 //   clock      seconds that run faster when the music is fuller and stop in silence,
@@ -72,13 +73,19 @@ const MAX_ONSET_DT = 0.1;
 const CENTROID_FLOOR_DB = -40;
 const FLUX_DB = 2;
 // Energy: the busiest lately is forgotten this much a second and never counts as less
-// than BUSIEST_FLOOR, so calm music stays calm; under CALM counts as a lull.
+// than BUSIEST_FLOOR, so calm music stays calm.
 const BUSIEST_FORGET = 0.01;
 const BUSIEST_FLOOR = 0.35;
-const CALM = 0.7;
-// A drop: a beat with the bass this far above its own slow mean, at most every DROP_GAP s.
-const DROP_DB = 9;
+// A drop: the bass, evened out over DROP_EVENS s, DROP_DB over the loudest it has been in the
+// last DROP_SLOTS slots of DROP_SLOT s, the newest two left out for its own rise, and over the
+// whole sound's mean band. At most every DROP_GAP s, and only once music has been heard for
+// DROP_HEARD s, so that a song's first note is not one.
+const DROP_EVENS = 0.08;
+const DROP_DB = 3;
+const DROP_SLOT = 0.25;
+const DROP_SLOTS = 16;
 const DROP_GAP = 8;
+const DROP_HEARD = 2;
 // Every level under this is digital silence.
 const QUIET_LEVEL = 0.02;
 const HOT_BINS = 64;
@@ -196,8 +203,14 @@ export function createSignals(bands) {
   const bins = new Float64Array(HOT_BINS);
   let activity = 0;
   let busiest = BUSIEST_FLOOR;
-  let lull = 1;
-  let bassUsual = FLOOR_DB;
+  // For the drop: the power of the bass evened out, that of the whole sound over a second,
+  // the bass's loudest in each slot of time (a ring), and how long music has been heard.
+  let bassEven = FLOOR_POWER;
+  let wholeEven = FLOOR_POWER;
+  const slots = new Float64Array(DROP_SLOTS + 2).fill(FLOOR_POWER);
+  let slot = 0;
+  let slotFor = 0;
+  let heardFor = 0;
   let sinceDrop = DROP_GAP;
   let quietFor = 0;
   let change = 0;
@@ -323,18 +336,28 @@ export function createSignals(bands) {
     activity += share(dt, busy > activity ? 2 : 3) * (busy - activity);
     busiest = quietFor >= 2 ? BUSIEST_FLOOR : Math.max(activity, busiest - BUSIEST_FORGET * dt, BUSIEST_FLOOR);
     values.energy = clamp01(activity / busiest) * (1 - values.silence);
-    // A lull is a calm stretch that lasts: it builds over a second or two under CALM.
-    lull += share(dt, values.energy < CALM ? 1.5 : 3) * ((values.energy < CALM ? 1 : 0) - lull);
 
-    // A drop: a beat at the end of a lull that finds the bass loud and well above where it
-    // has been for the last few seconds, at most once every DROP_GAP seconds.
+    // A drop goes by the bass alone, not by a lull in the music before it: a build-up is as
+    // busy as what it leads to, and often only its bass is missing.
+    heardFor = quietFor >= 2 ? 0 : heardFor + dt;
+    bassEven += share(dt, DROP_EVENS) * (sums[1] / counts[1] - bassEven);
+    wholeEven += share(dt, 1) * (sums[0] / counts[0] - wholeEven);
+    slotFor += dt;
+    if (slotFor >= DROP_SLOT) {
+      slotFor %= DROP_SLOT;
+      slot = (slot + 1) % slots.length;
+      slots[slot] = 0;
+    }
+    slots[slot] = Math.max(slots[slot], bassEven);
+    let most = FLOOR_POWER;
+    for (let i = 2; i < slots.length; i++) most = Math.max(most, slots[(slot - i + slots.length) % slots.length]);
     sinceDrop = Math.min(sinceDrop + dt, 99);
     values.drop *= Math.exp(-dt / 1.2);
-    if (struck > 0 && lull >= 0.5 && values.bass >= 0.8 && loud[1] - bassUsual > DROP_DB && sinceDrop >= DROP_GAP) {
+    const over = 10 * Math.log10(bassEven / most);
+    if (over > DROP_DB && bassEven > wholeEven && heardFor >= DROP_HEARD && sinceDrop >= DROP_GAP && dt <= MAX_ONSET_DT) {
       values.drop = 1;
       sinceDrop = 0;
     }
-    bassUsual += share(dt, 4) * (loud[1] - bassUsual);
 
     if (together > 0) values.width += share(dt, 0.5) * (apart / together - values.width);
 

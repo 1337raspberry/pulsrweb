@@ -190,6 +190,19 @@ test('energy sinks through a breakdown, and the drop comes with the bass', () =>
   expect(drops.filter((f) => f.t > 4).map((f) => Math.round(f.t))).toEqual([22]);
 });
 
+test('a drop needs neither a lull nor a kick, only the bass well up, and a steady beat never makes one', () => {
+  const hiss = random(9);
+  // Busy all through, with a bass well under the chord until it comes up at 12 s and stays there.
+  const bass = (t) => (t < 12 ? 0.01 : 0.2) * Math.sin(2 * Math.PI * 60 * t);
+  const hats = (t) => 0.15 * Math.exp(-(t % 0.125) / 0.02) * (hiss() * 2 - 1);
+  const trace = play(analyse(24, mono((t) => bass(t) + hats(t) + 0.5 * pad(t))), 60);
+  const starts = (frames) => frames.filter((f, i) => i > 0 && f.drop > frames[i - 1].drop + 0.5).map((f) => f.t);
+  expect(starts(trace)).toHaveLength(1);
+  expect(Math.abs(starts(trace)[0] - 12)).toBeLessThan(0.15);
+  expect(mean(between(trace, 9, 12), 'energy')).toBeGreaterThan(0.8);
+  expect(starts(play(fourOnTheFloor(), 60))).toEqual([]);
+});
+
 test('hot is the height the loudest 5% of the live row stand above', () => {
   const points = 505;
   const grained = Float32Array.from({ length: points }, (_, j) => j / (points - 1));
