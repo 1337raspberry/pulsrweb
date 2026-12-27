@@ -11,6 +11,7 @@
 import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, CustomBlending, CylinderGeometry, FrontSide, Group, InstancedMesh, Mesh, MeshBasicNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RingGeometry, SRGBColorSpace, Vector3 } from 'three/webgpu';
 import { Break, Discard, Fn, If, Loop, abs, atan, cameraProjectionMatrix, cameraViewMatrix, clamp, dot, exp, float, floor, fract, fwidth, instanceIndex, int, length, max, min, mix, mod, normalWorld, normalize, positionGeometry, positionWorld, reflect, refract, select, smoothstep, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { dither, follow } from '../lib/backdrop-kit.js';
+import { writeLabel } from '../lib/deck-label.js';
 import { createDeckLight, LASER, onFilm } from '../lib/deck-light.js';
 import { GEARS, LABEL, SHELL, SHUTTER, WORM, buildLid, buildParts, buildShell, buildShutter, pinionAt } from '../lib/deck-parts.js';
 import { APRON, BARS, DISC, GLASS, LIVE_AT, PITCH, SINKS, THINS, createBars, createSled, figures, shutterAt } from '../lib/deck-works.js';
@@ -55,8 +56,8 @@ const PILOT = { radius: 0.13, square: 1.5 };
 const MOTES = 150;
 const AIR = { at: [2.5, 3.6, 1], half: [15, 3.8, 12] };
 
-// The label somebody wrote for the disc, in felt pen, `LABEL_PIXELS` to a world unit.
-const LABEL_PIXELS = 150;
+// The label somebody wrote for the disc, `LABEL_PIXELS` to a world unit.
+const LABEL_PIXELS = 220;
 function writtenLabel() {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [LABEL.wide * LABEL_PIXELS, LABEL.high * LABEL_PIXELS];
@@ -68,17 +69,7 @@ function writtenLabel() {
   g.fillRect(0, 0, w, h * 0.1);
   g.fillStyle = '#9db4c4';
   for (const y of [0.55, 0.88]) g.fillRect(w * 0.04, h * y, w * 0.92, 3);
-  g.fillStyle = '#1b2350';
-  const pen = (text, x, y, size, lean) => {
-    g.save();
-    g.translate(w * x, h * y);
-    g.rotate(lean);
-    g.font = `${size * h}px "Marker Felt", "Segoe Print", "Comic Neue", cursive`;
-    g.fillText(text, 0, 0);
-    g.restore();
-  };
-  pen('LOUD ONES', 0.06, 0.52, 0.38, -0.012);
-  pen('do not tape over (again)', 0.07, 0.84, 0.23, -0.008);
+  writeLabel(g, w, h);
   const drawn = new CanvasTexture(canvas);
   drawn.colorSpace = SRGBColorSpace;
   drawn.anisotropy = 8;
