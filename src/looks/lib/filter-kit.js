@@ -22,9 +22,12 @@ export function onsetOf(name) {
 // How far a colour stands out from what is behind it: 0 where it matches, 1 as far as the
 // palette's furthest line colour is from the background. What is behind is the background
 // unless another colour is given (the ground at that point, say). It reads the same on
-// light and dark palettes, where luminance would not.
-export function standoutOf(background, stops) {
-  const reach = max(max(length(stops[0].sub(background)), length(stops[1].sub(background))), length(stops[2].sub(background))).max(0.02);
+// light and dark palettes, where luminance would not. `pale`, where it is given, is 1 for a
+// scene on a light palette, taken as light on black: 1 is then as far as white is, because the
+// palette's lines are dark ink there, and black ink is no way from black at all.
+export function standoutOf(background, stops, pale = null) {
+  const furthest = max(max(length(stops[0].sub(background)), length(stops[1].sub(background))), length(stops[2].sub(background))).max(0.02);
+  const reach = pale ? mix(furthest, Math.sqrt(3), pale) : furthest;
   return (rgb, behind = background) => clamp(length(rgb.sub(behind)).div(reach), 0, 1);
 }
 

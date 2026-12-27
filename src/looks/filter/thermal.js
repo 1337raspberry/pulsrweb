@@ -52,7 +52,7 @@ export default {
   scene: 'ground',
   build: (context) => {
     const { colour, uv: screen, resolution, pixelRatio, background, stops, time } = context;
-    const standout = standoutOf(background, stops);
+    const standout = standoutOf(background, stops, context.pale);
     const ground = groundOf(context);
     const osd = createCorners(context, { columns: 11, rows: 2 });
     // How warm the whole scene runs, and how hard the hottest parts flare.

@@ -25,7 +25,8 @@ const GROUNDS = {
   highlights: () => () => vec3(HIGHLIGHT),
   ground: (colour) => (at) => colour.sample(at).rgb,
 };
-// The palette such a filter is given with it: a dark one, on a black background.
+// The palette such a filter is given with it: a dark one, on a black background, and as
+// `pale` whether the scene's own is light (see `standoutOf` in filter-kit.js).
 const BLACK = uniform(new Color(0));
 const DARK = uniform(0);
 
@@ -34,7 +35,7 @@ const DARK = uniform(0);
 // filter reads.
 export function inScene(entry, context, colour) {
   const make = context.scenic ? GROUNDS[entry.scene] : null;
-  return make ? { ground: make(colour), background: BLACK, light: DARK, fixed: true } : null;
+  return make ? { ground: make(colour), background: BLACK, light: DARK, pale: context.light, fixed: true } : null;
 }
 
 // Records, against the output node a filter returns, the ground of that output:

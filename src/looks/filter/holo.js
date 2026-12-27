@@ -84,7 +84,7 @@ export default {
   build: (context) => {
     const { colour, uv: screen, resolution, pixelRatio, background, stops, light, time, signals, depth } = context;
     const still = context.still ?? float(0);
-    const standout = standoutOf(background, stops);
+    const standout = standoutOf(background, stops, context.pale);
     const ground = groundOf(context);
     const level = signal(signals, 'level');
     const bass = signal(signals, 'bass');
