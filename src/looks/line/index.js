@@ -42,5 +42,6 @@ import string from './string.js';
 import quicksilver from './quicksilver.js';
 import poolwater from './poolwater.js';
 import lacquer from './lacquer.js';
+import monolith from './monolith.js';
 
-export default [solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip, mercury, petrol, turf, sand, tiles, dust, skin, dirt, snow, lava, surf, celsea, woodcut, glowtide, clearwater, wireframe, string, quicksilver, poolwater, lacquer];
+export default [solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip, mercury, petrol, turf, sand, tiles, dust, skin, dirt, snow, lava, surf, celsea, woodcut, glowtide, clearwater, wireframe, string, quicksilver, poolwater, lacquer, monolith];

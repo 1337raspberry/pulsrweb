@@ -21,7 +21,7 @@ export const FLAT_PRESETS = [
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway', 'sigil',
   'spaghettify', 'plughole',
 ];
-export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar'];
+export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -410,6 +410,12 @@ const PRESET_VALUES = {
     ...IMMERSIVE, scene: 'haar', line: 'surf', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 1.25, spread: 0.6, edgeTaper: 0.18, gamma: 2.2,
     fov: 50, grain: 0,
   },
+  // A field of glass towers in dark mist, one to each stretch of the row and each few rows
+  // back, lit from inside by the sound, with cold points of light swinging past on the beat.
+  bios: {
+    ...IMMERSIVE, scene: 'coldstart', line: 'monolith', peak: 0.6, rows: 230, spacing: 0.18, speed: 30, span: 1.6, spread: 0.3, edgeTaper: 0.12, gamma: 2, floorCut: 0.42,
+    fov: 44, depthScale: 1, fadeCurve: 0, alpha: 1, grain: 0,
+  },
   // A note highway floating in space: five lanes in their five colours, the live row the
   // string across its strike line, and gems riding under the rows towards it.
   highway: {
@@ -741,6 +747,7 @@ export const PRESET_COLOURS = {
   haar: { palette: 'nord', colours: 'frost' },
   spaghettify: { palette: 'kanagawa', colours: 'violet-pink' },
   plughole: { palette: 'kanagawa', colours: 'violet-pink' },
+  bios: { palette: 'ayu', colours: 'blue-purple' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
@@ -821,6 +828,7 @@ export const LAYOUTS = {
   plaza: { sleeve: false, framing: 12.7 },
   lacquer: { sleeve: false, framing: 12.7 },
   haar: { sleeve: false, framing: 12.7 },
+  bios: { sleeve: false, framing: 12.7 },
   highway: { sleeve: false, framing: 23, view: { position: [0.18, 8.58, 23.29], target: [0.03, 2.25, -6.13] } },
 };
 

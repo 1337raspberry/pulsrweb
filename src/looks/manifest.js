@@ -77,6 +77,7 @@ export const LISTED = {
     { name: 'quicksilver' },
     { name: 'poolwater' },
     { name: 'lacquer' },
+    { name: 'monolith' },
   ],
   tint: [
     { name: 'none' },
@@ -209,6 +210,7 @@ export const LISTED = {
     { name: 'plaza', shapes: ['flat'], lines: ['tiles'], backdrops: ['retrosun', 'dusk', 'daydream', 'plain', 'summer', 'moons', 'smokies', 'gasgiant', 'eclipse', 'aurora', 'stargazer', 'nebula', 'glyphfall', 'cinders'], flows: ['away'], objects: ['balls', 'cubes', 'teapots', 'prisms', 'busts', 'columns', 'torus', 'tubecube', 'cones'], layout: { sleeve: false, azimuth: -8.91, tilt: 2.01, framing: 19.05, target: [-1.67, 4.82, -5.89], reach: 3000, orbit: { azimuth: [-70, 70], polar: [55, 88] } } },
     { name: 'lacquer', shapes: ['flat'], lines: ['lacquer'], flows: ['away'], objects: ['orbs', 'torus', 'tubecube'], layout: { sleeve: false, azimuth: 9, tilt: 9, framing: 17, target: [0.4, 2.9, -5], reach: 3000, orbit: { azimuth: [-65, 65], polar: [55, 88] } } },
     { name: 'haar', shapes: ['flat'], lines: ['surf'], flows: ['away'], objects: ['ducks', 'balls'], layout: { sleeve: false, azimuth: 0, tilt: 0.5, framing: 19.5, target: [0.6, 6.6, -5], reach: 1500, orbit: { azimuth: [-26, 30], polar: [70, 90] } } },
+    { name: 'coldstart', shapes: ['flat'], lines: ['monolith'], flows: ['away'], layout: { sleeve: false, azimuth: 8, tilt: 9, framing: 13, target: [0, 3.1, -3], reach: 160, orbit: { azimuth: [-32, 32], polar: [12, 86] } } },
   ],
   object: [
     { name: 'ducks', most: 8, needs: 'surface' },
