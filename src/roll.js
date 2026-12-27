@@ -8,7 +8,7 @@
 // shape, the depth and the camera anywhere in its range, and the camera sent off somewhere
 // of its own.
 import { LISTED } from './looks/manifest.js';
-import { PALETTES } from './palettes.js';
+import { PALETTES, findGradient, findPalette, isLight } from './palettes.js';
 import { FLAT_PRESETS, OBJECTS, SCENE_LINES, SCENE_PRESETS, SETTINGS, allowed, defaults } from './settings.js';
 
 // What a roll sets, in the order to set it: the preset comes before what is changed from
@@ -50,11 +50,20 @@ export function lockedNames(locked = []) {
 const STAGINGS = ['immersive', 'closeup', 'division'];
 const STAGED = 0.75;
 // A scene whose rows are more than a ridge standing in it starts from a preset of its own
-// in place of one of those three: the shore's rows are its sea, a band of it laid out for
-// the scene's own view. Such a roll leaves these as that preset has them, whatever else it
-// moves, and the preset's flow, as the scene is laid out for it.
-const OWN_STAGING = { shore: 'shore' };
-const OWN_KEPT = ['rows', 'spacing'];
+// in place of one of those three. The shore's rows are its sea, a band of it laid out for
+// the scene's own view; the minidisc's go once round its disc, the cold start's are its whole
+// field of towers, the campsite's the mountains over the edge of its world, and the nave's
+// fill its floor from the preset's own view. In the few rows of a plain preset each of them
+// is mostly empty. Such a roll leaves what is in `kept` as that preset has it, whatever else
+// it moves, and the preset's flow, as the scene is laid out for it.
+const LAID_OUT = ['rows', 'spacing', 'span'];
+const OWN_STAGING = {
+  shore: { preset: 'shore', kept: ['rows', 'spacing'] },
+  minidisc: { preset: 'minidisc', kept: LAID_OUT },
+  coldstart: { preset: 'bios', kept: LAID_OUT },
+  campsite: { preset: 'marshmallow', kept: LAID_OUT },
+  nave: { preset: 'vespers', kept: LAID_OUT },
+};
 
 // The share of plain rolls that are a 2D preset as it is (any but the three above), and
 // of those that are a 3D one; the rest are put together. Such a roll adds a filter this
@@ -81,8 +90,20 @@ const SCENIC_WILD = 0.5;
 const PRESENT = 0.5;
 
 // Entries made for one preset, which need the rest of that preset's look to make sense, or
-// which draw in place of the ridge and so leave the rolled line and tint nothing to do.
-const KEPT_OUT = { shape: ['traces', 'beam', 'sigil', 'accretion'], backdrop: ['spreadsheet', 'channels', 'faceplate'], filter: ['plotarea', 'teletext'] };
+// which draw in place of the ridge and so leave the rolled line and tint nothing to do. The
+// filter `gleam` spills only light brighter than white, which next to nothing but the sigil has,
+// so rolled it takes a filter's place and changes nothing.
+const KEPT_OUT = { shape: ['traces', 'beam', 'sigil', 'accretion'], backdrop: ['spreadsheet', 'channels', 'faceplate'], filter: ['plotarea', 'teletext', 'gleam'] };
+// Lines whose finish is all worked out by the scene they were made for. With no scene every
+// one of them is the same plain sheet, so a roll takes them only in a scene.
+export const BARE_WITHOUT_SCENE = ['quicksilver', 'poolwater', 'lacquer', 'obsidian', 'polycarb', 'heath'];
+// Filters that draw by how bright the picture is, light on dark. A scene on a light palette
+// is bright all over, and comes out of them as a blank with the ridge lost in it, so a roll
+// does not put them together.
+export const WASHED_OUT = ['onebit', 'pocket', 'nightsight', 'scope', 'vfd', 'tty', 'typewriter'];
+// Filters a preset is not given when it is rolled as it is: `deepend` fills whatever has no
+// depth with water, and the sillyscope's trace is light laid over the screen, which has none.
+const CLASHES = { sillyscope: ['deepend'] };
 // The share of rolls that leave a slot at its first, plain entry. A roll then changes a
 // few things about the picture rather than all of them at once.
 const PLAIN = { tint: 0.25, backdrop: 0.4, filter: 0.5 };
@@ -102,6 +123,9 @@ const TOWARDS = 1 / 3;
 const TURN = 0.7;
 const ZOOM = 1.6;
 const PAN = [3, 1.5];
+// Scenes with walls, and how far to either side of their middle the camera may stand, in world
+// units, before it is in among the piers and ironwork or out through the cliff.
+export const WALLED = { natatorium: 10, nave: 8.5, launchbay: 10, fionnsway: 10 };
 
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
 const pick = (list, random) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
@@ -116,7 +140,8 @@ function entries(slot, left = []) {
 }
 
 // An entry for `slot`. `list` is what the scene takes for it, or null where it takes
-// anything; within a list the plain entry keeps its share, where the list has it.
+// anything; within a list the plain entry keeps its share, where the list has it. None in
+// `left` is taken, but for a list's first where the list has nothing else.
 function rollSlot(slot, random, wild, list = null, left = []) {
   const { plain, others } = entries(slot, left);
   if (list) {
@@ -155,6 +180,13 @@ function strayed(name, from, random) {
   const most = Math.min(s.max, ROLL_MOST[name] ?? s.max);
   const towards = s.min + random() * (most - s.min);
   return onStep(s, Math.min(from, most) + (towards - Math.min(from, most)) * random() ** 2);
+}
+
+// The filters a roll keeps off a look in `scene` in the colours `colours` of `palette`.
+function unfit(scene, palette, colours) {
+  const { name, flat = false } = LISTED.scene.find((entry) => entry.name === scene) ?? LISTED.scene[0];
+  if (name === LISTED.scene[0].name || flat) return [];
+  return isLight(findGradient(findPalette(palette), colours)) ? WASHED_OUT : [];
 }
 
 // The settings a scene must fit, where they are held, for a roll to land in it.
@@ -215,8 +247,9 @@ function rollPreset(preset, random, held) {
   const { plain: none, others } = entries('filter');
   const firsts = allowed({ scene: look.scene }, 'filter');
   const seconds = allowed({ scene: look.scene }, 'filter2');
+  const left = [...unfit(look.scene, look.palette, look.colours), ...(CLASHES[preset] ?? [])];
   if (look.filter === none) {
-    const names = others.filter((name) => !firsts || firsts.includes(name));
+    const names = others.filter((name) => !left.includes(name) && (!firsts || firsts.includes(name)));
     if (names.length) look.filter = pick(names, random);
   } else if (look.filter2 === none) {
     const names = FINISHES.filter((name) => name !== look.filter && (!seconds || seconds.includes(name)));
@@ -247,17 +280,21 @@ export function roll(random = Math.random, wild = false, held = {}, { flat = fal
 function assemble(random, wild, held, flat) {
   const staging = wild ? pick(STAGINGS, random) : random() < STAGED ? STAGINGS[0] : pick(STAGINGS.slice(1), random);
   const scene = rollScene(random, wild, held, flat);
-  const own = Object.hasOwn(OWN_STAGING, scene);
-  const preset = own ? OWN_STAGING[scene] : staging;
+  const own = Object.hasOwn(OWN_STAGING, scene) ? OWN_STAGING[scene] : null;
+  const preset = own ? own.preset : staging;
   const base = defaults(preset);
   const hold = (name, make) => (Object.hasOwn(held, name) ? held[name] : make());
+  const palette = pick(PALETTES, random);
+  const colours = pick(palette.gradients, random).name;
+  const washed = unfit(scene, held.palette ?? palette.name, held.colours ?? colours);
+  // Rolls that keep out of the scenes keep out of the lines they take too (SCENE_LINES).
+  const left = { line: flat ? SCENE_LINES : scene === LISTED.scene[0].name ? BARE_WITHOUT_SCENE : [], filter: washed };
   const [shape, line, tint, backdrop, filter] = ['shape', 'line', 'tint', 'backdrop', 'filter'].map((slot) => (
-    // Rolls that keep out of the scenes keep out of the lines they take too (SCENE_LINES).
-    hold(slot, () => rollSlot(slot, random, wild, allowed({ scene }, slot), flat && slot === 'line' ? SCENE_LINES : []))
+    hold(slot, () => rollSlot(slot, random, wild, allowed({ scene }, slot), left[slot]))
   ));
   const none = entries('filter').plain;
   const seconds = allowed({ scene }, 'filter2');
-  const within = (names) => (seconds ? names.filter((name) => seconds.includes(name)) : names);
+  const within = (names) => names.filter((name) => !washed.includes(name) && (!seconds || seconds.includes(name)));
   const filter2 = hold('filter2', () => {
     if (wild) {
       // Any filter at all over the first, but not the first again.
@@ -268,9 +305,7 @@ function assemble(random, wild, held, flat) {
     const finishes = within(FINISHES).filter((name) => name !== filter);
     return finishes.length ? pick(finishes, random) : none;
   });
-  const palette = pick(PALETTES, random);
-  const colours = pick(palette.gradients, random).name;
-  const slider = (name) => (own && OWN_KEPT.includes(name) ? base[name] : (wild ? strayed : swung)(name, base[name], random));
+  const slider = (name) => (own?.kept.includes(name) ? base[name] : (wild ? strayed : swung)(name, base[name], random));
   const [peak, speed, rows] = Object.keys(SWINGS).map(slider);
   const objects = rollObjects(scene, random);
   for (const name of OBJECTS) objects[name] = hold(name, () => objects[name]);
@@ -313,11 +348,31 @@ export function rollPanel(random = Math.random, held = {}) {
 
 // Where a wild roll sends the camera, from its layout's front view: `turn` is the share of
 // the way round to one side (below zero) or the other, `zoom` what the framing is
-// multiplied by, and `pan` how far the point it looks at slides, across and up.
-export function rollView(random = Math.random) {
-  return {
+// multiplied by, and `pan` how far the point it looks at slides, across and up. In a scene
+// with walls it turns no further than keeps the camera between them; `scene` and `fov` are
+// the look's, as a longer lens stands further back and so swings wider.
+export function rollView(random = Math.random, { scene, fov } = {}) {
+  const view = {
     turn: either(random) * TURN,
     zoom: ZOOM ** either(random),
     pan: [either(random) * PAN[0], either(random) * PAN[1], 0],
   };
+  if (Object.hasOwn(WALLED, scene ?? '')) view.turn = betweenWalls(view, WALLED[scene], LISTED.scene.find((entry) => entry.name === scene).layout, fov);
+  return view;
+}
+
+const DEGREE = Math.PI / 180;
+
+// The `turn` of a view that stands no further than `room` to either side of the middle of the
+// scene laid out by `layout`, as near as there is to the one it has. Both are shares of the
+// way round to the layout's limits, as roamedPose (scene/view-math.js) takes them.
+function betweenWalls({ turn, zoom, pan }, room, layout, fov) {
+  const back = (layout.framing * zoom) / (2 * Math.tan((fov * DEGREE) / 2));
+  const middle = layout.target[0] + pan[0];
+  const home = layout.azimuth ?? 0;
+  const [least, most] = layout.orbit.azimuth;
+  const reach = turn < 0 ? home - least : most - home;
+  const widest = (side) => Math.asin(Math.min(1, Math.max(-1, (side - middle) / back))) / DEGREE;
+  const azimuth = Math.min(widest(room), Math.max(widest(-room), home + turn * reach));
+  return azimuth < home ? (azimuth - home) / (home - least) : (azimuth - home) / (most - home);
 }

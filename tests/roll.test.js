@@ -1,9 +1,16 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
-import { FINISHES, PANEL_LEFT_OUT, ROLLED, ROLLED_WILD, ROLL_MOST, roll, rollPanel, rollView } from '../src/roll.js';
+import { BARE_WITHOUT_SCENE, FINISHES, PANEL_LEFT_OUT, ROLLED, ROLLED_WILD, ROLL_MOST, WALLED, WASHED_OUT, roll, rollPanel, rollView } from '../src/roll.js';
 import { OBJECTS, PRESET_COLOURS, SCENE_LINES, SETTINGS, UNLISTED, defaults, fitted } from '../src/settings.js';
 import { SLOTS } from '../src/looks/index.js';
-import { findPalette } from '../src/palettes.js';
+import { PALETTES, findGradient, findPalette, isLight } from '../src/palettes.js';
+import { listedAs } from '../src/looks/manifest.js';
+import { distanceFor, poseToPosition, roamedPose } from '../src/scene/view-math.js';
+
+// The presets that a roll into some scenes starts from, in place of a plain one, and what it
+// leaves as that preset has it.
+const STAGED_BY = { shore: 'shore', minidisc: 'minidisc', coldstart: 'bios', campsite: 'marshmallow', nave: 'vespers' };
+const keptIn = (scene) => (scene === 'shore' ? ['rows', 'spacing'] : ['rows', 'spacing', 'span']);
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
 
@@ -59,7 +66,7 @@ test('entries that belong to one preset are never rolled', () => {
   for (const look of many(2000)) {
     expect(['spreadsheet', 'channels', 'faceplate']).not.toContain(look.backdrop);
     expect(['traces', 'beam', 'sigil', 'accretion']).not.toContain(look.shape);
-    for (const filter of ['plotarea', 'teletext']) {
+    for (const filter of ['plotarea', 'teletext', 'gleam']) {
       expect(look.filter).not.toBe(filter);
       expect(look.filter2).not.toBe(filter);
     }
@@ -121,7 +128,7 @@ test('every entry that is not kept out turns up', () => {
   const looks = many(6000);
   for (const name of ['shape', 'line', 'tint', 'backdrop', 'filter']) {
     const seen = new Set(looks.map((look) => look[name]));
-    const out = { shape: ['traces', 'beam', 'sigil', 'accretion'], backdrop: ['spreadsheet', 'channels', 'faceplate'], filter: ['plotarea', 'teletext'] }[name] ?? [];
+    const out = { shape: ['traces', 'beam', 'sigil', 'accretion'], backdrop: ['spreadsheet', 'channels', 'faceplate'], filter: ['plotarea', 'teletext', 'gleam'] }[name] ?? [];
     const kept = byName[name].choices.filter((choice) => !out.includes(choice));
     expect([...seen].sort(), name).toEqual([...kept].sort());
   }
@@ -138,8 +145,8 @@ test('the same run of numbers rolls the same looks, and the top of the range is 
 });
 
 test('a roll starts from one of the three plain presets, the immersive one three times in four', () => {
-  // But for a roll into the shore, which starts from the shore's own.
-  const looks = many(4000).filter((look) => look.scene !== 'shore');
+  // But for a roll into a scene that is laid out by a preset of its own.
+  const looks = many(4000).filter((look) => !Object.hasOwn(STAGED_BY, look.scene));
   for (const preset of ['division', 'immersive', 'closeup']) {
     const share = looks.filter((look) => look.preset === preset).length / looks.length;
     const [low, high] = preset === 'immersive' ? [0.71, 0.79] : [0.095, 0.155];
@@ -164,10 +171,11 @@ test('the three sliders stay near what the rolled preset gives them', () => {
       expect(look.peak, preset).toBeLessThanOrEqual(base.peak * 1.25 + 0.005);
       expect(look.speed, preset).toBeGreaterThanOrEqual(Math.max(2, base.speed * 0.4 - 0.5));
       expect(look.speed, preset).toBeLessThanOrEqual(base.speed * 1.2 + 0.5);
-      // The shore's rows are its sea: as many as its own preset has.
-      if (look.scene === 'shore') expect(look.rows).toBe(base.rows);
+      // Where the rows are the scene itself there are as many as its own preset has.
+      const own = Object.hasOwn(STAGED_BY, look.scene);
+      if (own) expect(look.rows).toBe(base.rows);
       expect(look.rows, preset).toBeGreaterThanOrEqual(Math.max(10, base.rows * 0.5 - 0.5));
-      if (look.scene !== 'shore') expect(look.rows, preset).toBeLessThanOrEqual(Math.min(120, base.rows * 1.5 + 0.5));
+      if (!own) expect(look.rows, preset).toBeLessThanOrEqual(Math.min(120, base.rows * 1.5 + 0.5));
       expect(Number.isInteger(look.speed) && Number.isInteger(look.rows), preset).toBe(true);
       expect(look.peak, preset).toBe(Number(look.peak.toFixed(2)));
     }
@@ -204,8 +212,88 @@ test('a roll into the shore starts from the shore’s own preset and keeps its s
   const found = many(4000).filter((look) => look.scene === 'shore');
   expect(found.length).toBeGreaterThan(20);
   for (const look of found) expect([look.preset, look.rows]).toEqual(['shore', base.rows]);
-  // No other scene has a preset of its own to start from.
-  for (const look of many(4000)) if (look.scene !== 'shore') expect(['immersive', 'closeup', 'division']).toContain(look.preset);
+});
+
+test('a scene laid out by a preset of its own is rolled from it, and no other scene is', () => {
+  for (const wild of [false, true]) {
+    const random = seeded(31);
+    for (const [scene, preset] of Object.entries(STAGED_BY)) {
+      const base = defaults(preset);
+      expect(base.scene).toBe(scene);
+      for (let i = 0; i < 100; i++) {
+        const look = together(random, wild, { scene });
+        expect(look.preset).toBe(preset);
+        for (const name of keptIn(scene)) if (name in look) expect(look[name], `${scene} ${name}`).toBe(base[name]);
+        if (wild) expect(look.flow, scene).toBe(base.flow);
+      }
+    }
+  }
+  for (const look of many(4000)) if (!Object.hasOwn(STAGED_BY, look.scene)) expect(['immersive', 'closeup', 'division']).toContain(look.preset);
+});
+
+test('a line that is a plain sheet without its scene is rolled only in it', () => {
+  for (const name of BARE_WITHOUT_SCENE) expect(SCENE_LINES).toContain(name);
+  for (const wild of [false, true]) {
+    const random = seeded(37);
+    const seen = new Set();
+    for (let i = 0; i < 12000; i++) {
+      const look = roll(random, wild);
+      if (!BARE_WITHOUT_SCENE.includes(look.line)) continue;
+      expect(look.scene).not.toBe('none');
+      seen.add(look.line);
+    }
+    expect([...seen].sort(), `${wild}`).toEqual([...BARE_WITHOUT_SCENE].sort());
+  }
+  // One that is held is held all the same.
+  expect(roll(seeded(1), true, { scene: 'none', line: 'obsidian' }).line).toBe('obsidian');
+});
+
+test('a scene in light colours is never rolled with a filter that washes it out', () => {
+  const lit = (look) => isLight(findGradient(findPalette(look.palette), look.colours));
+  for (const name of WASHED_OUT) expect(byName.filter.choices).toContain(name);
+  for (const wild of [false, true]) {
+    const random = seeded(41);
+    const elsewhere = new Set();
+    for (let i = 0; i < 12000; i++) {
+      const look = roll(random, wild);
+      const scenic = look.scene !== 'none' && look.scene !== 'highway';
+      for (const filter of [look.filter, look.filter2]) {
+        if (!WASHED_OUT.includes(filter)) continue;
+        expect(scenic && lit(look), `${look.scene} ${look.colours} ${filter}`).toBe(false);
+        elsewhere.add(filter);
+      }
+    }
+    // They still come up where they work.
+    expect([...elsewhere].sort()).toEqual([...WASHED_OUT].sort());
+    // Colours that are held are the ones that count.
+    for (let i = 0; i < 1000; i++) {
+      const look = roll(random, wild, { scene: 'haar', palette: 'catppuccin', colours: 'latte blue-pink' });
+      expect(WASHED_OUT).not.toContain(look.filter);
+      expect(WASHED_OUT).not.toContain(look.filter2);
+    }
+  }
+});
+
+test('the sillyscope is never rolled under the pool that hides its trace', () => {
+  const random = seeded(43);
+  // The first number makes the roll a 2D preset as it is, and the second says which.
+  const from = (which) => { const first = [0.2, which]; return () => first.shift() ?? random(); };
+  const which = Array.from({ length: 1000 }, (_, i) => i / 1000).find((n) => roll(from(n)).preset === 'sillyscope');
+  const filters = new Set();
+  for (let i = 0; i < 1000; i++) {
+    const look = roll(from(which));
+    expect(look.preset).toBe('sillyscope');
+    filters.add(look.filter);
+  }
+  expect(filters.has('deepend')).toBe(false);
+  // Every other filter a roll takes turns up, and none.
+  expect(filters.size).toBe(byName.filter.choices.length - 4);
+});
+
+test('every palette is plainly light or plainly dark', () => {
+  const kinds = PALETTES.flatMap((palette) => palette.gradients).map((gradient) => [gradient.name, isLight(gradient)]);
+  for (const [name, light] of kinds) if (/^(latte|light|mocha)\b/.test(name)) expect(light, name).toBe(!name.startsWith('mocha'));
+  expect(kinds.some(([, light]) => light)).toBe(true);
 });
 
 test('a wild roll into the shore keeps its rows flowing as the preset has them, as many and as far apart', () => {
@@ -260,7 +348,7 @@ test('every value of a wild roll is one the options allow', () => {
     }
     expect(['spreadsheet', 'channels', 'faceplate']).not.toContain(look.backdrop);
     expect(['traces', 'beam', 'sigil', 'accretion']).not.toContain(look.shape);
-    for (const filter of ['plotarea', 'teletext']) {
+    for (const filter of ['plotarea', 'teletext', 'gleam']) {
       expect(look.filter).not.toBe(filter);
       expect(look.filter2).not.toBe(filter);
     }
@@ -273,8 +361,8 @@ test('a wild roll reaches the whole of every slider, yet leaves most near the pr
   for (const name of ROLLED_WILD) {
     const s = byName[name];
     if (s.kind !== 'number') continue;
-    // The shore keeps its rows and their spacing as its own preset has them.
-    const seen = looks.filter((look) => look.scene !== 'shore' || !['rows', 'spacing'].includes(name)).map((look) => look[name]);
+    // A scene laid out by a preset of its own keeps its rows as that has them.
+    const seen = looks.filter((look) => !Object.hasOwn(STAGED_BY, look.scene) || !keptIn(look.scene).includes(name)).map((look) => look[name]);
     // A roll stops short of the top of a slider it is kept from the whole of.
     const most = ROLL_MOST[name] ?? s.max;
     const reach = most - s.min;
@@ -297,7 +385,7 @@ test('a wild roll puts any entry in any slot, with no leaning to the plain ones'
   expect(share('backdrop', 'plain', plain)).toBeLessThan(0.12);
   // Two heavy filters at once can come up, as a plain roll never allows.
   expect(looks.some((look) => look.filter !== 'none' && look.filter2 !== 'none' && ![look.filter, look.filter2].some((name) => FINISHES.includes(name)))).toBe(true);
-  expect(new Set(looks.map((look) => look.filter2)).size).toBe(byName.filter.choices.filter((choice) => !['plotarea', 'teletext'].includes(choice)).length);
+  expect(new Set(looks.map((look) => look.filter2)).size).toBe(byName.filter.choices.filter((choice) => !['plotarea', 'teletext', 'gleam'].includes(choice)).length);
   expect(share('flow', 'towards live')).toBeGreaterThan(0.28);
   expect(share('flow', 'towards live')).toBeLessThan(0.39);
   expect(share('rising', true)).toBeGreaterThan(0.45);
@@ -428,6 +516,30 @@ test('the camera is sent to either side, in and out, and its target a little way
   }
   expect(views.some((view) => view.turn < -0.5) && views.some((view) => view.turn > 0.5)).toBe(true);
   expect(views.some((view) => view.zoom < 0.7) && views.some((view) => view.zoom > 1.45)).toBe(true);
+});
+
+test('in a scene with walls the camera is sent no further to the side than they stand', () => {
+  const random = seeded(47);
+  const rad = Math.PI / 180;
+  for (const [scene, room] of Object.entries(WALLED)) {
+    const { framing, target, azimuth, tilt, orbit } = listedAs('scene', scene).layout;
+    const home = { azimuth: azimuth * rad, polar: (90 - tilt) * rad, framing };
+    const limits = { azimuth: orbit.azimuth.map((n) => n * rad), framing: [5, 70] };
+    const turns = [];
+    for (let i = 0; i < 2000; i++) {
+      const fov = 15 + random() * 60;
+      const view = rollView(random, { scene, fov });
+      expect(Math.abs(view.turn)).toBeLessThanOrEqual(1);
+      const pose = roamedPose(home, view, limits);
+      const [x] = poseToPosition(pose, target.map((n, k) => n + view.pan[k]), fov);
+      expect(Math.abs(x), `${scene} ${fov}`).toBeLessThanOrEqual(room + 1e-6);
+      expect(distanceFor(pose.framing, fov)).toBeGreaterThan(0);
+      turns.push(view.turn);
+    }
+    // It still goes to both sides.
+    expect(Math.min(...turns), scene).toBeLessThan(-0.3);
+    expect(Math.max(...turns), scene).toBeGreaterThan(0.3);
+  }
 });
 
 test('some rolls are a preset as it is, a 2D one more often than a 3D one, with at most one filter added', () => {

@@ -1241,7 +1241,7 @@ function putRoll(given = null) {
   const kept = new Set(next.whole ? still : [...UNROLLED, ...still]);
   for (const name of names) set(name, next[name], kept);
   keepBrought();
-  if (wild) stage.roam(rollView());
+  if (wild) stage.roam(rollView(Math.random, values));
   autoTimer.reset();
 }
 

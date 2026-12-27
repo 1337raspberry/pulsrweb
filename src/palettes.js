@@ -175,3 +175,13 @@ export function findPalette(name) {
 export function findGradient(palette, name) {
   return palette.gradients.find((g) => g.name === name) ?? palette.gradients[0];
 }
+
+// A background at least this bright, by its mean channel (0 to 255), is a light one. The
+// palettes' own fall well to either side of it.
+const LIGHT_FROM = 128;
+
+// Whether `gradient`, one of a palette's entries, is on a light background.
+export function isLight(gradient) {
+  const channels = [1, 3, 5].map((at) => parseInt(gradient.background.slice(at, at + 2), 16));
+  return channels.reduce((sum, n) => sum + n, 0) / 3 >= LIGHT_FROM;
+}

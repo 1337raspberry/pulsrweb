@@ -86,7 +86,7 @@ export default {
     bounds: ({ left, right }) => ({ minX: Math.max(left - BESIDE, -SIDES), maxX: Math.min(right + BESIDE, SIDES), minZ: NAVE.west + 6, maxZ: 7 }),
   },
   // Seen from just over the water, looking up the nave, the rose over the ridge's crests.
-  layout: { sleeve: false, azimuth: 5, tilt: 0, framing: 20, target: [0.2, 8.4, -8], reach: SEEN, orbit: { azimuth: [-17, 17], polar: [66, 100] } },
+  layout: { sleeve: false, azimuth: 5, tilt: 0, framing: 26, target: [0.2, 6.6, -8], reach: SEEN, orbit: { azimuth: [-17, 17], polar: [66, 100] } },
   build: (s) => {
     const { ripples, world } = s.more;
     const nave = naveOf(s);
