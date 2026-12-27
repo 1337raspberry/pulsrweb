@@ -79,6 +79,7 @@ export const LISTED = {
     { name: 'lacquer' },
     { name: 'monolith' },
     { name: 'obsidian' },
+    { name: 'polycarb' },
   ],
   tint: [
     { name: 'none' },
@@ -213,6 +214,7 @@ export const LISTED = {
     { name: 'haar', shapes: ['flat'], lines: ['surf'], flows: ['away'], objects: ['ducks', 'balls'], layout: { sleeve: false, azimuth: 0, tilt: 0.5, framing: 19.5, target: [0.6, 6.6, -5], reach: 1500, orbit: { azimuth: [-26, 30], polar: [70, 90] } } },
     { name: 'coldstart', shapes: ['flat'], lines: ['monolith'], flows: ['away'], layout: { sleeve: false, azimuth: 8, tilt: 9, framing: 13, target: [0, 3.1, -3], reach: 160, orbit: { azimuth: [-32, 32], polar: [12, 86] } } },
     { name: 'nave', shapes: ['flat'], lines: ['obsidian'], flows: ['away'], objects: ['balls', 'ducks'], layout: { sleeve: false, azimuth: 5, tilt: 0, framing: 20, target: [0.2, 8.4, -8], reach: 140, orbit: { azimuth: [-17, 17], polar: [66, 100] } } },
+    { name: 'minidisc', shapes: ['flat'], lines: ['polycarb'], flows: ['away'], objects: [], layout: { sleeve: false, azimuth: 3, tilt: 25, framing: 15.4, target: [4.2, 2.1, 0.4], reach: 120, orbit: { azimuth: [-60, 60], polar: [25, 86] } } },
   ],
   object: [
     { name: 'ducks', most: 8, needs: 'surface' },

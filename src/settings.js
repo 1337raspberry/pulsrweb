@@ -21,7 +21,7 @@ export const FLAT_PRESETS = [
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway', 'sigil',
   'spaghettify', 'plughole',
 ];
-export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers'];
+export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers', 'minidisc'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -422,6 +422,12 @@ const PRESET_VALUES = {
     ...IMMERSIVE, scene: 'nave', line: 'obsidian', peak: 0.68, rows: 170, spacing: 0.27, speed: 62, span: 1.3, spread: 0, edgeTaper: 0.16, gamma: 2.3, floorCut: 0.52, smooth: 0.05,
     fov: 44, depthScale: 0.7, grain: 0,
   },
+  // A minidisc deck with its lid off, from very close: the music written in relief round the
+  // turning disc, and the deck's own glass display behind it as the bars.
+  minidisc: {
+    ...IMMERSIVE, scene: 'minidisc', line: 'polycarb', peak: 0.56, rows: 220, speed: 60, spread: 1.4, gamma: 3.2, edgeTaper: 0.12,
+    depthScale: 1, fadeCurve: 0, alpha: 1, grain: 0,
+  },
   // A note highway floating in space: five lanes in their five colours, the live row the
   // string across its strike line, and gems riding under the rows towards it.
   highway: {
@@ -755,6 +761,7 @@ export const PRESET_COLOURS = {
   plughole: { palette: 'kanagawa', colours: 'violet-pink' },
   bios: { palette: 'ayu', colours: 'blue-purple' },
   vespers: { palette: 'ayu', colours: 'blue-purple' },
+  minidisc: { palette: 'dracula', colours: 'cyan-pink' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
@@ -837,6 +844,7 @@ export const LAYOUTS = {
   haar: { sleeve: false, framing: 12.7 },
   bios: { sleeve: false, framing: 12.7 },
   vespers: { sleeve: false, framing: 12.7, view: { position: [2.1, 4.6, 22.5], target: [0, 6.7, -14] } },
+  minidisc: { sleeve: false, framing: 12.7 },
   highway: { sleeve: false, framing: 23, view: { position: [0.18, 8.58, 23.29], target: [0.03, 2.25, -6.13] } },
 };
 
