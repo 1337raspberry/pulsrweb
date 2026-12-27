@@ -218,7 +218,8 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
   // `spin` turns the camera about its target at that many degrees a second while it is
   // left alone (with controls only); `ownTilt` says the tilt is the layout's and may be
   // level or straight down; `azimuth` is how many degrees to one side of straight in front
-  // its front view stands; `reach` is how far past the target, in world units, it is seen.
+  // its front view stands; `reach` is how far past the target, in world units, it is seen;
+  // `sway` is how the camera drifts about it, where that is not as elsewhere (`driftPose`).
   function setLayout(layout) {
     const { depth, tilt, ownTilt = false, sleeve: toSleeve = true, framing = openFraming, target: lookAt = OPEN_TARGET, orbit = null, spin = 0, fits: toFits = false, azimuth: aside = 0 } = layout;
     laid = layout;
@@ -402,7 +403,7 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
     // sways about (`base`) is kept with it, for reshape() to move.
     if (!script && wander && !dragging && !reducedMotion.matches && now >= driftAt) {
       const drift = { base: poseNow() };
-      run((seconds) => mixPose(drift.base, driftPose(drift.base, seconds), seconds / DRIFT_EASE_SECONDS), 0);
+      run((seconds) => mixPose(drift.base, driftPose(drift.base, seconds, laid?.sway), seconds / DRIFT_EASE_SECONDS), 0);
       script.drift = drift;
     }
 

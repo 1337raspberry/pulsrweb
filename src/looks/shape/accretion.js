@@ -127,7 +127,7 @@ export default {
   // The ridge and its line are not drawn: the disk stands in for them.
   ridge: false,
   // From just over the disk's plane, close enough that its near rim runs off both sides.
-  layout: { sleeve: false, tilt: 2.4, azimuth: 0, framing: 16, target: [1.1, 0.75, 0], orbit: { azimuth: 'free', polar: [2, 88] } },
+  layout: { sleeve: false, tilt: 2.4, azimuth: 0, framing: 16, target: [1.1, 0.75, 0], orbit: { azimuth: 'free', polar: [2, 88] }, sway: { azimuth: 9, polar: 0.4, lifts: 10 } },
   place: ({ along, height, row, WIDTH }) => vec3(along.sub(0.5).mul(WIDTH), height, row.z),
   extras: (c) => {
     const { signals, stops, background, time, resolution, pixelRatio } = c;

@@ -96,6 +96,19 @@ describe('poses', () => {
       expect(p.framing).toBeLessThanOrEqual(home.framing + 1e-9);
     }
   });
+
+  test('a layout can have the drift climb and never dip', () => {
+    const home = { azimuth: 0, polar: (87.6 * Math.PI) / 180, framing: 16 };
+    const sway = { azimuth: 9, polar: 0, lifts: 10 };
+    expect(driftPose(home, 0, sway).polar).toBeCloseTo(home.polar);
+    let highest = 0;
+    for (let s = 0; s < 300; s += 0.5) {
+      const rise = ((home.polar - driftPose(home, s, sway).polar) * 180) / Math.PI;
+      expect(rise).toBeGreaterThanOrEqual(-1e-9);
+      highest = Math.max(highest, rise);
+    }
+    expect(highest).toBeCloseTo(10, 1);
+  });
 });
 
 describe('roamedPose', () => {

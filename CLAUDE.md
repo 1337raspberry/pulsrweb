@@ -35,7 +35,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - `decode()` in `settings.js` must never throw and returns only known settings with valid values; old names keep working through `RENAMED` and `TO_FILTER`, so never drop an entry from them, or old links break.
 - Panel headings in a list are disabled options, because tweakpane's list goes by index, so a heading has to be an entry of the list.
 - A new filter goes in one of the four `KINDS` (`src/looks/filter/index.js`), because those are the `groups` both filter lists are set out by.
-- Presets never drift (a settings test holds to it), and preset names are `[a-z0-9]{2,12}`, because they travel in links.
+- No preset but `spaghettify` drifts (a settings test holds to it), because its bent light shows best from a moving camera, and preset names are `[a-z0-9]{2,12}`, because they travel in links.
 - A look rolled in a scene named in `OWN_STAGING` (the `shore`) starts from its own preset and keeps its rows, spacing and flow, because its rows are its sea, laid out for the scene's own view, and a staging preset's rows left a few humps by the beach.
 - Adding an entry means: the file, its slot's `index.js`, `node scripts/looks-manifest.mjs`, and its setting's row in the README's control table. `tests/control.test.js` compares each README row word for word with `settingRows()`, so copy the row from its failure message rather than placing the name by hand.
 - Code that does not draw (`settings.js`, `roll.js`, the panel, the desk) reads entry names and facts from the generated `src/looks/manifest.js`, never from an entry, so that it loads without three.js; `tests/manifest.test.js` fails if the manifest is stale or any of those files reaches three.js or an entry.

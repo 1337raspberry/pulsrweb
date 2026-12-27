@@ -2278,7 +2278,7 @@ applyLink(link);
 // A link with a view holds the camera there, so it does not also ask it to drift.
 if (link.view && values.drift) set('drift', false);
 // The camera's drift is for a visit that opens on the page as it comes, with nothing asked
-// of it; picking a preset afterwards sets it back to the preset's default, which is off.
+// of it; picking a preset afterwards sets it to the preset's own, which is nearly always off.
 if (Object.keys(link.values).length === 0 && !link.view) set('drift', true);
 keepBrought();
 // A link pasted into this tab changes only the fragment, which does not reload the page.

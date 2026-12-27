@@ -117,12 +117,16 @@ export function mixPose(a, b, t) {
 
 // A slight, slow wander around `home`, `seconds` after it began: it starts at `home`,
 // sways a few degrees to either side, rises and dips, and leans in a touch. The three
-// periods share no factor, so the path takes a long time to repeat.
-export function driftPose(home, seconds) {
+// periods share no factor, so the path takes a long time to repeat. A layout may bring a
+// sway of its own: the degrees it turns to either side, dips and rises by, and `lifts`,
+// how many it climbs above `home` and comes back down from, never going under it.
+const SWAY = { azimuth: 6, polar: 2.5, lifts: 0 };
+export function driftPose(home, seconds, sway = null) {
+  const { azimuth, polar, lifts } = { ...SWAY, ...sway };
   const turn = (period) => (2 * Math.PI * seconds) / period;
   return {
-    azimuth: home.azimuth + rad(6) * Math.sin(turn(47)),
-    polar: home.polar + rad(2.5) * Math.sin(turn(31)),
+    azimuth: home.azimuth + rad(azimuth) * Math.sin(turn(47)),
+    polar: home.polar + rad(polar) * Math.sin(turn(31)) - rad(lifts) * (0.5 - 0.5 * Math.cos(turn(37))),
     framing: home.framing * (0.985 + 0.015 * Math.cos(turn(61))),
   };
 }

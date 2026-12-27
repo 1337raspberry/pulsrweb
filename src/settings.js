@@ -683,10 +683,11 @@ const PRESET_VALUES = {
     edgeTaper: 0, axisCurve: 1, attack: 1, decay: 0.16, lineWidth: 1, fov: 34,
   },
   // A black hole with the music for the disk round it: the live row leaps out of the rim, and
-  // what was heard winds inward, heating as it goes, until it is swallowed.
+  // what was heard winds inward, heating as it goes, until it is swallowed. The camera drifts,
+  // because how gravity bends the sight of the disk shows best as the view of it changes.
   spaghettify: {
     ...IMMERSIVE, shape: 'accretion',
-    peak: 0.52, rows: 130, speed: 34, span: 1, edgeTaper: 0, spread: 0.6, grain: 0, fov: 46,
+    peak: 0.52, rows: 130, speed: 34, span: 1, edgeTaper: 0, spread: 0.6, grain: 0, fov: 46, drift: true,
   },
   // The same from high over it: the whole of what is remembered, going round and down.
   plughole: {

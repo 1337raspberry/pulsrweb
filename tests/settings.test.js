@@ -69,8 +69,8 @@ test('the closer presets are pulsr’s own from another seat', () => {
   expect(decode('preset=trenchrun').values.preset).toBeUndefined();
   expect(defaults().flow).toBe('away');
   expect(FLOWS).toEqual(['away', 'rear view', 'towards live']);
-  // No preset has the camera drift.
-  for (const preset of PRESETS) expect(defaults(preset).drift, preset).toBe(false);
+  // Only the black hole has the camera drift, to show how it bends the sight of its disk.
+  for (const preset of PRESETS) expect(defaults(preset).drift, preset).toBe(preset === 'spaghettify');
 });
 
 test('the presets are named, each once, in lower case', () => {
