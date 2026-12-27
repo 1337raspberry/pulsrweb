@@ -58,13 +58,14 @@ import bleed from './bleed.js';
 import washi from './washi.js';
 import ps1 from './ps1.js';
 import pixelart from './pixelart.js';
+import gleam from './gleam.js';
 
 // The filters in the kinds the options set them out in. A modifier changes the picture's
 // light and colour and leaves it where it is; an overlay shows it as some screen, camera or
 // print would, or puts weather, water or glass over it; a text filter writes it out in characters;
 // and a distortion bends or folds it.
 export const KINDS = [
-  { label: 'modifiers', entries: [bleed, bonfire, deepend, echo, foil, fringe, glowup, haze, solarise, spot, tiltshift, tubes, vignette] },
+  { label: 'modifiers', entries: [bleed, bonfire, deepend, echo, foil, fringe, glowup, haze, solarise, spot, tiltshift, tubes, vignette, gleam] },
   { label: 'overlays', entries: [arcade, blueprint, bodycam, cctv, cel, /* cracked, */ flurry, fpv, holo, ledwall, mirage, nightsight, onebit, pixelart, plotarea, pocket, pressrun, ps1, /* ripple, */ scope, /* slitscan, */ stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, washi, windowpane, xerox] },
   { label: 'text', entries: [braille, teletext, tty, typewriter] },
   { label: 'distort', entries: [fluted, kaleido, mirror, mosh, vortex] },

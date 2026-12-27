@@ -18,7 +18,7 @@ export const FLAT_PRESETS = [
   'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
   'lido', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'harmonics', 'polygraph', 'sillyscope',
   'nosta', 'camino', 'struggler', 'lighthole', 'dmg', 'heatgraph', 'mirrorhole', 'fizzy', 'ttyworld', 'bart', 'helltube', 'sub', 'cathode', 'pulse', 'tower', 'bold', 'moshtext', 'spacedots', '3ddvd',
-  'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway',
+  'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway', 'sigil',
 ];
 export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -638,6 +638,12 @@ const PRESET_VALUES = {
     ...IMMERSIVE, tint: 'teletext', filter: 'teletext', filter2: 'telly',
     lineWidth: 3, rows: 34, peak: 0.5, speed: 12, tilt: 6, fov: 18,
   },
+  // An emblem of chrome thorns, each a stretch of the spectrum, over a flyer's hairlines, with
+  // the shapes it has just been hung behind it in outline.
+  sigil: {
+    ...IMMERSIVE, shape: 'sigil', backdrop: 'flyer', filter: 'gleam', peak: 0.6, speed: 40, rows: 78, spread: 0, smooth: 0, grain: 0, noise: 0,
+    edgeTaper: 0, axisCurve: 1, attack: 1, decay: 0.16, lineWidth: 1, fov: 34,
+  },
 };
 // A preset that is a whole look comes with colours of its own: a palette, and the entry
 // of it to use. Picking the preset picks them; they can be changed afterwards like any other.
@@ -713,6 +719,7 @@ export const PRESET_COLOURS = {
   lacquer: { palette: 'tokyo-night', colours: 'magenta-orange' },
   plaza: { palette: 'dracula', colours: 'purple-orange' },
   nightswim: { palette: 'tokyo-night', colours: 'blue-red' },
+  sigil: { palette: 'rose-pine', colours: 'pine-gold' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).

@@ -23,5 +23,6 @@ import hallway from './hallway.js';
 import bundle from './bundle.js';
 import traces from './traces.js';
 import beam from './beam.js';
+import sigil from './sigil.js';
 
-export default [flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing, mobius, sandwich, bounce, hallway, bundle, traces, beam];
+export default [flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing, mobius, sandwich, bounce, hallway, bundle, traces, beam, sigil];

@@ -29,5 +29,6 @@ import ricochet from './ricochet.js';
 import graticule from './graticule.js';
 import channels from './channels.js';
 import faceplate from './faceplate.js';
+import flyer from './flyer.js';
 
-export default [plain, dusk, daydream, summer, cutout, fujiyama, clearnight, moons, earthrise, smokies, retrosun, cityglow, glyphfall, aurora, gasgiant, eclipse, stargazer, nebula, cinders, studio, spreadsheet, pipes, maze, ricochet, /* plasma, */ graticule, channels, faceplate];
+export default [plain, dusk, daydream, summer, cutout, fujiyama, clearnight, moons, earthrise, smokies, retrosun, cityglow, glyphfall, aurora, gasgiant, eclipse, stargazer, nebula, cinders, studio, spreadsheet, pipes, maze, ricochet, /* plasma, */ graticule, channels, faceplate, flyer];

@@ -30,6 +30,7 @@ export const LISTED = {
     { name: 'bundle', layout: { sleeve: false, tilt: 0, framing: 9, target: [0, 0, 0], orbit: { azimuth: [0, 0], polar: [90, 90] } } },
     { name: 'traces' },
     { name: 'beam', widens: true },
+    { name: 'sigil', layout: { sleeve: false, azimuth: 9, tilt: 5, framing: 13.9, target: [0, -0.15, 0], orbit: { azimuth: [-60, 60], polar: [45, 125] } } },
   ],
   line: [
     { name: 'solid' },
@@ -130,6 +131,7 @@ export const LISTED = {
     { name: 'graticule' },
     { name: 'channels' },
     { name: 'faceplate' },
+    { name: 'flyer' },
   ],
   filter: [
     { name: 'none' },
@@ -146,6 +148,7 @@ export const LISTED = {
     { name: 'tiltshift' },
     { name: 'tubes', scene: false },
     { name: 'vignette' },
+    { name: 'gleam' },
     { name: 'arcade' },
     { name: 'blueprint' },
     { name: 'bodycam' },
@@ -245,7 +248,7 @@ export const LISTED = {
 
 // The filters by kind, as the options set them out: each kind's names in its own order.
 export const FILTER_KINDS = [
-  { label: 'modifiers', names: ['bleed', 'bonfire', 'deepend', 'echo', 'foil', 'fringe', 'glowup', 'haze', 'solarise', 'spot', 'tiltshift', 'tubes', 'vignette'] },
+  { label: 'modifiers', names: ['bleed', 'bonfire', 'deepend', 'echo', 'foil', 'fringe', 'glowup', 'haze', 'solarise', 'spot', 'tiltshift', 'tubes', 'vignette', 'gleam'] },
   { label: 'overlays', names: ['arcade', 'blueprint', 'bodycam', 'cctv', 'cel', 'flurry', 'fpv', 'holo', 'ledwall', 'mirage', 'nightsight', 'onebit', 'pixelart', 'plotarea', 'pocket', 'pressrun', 'ps1', 'scope', 'stacker', 'storm', 'super8', 'telly', 'thermal', 'tracking', 'vector', 'vfd', 'vhs', 'washi', 'windowpane', 'xerox'] },
   { label: 'text', names: ['braille', 'teletext', 'tty', 'typewriter'] },
   { label: 'distort', names: ['fluted', 'kaleido', 'mirror', 'mosh', 'vortex'] },
