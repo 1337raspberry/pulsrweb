@@ -21,7 +21,7 @@ export const FLAT_PRESETS = [
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway', 'sigil',
   'spaghettify', 'plughole',
 ];
-export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers', 'minidisc'];
+export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers', 'minidisc', 'launchbay'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
 // What they are made of (the towards-live flow and the trench, the totem shape, the skyline
@@ -428,6 +428,13 @@ const PRESET_VALUES = {
     ...IMMERSIVE, scene: 'minidisc', line: 'polycarb', peak: 0.56, rows: 220, speed: 60, spread: 1.4, gamma: 3.2, edgeTaper: 0.12,
     depthScale: 1, fadeCurve: 0, alpha: 1, grain: 0,
   },
+  // A giant machine held in an underground dock, up to its chest in coolant: rams down both
+  // walls punching out with their bands, meters of lamps on the ironwork and behind it that
+  // light the place, and the machine itself, which a drop wakes.
+  launchbay: {
+    ...IMMERSIVE, scene: 'launchbay', line: 'poolwater', peak: 0.62, rows: 125, spacing: 0.3, speed: 60, span: 1.8, spread: 0, edgeTaper: 0.2,
+    fov: 50, depthScale: 0.5, grain: 0,
+  },
   // A note highway floating in space: five lanes in their five colours, the live row the
   // string across its strike line, and gems riding under the rows towards it.
   highway: {
@@ -762,6 +769,7 @@ export const PRESET_COLOURS = {
   bios: { palette: 'ayu', colours: 'blue-purple' },
   vespers: { palette: 'ayu', colours: 'blue-purple' },
   minidisc: { palette: 'dracula', colours: 'cyan-pink' },
+  launchbay: { palette: 'gotham', colours: 'cyan-red' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).
@@ -845,6 +853,7 @@ export const LAYOUTS = {
   bios: { sleeve: false, framing: 12.7 },
   vespers: { sleeve: false, framing: 12.7, view: { position: [2.1, 4.6, 22.5], target: [0, 6.7, -14] } },
   minidisc: { sleeve: false, framing: 12.7 },
+  launchbay: { sleeve: false, framing: 12.7 },
   highway: { sleeve: false, framing: 23, view: { position: [0.18, 8.58, 23.29], target: [0.03, 2.25, -6.13] } },
 };
 

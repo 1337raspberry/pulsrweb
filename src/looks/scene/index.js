@@ -22,5 +22,6 @@ import haar from './haar.js';
 import coldstart from './coldstart.js';
 import nave from './nave.js';
 import minidisc from './minidisc.js';
+import launchbay from './launchbay.js';
 
-export default [none, sea, shore, lagoon, hills, dunes, vapor, moon, snare, motocross, northpole, hellscape, fionnsway, highway, natatorium, plaza, lacquer, haar, coldstart, nave, minidisc];
+export default [none, sea, shore, lagoon, hills, dunes, vapor, moon, snare, motocross, northpole, hellscape, fionnsway, highway, natatorium, plaza, lacquer, haar, coldstart, nave, minidisc, launchbay];
