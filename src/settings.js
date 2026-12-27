@@ -19,7 +19,7 @@ export const FLAT_PRESETS = [
   'lido', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'harmonics', 'polygraph', 'sillyscope',
   'nosta', 'camino', 'struggler', 'lighthole', 'dmg', 'heatgraph', 'mirrorhole', 'fizzy', 'ttyworld', 'bart', 'helltube', 'sub', 'cathode', 'pulse', 'tower', 'bold', 'moshtext', 'spacedots', '3ddvd',
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway', 'sigil',
-  'spaghettify', 'plughole',
+  'spaghettify',
 ];
 export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers', 'minidisc', 'launchbay', 'marshmallow'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -689,11 +689,6 @@ const PRESET_VALUES = {
     ...IMMERSIVE, shape: 'accretion',
     peak: 0.52, rows: 130, speed: 34, span: 1, edgeTaper: 0, spread: 0.6, grain: 0, fov: 46, drift: true,
   },
-  // The same from high over it: the whole of what is remembered, going round and down.
-  plughole: {
-    ...IMMERSIVE, shape: 'accretion',
-    peak: 0.95, rows: 230, speed: 24, span: 1, edgeTaper: 0, spread: 0.9, decay: 0.3, grain: 0, fov: 40,
-  },
 };
 // A preset that is a whole look comes with colours of its own: a palette, and the entry
 // of it to use. Picking the preset picks them; they can be changed afterwards like any other.
@@ -772,7 +767,6 @@ export const PRESET_COLOURS = {
   sigil: { palette: 'rose-pine', colours: 'pine-gold' },
   haar: { palette: 'nord', colours: 'frost' },
   spaghettify: { palette: 'kanagawa', colours: 'violet-pink' },
-  plughole: { palette: 'kanagawa', colours: 'violet-pink' },
   bios: { palette: 'ayu', colours: 'blue-purple' },
   vespers: { palette: 'ayu', colours: 'blue-purple' },
   minidisc: { palette: 'dracula', colours: 'cyan-pink' },
@@ -790,7 +784,6 @@ const SLEEVE = { sleeve: true };
 const OPEN = { sleeve: false, framing: 12.7 };
 const CLOSE = { sleeve: false, framing: 17.7, target: [0, 2.53, -7.05] };
 export const LAYOUTS = {
-  plughole: { ...OPEN, view: { position: [4.2, 28, 21.5], target: [1.4, 0, 1.2] } },
   division: SLEEVE,
   immersive: OPEN,
   closeup: { ...CLOSE, back: 1.17 },
