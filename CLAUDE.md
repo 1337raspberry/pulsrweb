@@ -182,5 +182,5 @@ The tests (vitest, `tests/`) cover only plain arithmetic and data; nothing in th
 
 - Comments say what a thing is and why, in plain words, for readers of an open-source project. Names are plain English too (`along`, `seen`, `behind`), not jargon.
 - Tunable numbers are named constants at the top of the file with a comment giving their unit.
-- The top lines of `README.md`, above "README:", are the owner's own words: leave them as they are.
+- `README.md` is in the owner's own words, odd spellings included: change only a fact that has stopped being true (a count, a key, a system), and the folded control list, which has to match the app.
 - `README.md` is also edited on GitHub's site: `git fetch` before taking local `main` to match origin.
