@@ -227,6 +227,7 @@ test('each key does in the desk what it does in the single window, and clear scr
     'step:1': ['run', 'do:preset next'],
     tap: ['tap'],
     'tap off': ['tapOff'],
+    drop: ['run', 'do:drop'],
     pause: ['pause'],
     'start or stop': ['startOrStop'],
     'next file': ['nextFile'],

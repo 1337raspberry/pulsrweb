@@ -1953,6 +1953,14 @@ function hearBeats() {
   sayTempo('The beat is the music’s own again.');
 }
 
+// A drop set off by hand, in the look that is on and in every pane of the splitclock. A
+// held picture has none: it would come out of nowhere once the picture is let go.
+function setOffDrop() {
+  if (frozen) return;
+  shared.measured.drop();
+  splitclock?.drop();
+}
+
 // ---- control from outside: a controller's pads and knobs, and messages ---------------
 
 const SWITCHES = { blackout: switchBlackout, freeze: switchFreeze, auto: switchAuto, clear: switchClear, splitclock: switchSplitclock };
@@ -1974,6 +1982,7 @@ const DO = {
   splitclock: () => switchSplitclock(),
   tap: () => tapTempo(),
   'tap off': () => hearBeats(),
+  drop: () => setOffDrop(),
 };
 // Where knobs have been turned to since the last frame, by setting. A knob sends a stream
 // of positions; each setting moves once a frame, to the newest.
@@ -2531,7 +2540,7 @@ function start() {
     control: {
       heard, desktop: !!desktop, osc,
       ...(TAKES && { onPortrait: () => switchPortrait(), onTake: () => switchTake(), onTakeStart: startTake, onTakeStop: stopTake }),
-      onClear: () => switchClear(), onBlackout: () => switchBlackout(), onFreeze: () => switchFreeze(),
+      onDrop: () => setOffDrop(), onClear: () => switchClear(), onBlackout: () => switchBlackout(), onFreeze: () => switchFreeze(),
       onConnect: async () => (await connectMidi()) ?? devicesText(), onLearn: learnMidi, onForget: forgetMidi, onOsc: listenOsc, onList: toggleList,
       ...(desktop?.outputOffered && { onOutput: () => switchMode('output') }),
     },
@@ -2632,6 +2641,7 @@ function listenForKeys() {
     splitclock: () => switchSplitclock(),
     tap: tapTempo,
     'tap off': hearBeats,
+    drop: setOffDrop,
     portrait: switchPortrait,
     take: switchTake,
     'take start': startTake,

@@ -1,8 +1,8 @@
 // The desk's show switches and auto: a random look and back, blackout, freeze, auto on and
-// off, tap the tempo and hand the beat back to the music, with the tempo shown; then how
-// auto changes the look, what a random look leaves alone, whether it keeps out of the 3D
-// scenes, and whether it goes further. The choices and their words are the options'
-// (src/ui/panel.js "random + auto"); everything acts on the output page.
+// off, a drop by hand, tap the tempo and hand the beat back to the music, with the tempo
+// shown; then how auto changes the look, what a random look leaves alone, whether it keeps
+// out of the 3D scenes, and whether it goes further. The choices and their words are the
+// options' (src/ui/panel.js "random + auto"); everything acts on the output page.
 import { LOCKS } from '../roll.js';
 import { AUTO_EVERY, AUTO_MODES, AUTO_UNITS } from '../auto.js';
 
@@ -31,6 +31,7 @@ export function createShow({ link }) {
   $('show-back').addEventListener('click', () => link.send('run', 'do:back'));
   $('show-blackout').addEventListener('click', () => link.send('run', 'do:blackout'));
   $('show-freeze').addEventListener('click', () => link.send('run', 'do:freeze'));
+  $('show-drop').addEventListener('click', () => link.send('run', 'do:drop'));
   $('show-auto').addEventListener('click', () => link.send('run', 'do:auto'));
   $('show-tap').addEventListener('click', () => link.send('tap'));
   $('show-tap-off').addEventListener('click', () => link.send('tapOff'));

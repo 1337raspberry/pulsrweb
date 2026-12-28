@@ -169,6 +169,11 @@ export function createSplitclock({ stage, ring, signals, held = () => ({}), carr
     lay();
   }
 
+  // Sets off a drop in every pane, each of which hears the music for itself.
+  function drop() {
+    for (const { view } of shown.values()) view.shared.measured.drop();
+  }
+
   // Starts the mode: the clock alone over black, then the panes, one tick after another.
   function on() {
     if (isOn()) return;
@@ -200,5 +205,5 @@ export function createSplitclock({ stage, ring, signals, held = () => ({}), carr
     director?.reroll();
   }
 
-  return { on, off, isOn, frame, redraw, reroll, panes: () => [...shown.values()].map(({ view, box: at }) => ({ values: view.values, box: at })) };
+  return { on, off, isOn, frame, drop, redraw, reroll, panes: () => [...shown.values()].map(({ view, box: at }) => ({ values: view.values, box: at })) };
 }

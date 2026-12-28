@@ -264,6 +264,29 @@ function quietly(seconds, fps, act) {
   return trace;
 }
 
+test('a drop by hand comes at once, with a kick of its own, whatever is heard and however lately there was one', () => {
+  for (const fps of [30, 60, 144]) {
+    const signals = createSignals(BANDS);
+    const ridge = { raw: new Float32Array(2 * BANDS), p: { span: 0.7, axisCurve: 0.75 } };
+    const step = () => signals.update(ridge, 1 / fps, false);
+    for (let n = 0; n < fps; n++) step();
+    expect(signals.values.drop, `${fps}`).toBe(0);
+    const beats = signals.values.beats;
+    signals.drop();
+    // Nothing until the next frame, then the drop, a beat and a hit in that one frame.
+    expect(signals.values.drop, `${fps}`).toBe(0);
+    step();
+    expect([signals.values.drop, signals.values.beat, signals.values.hit], `${fps}`).toEqual([1, 1, 1]);
+    expect(signals.values.beats, `${fps}`).toBe(beats + 1);
+    // It is one drop, which fades, and another can follow within the gap the music's keep.
+    for (let n = 0; n < fps * 2; n++) step();
+    expect(signals.values.drop, `${fps}`).toBeLessThan(0.3);
+    signals.drop();
+    step();
+    expect(signals.values.drop, `${fps}`).toBe(1);
+  }
+});
+
 test('a tapped tempo beats at its pace, whatever is heard, until the beat is handed back', () => {
   for (const fps of [30, 60, 144]) {
     // Two taps half a second apart, then nothing: 120 beats a minute from the second tap.

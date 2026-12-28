@@ -17,6 +17,7 @@ const LETTERS = {
   x: ['blackout'],
   z: ['freeze'],
   m: ['tap', 'tap off'],
+  h: ['drop'],
   '[': ['slot previous'],
   ']': ['slot next'],
   v: ['view reset'],
@@ -70,7 +71,7 @@ export function arrowsOwned(target) {
 }
 
 // The letters that do not bring the status line back: trying looks one after another,
-// tapping, the splitclock and the bank's steps leave the picture clear.
+// tapping, a drop, the splitclock and the bank's steps leave the picture clear.
 export function QUIET_KEYS(takes) {
-  return takes ? 'rxzmcklw[]' : 'rxzmw[]';
+  return takes ? 'rxzmhcklw[]' : 'rxzmhw[]';
 }

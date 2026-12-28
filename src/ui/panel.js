@@ -271,6 +271,7 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onPutBa
   if (control.onTakeStart) press('start recording', 'records a take now, of the picture and whatever sound is heard, until it is stopped. the K key', () => control.onTakeStart());
   if (control.onTakeStop) press('stop recording', 'stops a take started by hand and saves it. the L key', () => control.onTakeStop());
   if (control.onTake) press('record a take', 'arms a recording: the next sound file opened or dropped is recorded from its start to its end, then saved. the C key, again to cancel', () => control.onTake());
+  if (control.onDrop) press('drop', 'sets off a drop now, as if the bass had just come in. the H key', () => control.onDrop());
   press('clear screen', 'fills the screen and keeps everything else off the picture. shift+F, and esc to leave', () => control.onClear());
   // The buttons that switch something show whether it is on.
   const switches = {

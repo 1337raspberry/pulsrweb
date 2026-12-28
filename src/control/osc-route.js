@@ -16,6 +16,7 @@
 //   /pulsr/clear [0|1]             clear screen (/pulsr/performance, its old name, still works)
 //   /pulsr/splitclock [0|1]
 //   /pulsr/tap                     a tap of the tempo (also /pulsr/tap/off, back to the music's beat)
+//   /pulsr/drop                    a drop now, as if the bass had just come in
 //   /pulsr/set/<setting> <value>   a setting to a value of its own
 //   /pulsr/knob/<setting> <0..1>   a setting to a point along its range
 //   /pulsr/look <text>             a whole look, as "copy look" writes it
@@ -32,7 +33,7 @@ const PRESSES = {
   roll: 'roll', back: 'back', 'view/reset': 'view reset',
   'preset/next': 'preset next', 'preset/previous': 'preset previous',
   'slot/next': 'slot next', 'slot/previous': 'slot previous',
-  tap: 'tap', 'tap/off': 'tap off',
+  tap: 'tap', 'tap/off': 'tap off', drop: 'drop',
 };
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);

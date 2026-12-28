@@ -21,7 +21,7 @@
 //   energy     slow, over seconds: how much is going on (changes, beats, level) against
 //              the most there has been lately; low in a breakdown, rising through a build-up
 //   drop       1 when the bass comes in well over anything it has done for some seconds,
-//              fading over about a second
+//              fading over about a second; or when one is set off by hand (see drop())
 //   silence    1 once nothing has been heard for a moment, 0 as soon as anything is
 //   width      stereo spread: 0 for mono, towards 1 the more the bands are panned apart
 //   clock      seconds that run faster when the music is fuller and stop in silence,
@@ -212,6 +212,8 @@ export function createSignals(bands) {
   let slotFor = 0;
   let heardFor = 0;
   let sinceDrop = DROP_GAP;
+  // A drop set off by hand, waiting to be one on the next frame.
+  let dropped = false;
   let quietFor = 0;
   let change = 0;
   // The band the peak follower holds, and a band that has been beating it.
@@ -298,6 +300,8 @@ export function createSignals(bands) {
       tapped = false;
       struck = Math.max(struck, strike(beat, 1, dt));
     }
+    // A drop in the music lands on a kick, so one by hand brings its own.
+    if (dropped) struck = Math.max(struck, strike(beat, 1, dt));
     const pings = values.pings;
     for (let i = 0; i < 4; i++) pings[i] = Math.min(pings[i] + dt, 99);
     if (struck > 0) {
@@ -308,6 +312,7 @@ export function createSignals(bands) {
     values.beat = beat.pulse;
     values.sinceBeat = beat.since;
     detect(hit, riseAll, dt, values.level >= 0.3);
+    if (dropped) strike(hit, 1, dt);
     values.hit = hit.pulse;
 
     // Brightness: the mean band number, each band weighed by how far it stands above a floor.
@@ -354,9 +359,12 @@ export function createSignals(bands) {
     sinceDrop = Math.min(sinceDrop + dt, 99);
     values.drop *= Math.exp(-dt / 1.2);
     const over = 10 * Math.log10(bassEven / most);
-    if (over > DROP_DB && bassEven > wholeEven && heardFor >= DROP_HEARD && sinceDrop >= DROP_GAP && dt <= MAX_ONSET_DT) {
+    const heardOne = over > DROP_DB && bassEven > wholeEven && heardFor >= DROP_HEARD && sinceDrop >= DROP_GAP && dt <= MAX_ONSET_DT;
+    // One by hand counts for the gap too, so the music's own, a moment later, is not a second.
+    if (dropped || heardOne) {
       values.drop = 1;
       sinceDrop = 0;
+      dropped = false;
     }
 
     if (together > 0) values.width += share(dt, 0.5) * (apart / together - values.width);
@@ -480,6 +488,11 @@ export function createSignals(bands) {
     untilNext = pace;
   }
 
+  // A drop now, by hand, whatever is heard and however lately there was one.
+  function drop() {
+    dropped = true;
+  }
+
   // Beats come from the sound again.
   function listen() {
     pace = 0;
@@ -494,5 +507,5 @@ export function createSignals(bands) {
   // from the sound.
   const cadence = () => (pace > 0 ? { period: pace, next: tapped ? 0 : Math.max(0, untilNext) } : null);
 
-  return { values, update, bands, tap, listen, tempo, cadence };
+  return { values, update, bands, tap, drop, listen, tempo, cadence };
 }

@@ -12,6 +12,7 @@ test('each key gives the action it gives today', () => {
   expect(k('F', { shiftKey: true })).toBe('clear');
   expect(k('m')).toBe('tap');
   expect(k('M', { shiftKey: true })).toBe('tap off');
+  expect(k('h')).toBe('drop');
   expect(k('x')).toBe('blackout');
   expect(k('z')).toBe('freeze');
   expect(k('[')).toBe('slot previous');
@@ -41,8 +42,8 @@ test('flag keys and the quiet letters follow the flags', () => {
   expect(keyAction({ key: 'O', code: '', shiftKey: true }, { output: true })).toBe('output mode');
   expect(keyAction({ key: 'o', code: '', shiftKey: false }, { output: true })).toBe('open files');
   expect(keyAction({ key: 'O', code: '', shiftKey: true }, plain)).toBe('open files');
-  expect(QUIET_KEYS(true)).toBe('rxzmcklw[]');
-  expect(QUIET_KEYS(false)).toBe('rxzmw[]');
+  expect(QUIET_KEYS(true)).toBe('rxzmhcklw[]');
+  expect(QUIET_KEYS(false)).toBe('rxzmhw[]');
 });
 
 test('a key typed into a field is the field\'s', () => {

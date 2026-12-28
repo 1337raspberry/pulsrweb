@@ -22,6 +22,7 @@ export const ACTIONS = {
   splitclock: 'splitclock on/off',
   tap: 'tap tempo',
   'tap off': 'beat from the music',
+  drop: 'drop',
 };
 
 // Names an action went by before, which saved ties and senders may still use.
