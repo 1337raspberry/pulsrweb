@@ -22,7 +22,8 @@ export const FLAT_PRESETS = [
   'spaghettify',
   // The flat pictures.
   'trackwork', 'reticle', 'allotment', 'livery', 'hazard', 'dubplate', 'liquid', 'kerning', 'quorum', 'hexes',
-  'reserve', 'bulkhead', 'flyposted', 'chopped', 'spines',
+  'reserve', 'bump', 'demodisc', 'porpoisus', 'skinned', 'coaster', 'homepage', 'bulkhead', 'flyposted', 'chopped',
+  'smallhours', 'spines',
 ];
 export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers', 'minidisc', 'launchbay', 'marshmallow'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -704,6 +705,22 @@ const PRESET_VALUES = {
   hexes: { ...FLAT_PRINT, shape: 'hexes', filter: 'cel', lineWidth: 1 },
   // Long waves that fall into step as the music fills out, over a clock that counts it down.
   reserve: { ...FLAT_PRINT, shape: 'reserve', filter: 'cel', lineWidth: 1 },
+  // A forum thread whose posts are signed with little pictures of the sound, the largest of
+  // them out of its box.
+  bump: { ...FLAT_PRINT, shape: 'bump', speed: 44, rows: 100 },
+  // The menu of a demo disc: a chrome tunnel in very few pixels, with a ring of small screens.
+  demodisc: { ...FLAT_PRINT, shape: 'demodisc', speed: 36, rows: 100 },
+  // The cover of a dance compilation: a chrome dolphin leaping through hoops of sound, over
+  // glass lettering with the spectrum in it for a liquid.
+  porpoisus: { ...FLAT_PRINT, shape: 'porpoisus', speed: 40, rows: 100 },
+  // A media player in a skin nobody asked for.
+  skinned: { ...PRINT, shape: 'skinned', filter: 'gleam', speed: 60 },
+  // Somebody's home page, under construction: the title is the spectrum, and the foot is on fire.
+  homepage: { ...FLAT_PRINT, shape: 'homepage', speed: 40, rows: 100 },
+  // A music channel on a bedroom television in the middle of the night, which lights the room.
+  smallhours: { ...FLAT_PRINT, shape: 'smallhours', speed: 40, rows: 100 },
+  // Burning a disc on an old home computer, the disc far finer than the desktop it hangs over.
+  coaster: { ...FLAT_PRINT, shape: 'coaster', speed: 40, rows: 100 },
   // The plan of a round shelter whose doors shut as loud moments come by.
   bulkhead: { ...FLAT_PRINT, shape: 'bulkhead' },
   // A black hole with the music for the disk round it: the live row leaps out of the rim, and
@@ -820,7 +837,14 @@ export const PRESET_COLOURS = {
   quorum: { palette: 'print', colours: 'council' },
   hexes: { palette: 'print', colours: 'council' },
   reserve: { palette: 'print', colours: 'council' },
+  bump: { palette: 'print', colours: 'thread' },
+  demodisc: { palette: 'print', colours: 'bootup' },
+  porpoisus: { palette: 'print', colours: 'sunny' },
+  skinned: { palette: 'print', colours: 'afterdark' },
+  coaster: { palette: 'print', colours: 'homely' },
+  homepage: { palette: 'print', colours: 'webring' },
   bulkhead: { palette: 'print', colours: 'shelter' },
+  smallhours: { palette: 'print', colours: 'awake' },
   haar: { palette: 'nord', colours: 'frost' },
   spaghettify: { palette: 'kanagawa', colours: 'violet-pink' },
   bios: { palette: 'ayu', colours: 'blue-purple' },

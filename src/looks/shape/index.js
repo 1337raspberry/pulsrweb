@@ -36,14 +36,21 @@ import kerning from './kerning.js';
 import quorum from './quorum.js';
 import hexes from './hexes.js';
 import reserve from './reserve.js';
+import bump from './bump.js';
+import demodisc from './demodisc.js';
+import porpoisus from './porpoisus.js';
+import skinned from './skinned.js';
+import coaster from './coaster.js';
+import homepage from './homepage.js';
 import bulkhead from './bulkhead.js';
 import flyposted from './flyposted.js';
 import chopped from './chopped.js';
+import smallhours from './smallhours.js';
 import spines from './spines.js';
 
 export default [
   flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing,
   mobius, sandwich, bounce, hallway, bundle, traces, beam, sigil, accretion,
   // The flat pictures, laid on the screen in place of the ridge.
-  trackwork, reticle, allotment, livery, hazard, dubplate, liquid, kerning, quorum, hexes, reserve, bulkhead, flyposted, chopped, spines,
+  trackwork, reticle, allotment, livery, hazard, dubplate, liquid, kerning, quorum, hexes, reserve, bump, demodisc, porpoisus, skinned, coaster, homepage, bulkhead, flyposted, chopped, smallhours, spines,
 ];
