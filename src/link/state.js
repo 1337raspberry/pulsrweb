@@ -6,7 +6,7 @@
 export const LINK_VERSION = 1;
 
 // The parts of the state, each a plain value that can be structured-cloned.
-export const PARTS = ['values', 'bank', 'rolling', 'switches', 'control', 'sound', 'view', 'output'];
+export const PARTS = ['values', 'bank', 'wanted', 'rolling', 'switches', 'control', 'sound', 'view', 'output'];
 
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 

@@ -44,20 +44,21 @@ export function deskColumns() {
   return Object.fromEntries(Object.entries(COLUMNS).map(([column, sections]) => [column, sections.flatMap((s) => s.names)]));
 }
 
-// `link` is the channel to the output page. Returns `{ render(state, changed) }`. The panes
+// `link` is the channel to the output page, and `onPresets()` opens the pictures of the
+// presets. Returns `{ render(state, changed) }`. The panes
 // are built when the page's values first arrive, since a row needs a value to show.
-export function createSettings({ link }) {
+export function createSettings({ link, onPresets }) {
   let built = null;
   return {
     render(state, changed) {
-      if (!changed.has('values') || !state.values) return;
-      built ??= build(link, state.values);
-      built.refresh(state.values);
+      if (!state.values || !(changed.has('values') || changed.has('wanted'))) return;
+      built ??= build(link, state.values, onPresets);
+      built.refresh(state.values, state.wanted?.preset);
     },
   };
 }
 
-function build(link, values) {
+function build(link, values, onPresets) {
   // Tweakpane writes into this copy; changes reach the page only as actions sent to it.
   const model = { ...values };
   // Set while the rows catch up with the page's values, so that does not echo back.
@@ -90,6 +91,14 @@ function build(link, values) {
   const panes = Object.fromEntries(Object.entries(PANE_IN).map(([column, id]) => [column, new Pane({ container: document.getElementById(id) })]));
   const look = copyAndPaste(panes.look, link);
 
+  // The preset's row is a button with its name on it, which opens the pictures of them all.
+  function presetRow(parent) {
+    const s = SETTING.get('preset');
+    const row = parent.addButton({ label: s.label, title: model.preset }).on('click', () => onPresets());
+    explain(row.element, s.help);
+    return row;
+  }
+
   // Each setting's row and the pane or folder it is in, by name; folders by title.
   const rows = new Map();
   const folders = new Map();
@@ -97,7 +106,7 @@ function build(link, values) {
     for (const { title, names } of sections) {
       const parent = title ? panes[column].addFolder({ title, expanded: true }) : panes[column];
       if (title) folders.set(title, parent);
-      for (const name of names) rows.set(name, { parent, binding: bind(parent, SETTING.get(name), undefined, offered(model, name)) });
+      for (const name of names) rows.set(name, { parent, binding: name === 'preset' ? presetRow(parent) : bind(parent, SETTING.get(name), undefined, offered(model, name)) });
     }
   }
   // Builds the row for `name` again in its place, offering `only` (all its own choices if null).
@@ -132,7 +141,8 @@ function build(link, values) {
 
   // The palette the colours list was built for.
   let listed = model.palette;
-  function refresh(next) {
+  // `wanted` is the preset picked and still being made, if there is one.
+  function refresh(next, wanted) {
     refreshing = true;
     try {
       Object.assign(model, next);
@@ -141,6 +151,7 @@ function build(link, values) {
         listed = model.palette;
       }
       showLimits();
+      rows.get('preset').binding.title = wanted ?? model.preset;
       for (const pane of Object.values(panes)) pane.refresh();
     } finally {
       refreshing = false;

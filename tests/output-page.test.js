@@ -93,7 +93,7 @@ function panelArgs(calls = []) {
 
 test('the remote controls have the same keys as the real ones', () => {
   const controls = createRemoteControls({ publisher: fakePublisher(), where, on: {} });
-  expect(Object.keys(controls).sort()).toEqual(['diagnostics', 'inputs', 'intro', 'list', 'makePanel', 'page', 'picker', 'status', 'transport'].sort());
+  expect(Object.keys(controls).sort()).toEqual(['diagnostics', 'inputs', 'intro', 'list', 'looks', 'makePanel', 'page', 'picker', 'status', 'transport'].sort());
 });
 
 test('the remote controls publish what the real ones would show', () => {

@@ -15,7 +15,10 @@ const FOLDERS = ['music reactivity', 'motion', 'shape', 'depth', 'camera', 'lens
 const COPIED_MS = 2000;
 const COLOURS = SETTINGS.find((s) => s.name === 'colours');
 
-export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLook, onWild, lookText, onPasteLook, bank, rolling: rolled, control }) {
+const PRESET = SETTINGS.find((s) => s.name === 'preset');
+
+// `onPresets()` opens the pictures of the presets, and `onStepPreset(by)` steps through them.
+export function createPanel({ values, onChange, onPresets, onStepPreset, onPutBack, onResetView, onCopyLook, onWild, lookText, onPasteLook, bank, rolling: rolled, control }) {
   const container = document.createElement('div');
   container.id = 'controls';
   document.body.append(container);
@@ -70,9 +73,15 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
     select.addEventListener('focus', () => pick(name));
     select.addEventListener('change', () => pick(name));
   }
+  // The pictures of the presets have been opened, so the up and down keys step through those.
+  const pickPresets = () => pick(PRESET.name);
   // Moves the picked list `by` choices on, past any heading and round at either end, as
   // if the choice had been made in it. Gives whether there was a list to move.
   function step(by) {
+    if (picked === PRESET.name) {
+      onStepPreset(by);
+      return true;
+    }
     const select = rowOf(picked)?.querySelector('select');
     if (!select || select.disabled) return false;
     const { options } = select;
@@ -98,8 +107,25 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
     index, only, onChange: changed, onPutBack, isRefreshing: () => refreshing, explain, pickable,
   });
 
+  function presetRow() {
+    const row = pane.addButton({ label: PRESET.label, title: values.preset }).on('click', () => onPresets());
+    row.element.dataset.list = PRESET.name;
+    row.element.classList.toggle('picked', picked === PRESET.name);
+    row.element.addEventListener('pointerdown', () => pick(PRESET.name));
+    explain(row.element, PRESET.help);
+    return row;
+  }
+  // The look picked and still being made, `{ preset, slot }`, or null.
+  let wanted = null;
+  const showPreset = () => { bindings.get(PRESET.name).title = wanted?.preset ?? values.preset; };
+  function showWanted(next) {
+    wanted = next;
+    showPreset();
+  }
+
   const basics = SETTINGS.filter((s) => s.group === 'basic');
-  const bindings = new Map(basics.map((s) => [s.name, bind(pane, s)]));
+  // The preset's row is a button with its name on it, which opens the pictures of them all.
+  const bindings = new Map(basics.map((s) => [s.name, s === PRESET ? presetRow() : bind(pane, s)]));
   // What a look is put together from, one list per slot. Each list offers only what suits the
   // rest of the look; `built` is what each was last built with, null for all of it.
   const look = pane.addFolder({ title: 'look', expanded: true });
@@ -340,6 +366,7 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
         listed = model.palette;
       }
       showLimits();
+      showPreset();
       pane.refresh();
     } finally {
       refreshing = false;
@@ -360,5 +387,5 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
   };
 
   hide();
-  return { show, hide, toggle, refresh, step, showBank, showAuto, showMidi, showLearn, showSwitches };
+  return { show, hide, toggle, refresh, step, pickPresets, showWanted, showBank, showAuto, showMidi, showLearn, showSwitches };
 }

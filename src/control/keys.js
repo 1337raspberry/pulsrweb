@@ -11,6 +11,7 @@ const LETTERS = {
   g: ['colours'],
   r: ['roll', 'back'],
   p: ['options'],
+  e: ['looks'],
   f: ['full screen', 'clear'],
   a: ['auto'],
   x: ['blackout'],
@@ -59,8 +60,9 @@ export function fieldOwns(target) {
   return Boolean(target?.closest?.(FIELD));
 }
 
-// Elements whose arrow keys move them: a list, a menu, and a slider's knob in the options.
-export const ARROWS_OWNED = 'select, menu, .tp-sldv_t';
+// Elements whose arrow keys move them: a list, a menu, a slider's knob in the options, and
+// the pictures of the looks.
+export const ARROWS_OWNED = 'select, menu, .tp-sldv_t, #looks';
 
 // True when the arrow keys belong to the element they were pressed in.
 export function arrowsOwned(target) {

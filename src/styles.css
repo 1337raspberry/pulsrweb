@@ -1,3 +1,4 @@
+@import './ui/looks.css';
 :root {
   --background: #000000; --text: #bbbbbb; --c1: #ffffff; --c2: #ffffff; --c3: #ffffff;
   --mono: "Berkeley Mono", "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
@@ -230,7 +231,7 @@ body.resting[data-view="live"] { cursor: none; }
 body.resting[data-view="live"] #status:not(.hold) { opacity: 0; pointer-events: none; }
 /* Clear screen: the picture and nothing else, whatever the pointer does. */
 body.clearing { cursor: none; }
-body.clearing :is(#status, #tips, #controls, #help, #panel, #inputs, #list) { display: none !important; }
+body.clearing :is(#status, #tips, #controls, #help, #panel, #inputs, #list, #looks) { display: none !important; }
 body.clearing.dropping::after { content: none; }
 /* Portrait: the picture is a phone video's shape, as large as fits the window, and the
    parts a video app covers are shaded over it while a look is being found. */

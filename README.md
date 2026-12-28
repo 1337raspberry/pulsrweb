@@ -12,7 +12,8 @@ pulsr turns whatever you are listening to into a ridge of lines that moves with 
 
 ## Using it
 
-- **P** opens the options. Pick a preset, or put a look together from a shape, line, tint, backdrop, filter and colours.
+- **E** opens the looks: a picture of every preset. pick one to put it on, or keep it in the bank.
+- **P** opens the options. Put a look together from a shape, line, tint, backdrop, filter and colours.
 - **3D scenes** put the ridge in a world (a metal sea, hills, dunes, a tiled floor, the moon, a snare drum, a motocross track, the North Pole, a lava river, a swimming pool at night, black lacquer at dusk, a railway bridge in sea fog, a field of glass towers, a ruined nave, the inside of a minidisc deck, a dock with a giant robot in it and a campfire on a very small planet), with things to drop into it. These can be graphically heavy
 - **R** puts on a random look, and shift+R goes back one. "no 3D worlds" keeps random looks light; "even more random" lets anything go.
 - **A** is auto mode. changes the look by itself, to a random one or to the bank's next slot.
@@ -47,6 +48,7 @@ MIDI and OSC are in the options' control folder. MIDI pads on notes 36 to 51 put
 | `1 to 9, 0` | the bank’s slots one to ten |
 | `shift + 1 to 9, 0` | keeps the look in that slot |
 | `left, right` | the bank’s previous and next slot (also [ and ]) |
+| `E` | the looks: a picture of every preset, to pick from and keep in the bank |
 | `up, down` | the previous and next choice in the list last picked in the options: the presets, until another is picked |
 | `R` | a random look; with shift, back one |
 | `A` | auto on and off |

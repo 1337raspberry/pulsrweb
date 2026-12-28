@@ -1,0 +1,79 @@
+/* The looks: a sheet with a picture of every preset (looks.js), in the page and in the
+   control desk. Where it stands is said here for the page, and in the desk's own styles for
+   the desk. */
+#looks {
+  --edge: color-mix(in srgb, var(--text) 25%, transparent);
+  position: fixed; top: 12px; left: 12px; bottom: 60px; width: min(588px, calc(100vw - 336px));
+  display: flex; flex-direction: column; font-size: 12px; border: 1px solid var(--edge);
+  background: color-mix(in srgb, var(--background) 86%, transparent); backdrop-filter: blur(6px);
+}
+#looks button { padding: 0; border: 0; border-radius: 0; background: none; color: inherit; opacity: 1; }
+#looks header { padding: 10px 14px 8px; border-bottom: 1px solid var(--edge); }
+#looks .top { display: flex; align-items: baseline; gap: 2ch; }
+#looks input {
+  flex: 1; min-width: 0; padding: 3px 8px; border: 0; border-radius: 0; outline: none; appearance: none;
+  font: inherit; color: var(--c1); background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+#looks input:focus { background: color-mix(in srgb, var(--text) 14%, transparent); }
+#looks input::placeholder { color: var(--text); opacity: 0.6; }
+#looks input::-webkit-search-cancel-button { display: none; }
+#looks .link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+#looks .link:is(:hover, :focus-visible) { background: var(--c1); color: var(--background); outline: none; }
+#looks nav { display: flex; gap: 2ch; margin-top: 8px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+#looks nav button:is(:hover, :focus-visible, [aria-current="true"]) { color: var(--c1); text-decoration: underline; text-underline-offset: 3px; outline: none; }
+#looks .shelf { flex: 1; min-height: 0; overflow-y: auto; padding: 0 14px 14px; }
+#looks h3 { margin: 0; padding: 14px 0 6px; font-size: inherit; font-weight: 400; color: var(--c1); }
+#looks .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px 8px; }
+#looks p { grid-column: 1 / -1; opacity: 0.7; }
+#looks .shelf > p { margin-top: 14px; }
+
+#looks .card { position: relative; min-width: 0; }
+#looks .put { display: block; width: 100%; text-align: left; outline: none; }
+#looks .pic {
+  position: relative; display: flex; align-items: flex-end; width: 100%; aspect-ratio: 8 / 5; overflow: hidden;
+  background: color-mix(in srgb, var(--text) 8%, transparent); outline: 1px solid var(--edge); outline-offset: -1px;
+}
+#looks .pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* A look with no picture: its colours, as bars along the foot of its own ground. */
+#looks .pic i { flex: 1; height: 30%; }
+#looks .name { display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#looks .put:is(:hover, :focus-visible) .name, #looks .card[data-on] .name { color: var(--c1); }
+#looks .put:is(:hover, :focus-visible) .pic { outline-color: var(--c1); outline-offset: 0; }
+#looks .card[data-on] .pic { outline: 2px solid var(--c1); outline-offset: 0; }
+#looks .card[data-on] .name::before { content: '> '; }
+#looks .put:disabled { opacity: 0.45; cursor: default; }
+
+/* A look being made: a light runs round its picture's edge until it is on. It is a sheet of
+   colour turned behind the picture, which is drawn a little smaller; a turn is carried on
+   by the browser's compositor while the page itself is busy building the look. */
+#looks .card[data-wanted] .pic { outline: none; background: var(--edge); }
+#looks .card[data-wanted] .pic::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 130%; aspect-ratio: 1; margin: -65% 0 0 -65%;
+  background: conic-gradient(var(--c1) 0 12%, transparent 45% 100%); animation: looks-turn 0.9s linear infinite;
+}
+#looks .card[data-wanted] .pic img { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); }
+#looks .card[data-wanted] .pic i { position: relative; margin-bottom: 3px; }
+#looks .card[data-wanted] .name { color: var(--c1); }
+@keyframes looks-turn { to { transform: rotate(1turn); } }
+
+/* What keeps a look, or the number of the bank's slot it is in. */
+#looks .keep { position: absolute; top: 0; right: 0; padding: 0 5px; font-size: 11px; background: var(--background); opacity: 0; }
+#looks .keep:not(:disabled):is(:hover, :focus-visible) { background: var(--c1); color: var(--background); outline: none; }
+#looks .keep:disabled { cursor: default; }
+#looks .card:is(:hover, :focus-within, [data-slot], [data-kept]) .keep { opacity: 1; }
+@media (hover: none) {
+  #looks .keep { padding: 4px 8px; }
+  #looks .card:not([data-on], [data-slot], [data-kept]) .keep { display: none; }
+  #looks .card[data-on] .keep { opacity: 1; }
+}
+
+/* The nudge runs across the foot of the page, under the sheet. */
+body.looks #tips { display: none; }
+
+/* A window too narrow for the sheet beside the picture has it over the lower part instead,
+   with the options put away while it is up. */
+@media (max-width: 760px) {
+  #looks { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 56vh; border-width: 1px 0 0; z-index: 1; }
+  #looks .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body.looks :is(#controls, #status, #tips) { display: none !important; }
+}

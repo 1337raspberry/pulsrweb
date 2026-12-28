@@ -223,7 +223,7 @@ const capture = createCapture({
 // The output page's controls are stand-ins that publish to the desk, whose actions take the
 // place of their buttons.
 const making = OUTPUT ? (given) => createRemoteControls({ publisher, ...given }) : createControls;
-const { status, intro, inputs, transport, diagnostics, list, picker, page, makePanel } = making({
+const { status, intro, inputs, transport, diagnostics, list, looks, picker, page, makePanel } = making({
   where,
   offer,
   app: appFor(where),
@@ -246,6 +246,19 @@ const { status, intro, inputs, transport, diagnostics, list, picker, page, makeP
       onStop: () => end(),
     },
     list: { where: whereToSend },
+    looks: {
+      onPick: (name) => pick({ preset: name }),
+      onSlot: (n) => pick({ slot: n }),
+      onKeep: keepPreset,
+      onEmpty: removeSlot,
+      onShow(open) {
+        if (open) {
+          list.hide();
+          panel?.pickPresets();
+        }
+        page.flag('looks', open);
+      },
+    },
     picker: { onPicked: (list) => playFiles(list) },
   },
 });
@@ -271,6 +284,7 @@ function setView(view) {
   if (!staged) {
     status.hide();
     setOptions(false);
+    looks.hide();
     switchClear(false);
   }
   // A picture blacked out or held belongs to the music it was held over, except on the
@@ -412,6 +426,18 @@ function toggleOptions() {
   if (clearing || (!onStage() && view !== 'cover')) return;
   if (view === 'live') page.flag('handled', true);
   setOptions(!optionsOpen);
+}
+
+// The looks open wherever the options do.
+function toggleLooks() {
+  if (clearing || (!onStage() && page.view() !== 'cover')) return;
+  looks.toggle();
+}
+
+// The control list and the looks stand in the same place, so opening one closes the other.
+function toggleList() {
+  looks.hide();
+  list.toggle();
 }
 
 // `payload` is what the source plays where it plays something of the visitor's: their files,
@@ -599,14 +625,15 @@ function putBack(name) {
 }
 
 // The one way a setting changes: from the panel, a key or the link. A change of preset
-// leaves the settings named in `kept` as they are. In a scene, a shape, line, backdrop or
+// leaves the settings named in `kept` as they are, and with `again` the preset that is on
+// is put on afresh, as it comes. In a scene, a shape, line, backdrop or
 // filter it does not take becomes the first it does.
-function set(name, value, kept = NOTHING) {
+function set(name, value, kept = NOTHING, again = false) {
   const list = allowed(values, name);
   if (list?.length && !list.includes(value)) value = list[0];
   let newPreset = false;
   if (name === 'preset') {
-    const changed = values.preset !== value;
+    const changed = again || values.preset !== value;
     newPreset = changed;
     values.preset = value;
     if (changed) {
@@ -654,6 +681,23 @@ function set(name, value, kept = NOTHING) {
   if (own) stage.setView(own);
   applyValues();
   if (panel) panel.refresh();
+  looks.showPreset(values.preset);
+}
+
+// A setting changed by hand, by a controller or by a message. It changes at once, and again
+// once a look that is still being made is on, which would otherwise put it back to its own.
+// A preset asked for here comes from a controller or a message, and goes on at once.
+function setByHand(name, value) {
+  if (name === 'preset') {
+    if (value !== values.preset) putAtOnce({ preset: value });
+    else dropWanted();
+    return;
+  }
+  if (wanted) {
+    wanted.changed.delete(name);
+    wanted.changed.set(name, value);
+  }
+  set(name, value);
 }
 
 // The view the preset that is on brings, while its own shape is on, or null.
@@ -1020,15 +1064,35 @@ function dropAhead() {
   else letGo(made.parts);
 }
 
+// Whether the look `of` stands on a light background: it may be built differently for one.
+function lightUnder(of) {
+  const { background } = findGradient(findPalette(of.palette), of.colours);
+  return lightOf(shared.background.value.clone().set(background));
+}
+
+// Every setting as putting on `look`, read from a slot, will leave it.
+function afterLook(look) {
+  const base = defaults(look.values.preset, look.values.palette);
+  const after = { ...values };
+  for (const s of SETTINGS) if (!STICKY.has(s.name)) after[s.name] = s.name in look.values ? look.values[s.name] : base[s.name];
+  return after;
+}
+
+// Every setting as putting on the preset `name` will leave it.
+function afterPreset(name) {
+  const base = defaults(name, PRESET_COLOURS[name]?.palette ?? values.palette);
+  const after = { ...values };
+  for (const s of SETTINGS) if (!s.sticky && (!COLOUR.has(s.name) || PRESET_COLOURS[name])) after[s.name] = base[s.name];
+  return { ...after, preset: name };
+}
+
 // Makes the look that `given` describes (every setting as it will be) and starts
 // compiling it. `plan` is the change it is made for. Entries it needs that are not here
 // are fetched first, and the change waits for them as it waits for the compiling.
 function makeAhead(plan, given) {
   // As set() will leave them: in a scene, only what it takes.
   const after = fitted(given);
-  const gradient = findGradient(findPalette(after.palette), after.colours);
-  // A look may be built differently for a light background and a dark one.
-  const light = lightOf(shared.background.value.clone().set(gradient.background));
+  const light = lightUnder(after);
   const made = { plan, key: lookKey(after, light), parts: null, ready: false, busy: false, dropped: false };
   ahead = made;
   const wanted = entriesFor(after);
@@ -1118,15 +1182,94 @@ function planAhead() {
     const kept = n && n !== slotOn ? bank.get(n) : null;
     const look = kept && readLook(kept.look);
     if (!look) return;
-    // Every setting as loading the slot will leave it.
-    const base = defaults(look.values.preset, look.values.palette);
-    const after = { ...values };
-    for (const s of SETTINGS) if (!STICKY.has(s.name)) after[s.name] = s.name in look.values ? look.values[s.name] : base[s.name];
-    makeAhead({ slot: n }, after);
+    makeAhead({ slot: n }, afterLook(look));
     return;
   }
   const rolled = pickRoll();
   makeAhead({ rolled, wild }, { ...values, ...Object.fromEntries(rolled.names.map((name) => [name, rolled.next[name]])) });
+}
+
+// ---- a look picked by hand ------------------------------------------------------------
+
+// A preset or a slot picked by hand in the single window is made ahead too, and the look that
+// is on is drawn until it is ready. One asked for by a controller or a message, or from the
+// desk, goes on at once: those are played in time with the music, with looks that have been
+// opened before. `wanted` is the one waiting: `{ preset }` or `{ slot }` as it was
+// picked, `after`, every setting as it will leave them, `changed`, the settings changed by
+// hand meanwhile, `since`, when it was picked, and `tries`, how often it has been made.
+let wanted = null;
+// How often a look given up for another reason is made again before it is built as it is put on.
+const MOST_TRIES = 2;
+// How long a look may take to be made, in ms, before it is put on all the same.
+const MOST_WAIT_MS = 20000;
+
+// A look is only made ahead while frames are drawn for it, and never on the output page.
+const canWait = () => !OUTPUT && Boolean(stage) && !frozen && !splitclock.isOn();
+
+// Puts on the preset or the slot in `asked`, once it is made. A later pick takes its place.
+function pick(asked) {
+  if (wanted && wanted.preset === asked.preset && wanted.slot === asked.slot) return;
+  const look = asked.slot ? readLook(bank.get(asked.slot)?.look) : null;
+  // A slot with nothing to put on is said to have nothing.
+  const after = asked.slot ? look && afterLook(look) : afterPreset(asked.preset);
+  const same = after && lookKey(fitted(after), lightUnder(after)) === lookKey(values, shared.light.value);
+  if (!after || same || !canWait()) {
+    putAtOnce(asked);
+    return;
+  }
+  wanted = { ...asked, after, changed: new Map(), since: performance.now(), tries: 0 };
+  showWanted();
+}
+
+// Puts on the preset or the slot in `asked` now, in place of any still being made.
+function putAtOnce(asked) {
+  dropWanted();
+  putPicked(asked);
+}
+
+function putPicked({ preset, slot, changed = [] }) {
+  if (slot) loadSlot(slot);
+  else {
+    remember();
+    set('preset', preset, NOTHING, true);
+    autoTimer.reset();
+  }
+  for (const [name, value] of changed) set(name, value);
+}
+
+// Once a frame: makes the look that is wanted, and puts it on when it is ready.
+function stepWanted() {
+  if (!wanted) return;
+  const mine = ahead?.plan.wanted === wanted;
+  if (canWait() && performance.now() - wanted.since < MOST_WAIT_MS) {
+    if (mine && ahead.busy) return;
+    if (!mine && wanted.tries < MOST_TRIES) {
+      // What was being made for another change is given up, and seen off first.
+      if (ahead) dropAhead();
+      if (preparing) return;
+      wanted.tries += 1;
+      makeAhead({ wanted }, wanted.after);
+      return;
+    }
+  }
+  const picked = wanted;
+  wanted = null;
+  if (mine) ahead.due = true;
+  showWanted();
+  putPicked(picked);
+}
+
+// Gives up the look that is wanted: another has been put on.
+function dropWanted() {
+  if (!wanted) return;
+  wanted = null;
+  showWanted();
+}
+
+function showWanted() {
+  const now = wanted && { preset: wanted.preset ?? null, slot: wanted.slot ?? 0 };
+  panel?.showWanted(now);
+  looks.showWanted(now);
 }
 
 // The palette's colours as the look's parts see them. An entry's `frame` may move them
@@ -1166,14 +1309,15 @@ function applyPalette() {
 // The palette after the one in use, in the order the list has them.
 function nextPalette() {
   const { choices } = SETTING.get('palette');
-  set('palette', choices[(choices.indexOf(findPalette(values.palette).name) + 1) % choices.length]);
+  setByHand('palette', choices[(choices.indexOf(findPalette(values.palette).name) + 1) % choices.length]);
 }
 
-// The preset `by` places along the list from the one in use, coming round at either end.
-function stepPreset(by) {
+// The preset `by` places along the list from the one in use, or from the one still being
+// made, coming round at either end. `put` is how it is put on.
+function stepPreset(by, put = pick) {
   const { choices } = SETTING.get('preset');
-  const i = Math.max(choices.indexOf(values.preset), 0);
-  set('preset', choices[(i + by + choices.length) % choices.length]);
+  const i = Math.max(choices.indexOf(wanted?.preset ?? values.preset), 0);
+  put({ preset: choices[(i + by + choices.length) % choices.length] });
 }
 
 function nextColours() {
@@ -1213,6 +1357,7 @@ function setLock(name, on) {
 
 // Keeps the look and the view as they are now, for Shift+R to go back to.
 function remember() {
+  dropWanted();
   passed.push({ values: { ...values }, view: stage.getView() });
   if (passed.length > MOST_PASSED) passed.shift();
 }
@@ -1256,6 +1401,7 @@ function rollLook() {
 function unrollLook() {
   const before = passed.pop();
   if (!before) return;
+  dropWanted();
   set('preset', before.values.preset, EVERYTHING);
   for (const s of SETTINGS) if (values[s.name] !== before.values[s.name]) set(s.name, before.values[s.name]);
   keepBrought();
@@ -1381,7 +1527,12 @@ let slotOn = 0;
 // Writes the bank down and shows it as it is now.
 function keepBank() {
   prefs.set('bank', bank.slots());
+  showBank();
+}
+
+function showBank() {
   panel?.showBank(bank.slots(), slotOn);
+  looks.showBank(bank.slots(), slotOn);
 }
 
 // Puts on the look in slot `n`, keeping the one it replaces for Shift+R.
@@ -1393,7 +1544,7 @@ function loadSlot(n) {
     // through the bank goes on past it.
     if (kept) {
       slotOn = n;
-      panel?.showBank(bank.slots(), slotOn);
+      showBank();
     }
     notify(kept ? `Slot ${n} holds a look this version cannot put on` : `Slot ${n} is empty`);
     return;
@@ -1405,7 +1556,7 @@ function loadSlot(n) {
   if (!look.view) toFront();
   slotOn = n;
   autoTimer.reset();
-  panel?.showBank(bank.slots(), slotOn);
+  showBank();
 }
 
 // Keeps the current look in slot `n`, over whatever was there.
@@ -1424,6 +1575,14 @@ function saveNew() {
   notify(n ? `Kept in slot ${n}` : 'The bank is full');
 }
 
+// Keeps the preset `name` as it comes in the first empty slot, whatever is on.
+function keepPreset(name) {
+  if (!SETTING.get('preset').choices.includes(name)) return;
+  const n = bank.add(`preset=${name}`, name);
+  if (n) keepBank();
+  notify(n ? `Kept in slot ${n}` : 'The bank is full');
+}
+
 function removeSlot(n) {
   if (!bank.remove(n)) return;
   if (slotOn === n) slotOn = 0;
@@ -1434,10 +1593,11 @@ function renameSlot(n, name) {
   if (bank.rename(n, name)) keepBank();
 }
 
-// The filled slot `by` places along from the one that is on.
-function stepSlot(by) {
-  const n = bank.step(slotOn, by);
-  if (n) loadSlot(n);
+// The filled slot `by` places along from the one that is on, or that is still being made.
+// `put` is how it is put on.
+function stepSlot(by, put = pick) {
+  const n = bank.step(wanted?.slot || slotOn, by);
+  if (n) put({ slot: n });
   else notify('The bank is empty: shift+1 keeps this look in slot 1');
 }
 
@@ -1550,6 +1710,7 @@ function switchClear(on = !clearing) {
   stayAwake(on);
   if (on) {
     setOptions(false);
+    looks.hide();
     inputs.close();
     if (!document.fullscreenElement) {
       filledScreen = true;
@@ -1801,10 +1962,10 @@ const DO = {
   back: () => unrollLook(),
   palette: () => nextPalette(),
   colours: () => nextColours(),
-  'preset next': () => stepPreset(1),
-  'preset previous': () => stepPreset(-1),
-  'slot next': () => stepSlot(1),
-  'slot previous': () => stepSlot(-1),
+  'preset next': () => stepPreset(1, putAtOnce),
+  'preset previous': () => stepPreset(-1, putAtOnce),
+  'slot next': () => stepSlot(1, putAtOnce),
+  'slot previous': () => stepSlot(-1, putAtOnce),
   'view reset': () => toFront(),
   blackout: () => switchBlackout(),
   freeze: () => switchFreeze(),
@@ -1831,7 +1992,7 @@ function applyTurned() {
   for (const [name, amount] of turned) {
     const s = SETTING.get(name);
     const value = valueAt(s, amount, s.choicesFor?.(values.palette) ?? offered(values, name) ?? undefined);
-    if (value !== values[name]) set(name, value);
+    if (value !== values[name]) setByHand(name, value);
   }
   turned.clear();
 }
@@ -1839,10 +2000,11 @@ function applyTurned() {
 // A press on a setting: a switch goes over, and a list moves to its next choice.
 function nudge(name) {
   const s = SETTING.get(name);
-  if (s.kind === 'boolean') set(name, !values[name]);
+  if (name === 'preset') stepPreset(1, putAtOnce);
+  else if (s.kind === 'boolean') setByHand(name, !values[name]);
   else if (s.kind === 'choice') {
     const choices = offered(values, name) ?? s.choices ?? s.choicesFor(values.palette);
-    set(name, choices[(choices.indexOf(values[name]) + 1) % choices.length]);
+    setByHand(name, choices[(choices.indexOf(values[name]) + 1) % choices.length]);
   }
 }
 
@@ -1851,11 +2013,11 @@ function setTo(name, value) {
   const s = SETTING.get(name);
   if (!s) return;
   if (s.kind === 'number') {
-    if (typeof value === 'number' && Number.isFinite(value)) set(name, Math.min(s.max, Math.max(s.min, value)));
+    if (typeof value === 'number' && Number.isFinite(value)) setByHand(name, Math.min(s.max, Math.max(s.min, value)));
   } else if (s.kind === 'boolean') {
-    set(name, value === true || value === 'true' || (typeof value === 'number' && value >= 0.5));
+    setByHand(name, value === true || value === 'true' || (typeof value === 'number' && value >= 0.5));
   } else if ((s.choices ?? s.choicesFor(values.palette)).includes(value)) {
-    set(name, value);
+    setByHand(name, value);
   }
 }
 
@@ -2078,6 +2240,7 @@ function frame(stamp) {
   // What the ridge reads, if it moves at all; the splitclock's panes read the same.
   const source = held ? null : made ? demo : idle ? quiet : ring;
   if (source) ridge.advance(stamp / 1000, source);
+  stepWanted();
   // A new look is put on once its entries are here; until then the one that is on is drawn.
   const due = (staleLook || staleFilters) && arrived();
   // A new look starts at full resolution, whatever the last one needed.
@@ -2097,8 +2260,11 @@ function frame(stamp) {
   const seconds = stamp / 1000;
   const sounding = made ? !held : !idle && stamp - heardAt <= PAUSE_AFTER_MS;
   const dt = shared.update(ridge, seconds, sounding);
-  // Behind the splitclock the look that is on is not shown, and is not changed by itself.
-  if (auto.mode !== 'off' && !splitclock.isOn() && autoCountsIn({ output: OUTPUT, view: page.view() })) {
+  // Behind the splitclock the look that is on is not shown, and is not changed by itself. Nor
+  // is it while a look picked by hand is being made.
+  if (wanted) {
+    // Its turn starts once it is on.
+  } else if (auto.mode !== 'off' && !splitclock.isOn() && autoCountsIn({ output: OUTPUT, view: page.view() })) {
     // A change that is due waits for the look being made for it.
     if (autoTimer.tick({ ...auto, dt, beats: shared.signals.beats.value, heard: sounding, ready: !ahead || !ahead.busy })) autoStep();
     else if (!ahead && !preparing && autoTimer.soon(auto)) planAhead();
@@ -2212,6 +2378,9 @@ function linkDesk(opening) {
     tapOff: () => hearBeats(),
     switch: (name, on) => Object.hasOwn(SWITCHES, name) && SWITCHES[name](on),
     diagnostics: () => diagnostics.toggle(),
+    pickPreset: (name) => SETTING.get('preset').choices.includes(name) && pick({ preset: name }),
+    pickSlot: (n) => pick({ slot: n }),
+    keepPreset,
   });
   // A new channel comes whenever either page loads again. The old one is let go, and the
   // desk asks for the whole state on the new one.
@@ -2355,19 +2524,20 @@ function start() {
   stage.controls.enabled = onStage();
   applyPalette();
   panel = makePanel({
-    values, onChange: set, onPutBack: putBack, onResetView: () => toFront(), onCopyLook: copyLook, onWild: (on) => { wild = on; dropAhead(); },
+    values, onChange: setByHand, onPresets: toggleLooks, onStepPreset: stepPreset, onPutBack: putBack, onResetView: () => toFront(), onCopyLook: copyLook, onWild: (on) => { wild = on; dropAhead(); },
     lookText, onPasteLook: pasteLook,
-    bank: { onLoad: loadSlot, onSave: saveSlot, onNew: saveNew, onRemove: removeSlot, onRename: renameSlot, onExport: exportBank, onImport: importBank },
+    bank: { onLoad: (n) => pick({ slot: n }), onSave: saveSlot, onNew: saveNew, onRemove: removeSlot, onRename: renameSlot, onExport: exportBank, onImport: importBank },
     rolling: { locked, onLock: setLock, flat, onFlat: setFlat, auto, onAuto: setAuto },
     control: {
       heard, desktop: !!desktop, osc,
       ...(TAKES && { onPortrait: () => switchPortrait(), onTake: () => switchTake(), onTakeStart: startTake, onTakeStop: stopTake }),
       onClear: () => switchClear(), onBlackout: () => switchBlackout(), onFreeze: () => switchFreeze(),
-      onConnect: async () => (await connectMidi()) ?? devicesText(), onLearn: learnMidi, onForget: forgetMidi, onOsc: listenOsc, onList: () => list.toggle(),
+      onConnect: async () => (await connectMidi()) ?? devicesText(), onLearn: learnMidi, onForget: forgetMidi, onOsc: listenOsc, onList: toggleList,
       ...(desktop?.outputOffered && { onOutput: () => switchMode('output') }),
     },
   });
-  panel.showBank(bank.slots(), slotOn);
+  showBank();
+  looks.showPreset(values.preset);
   if (TAKES) {
     // Kept as a plain switch for portrait before there was sideways.
     const kept = prefs.get('frame', prefs.get('portrait', false) ? 'portrait' : 'off');
@@ -2396,6 +2566,7 @@ function start() {
   status.addKey('t', 'palette', nextPalette);
   status.addKey('g', 'colours', nextColours);
   status.addKey('r', 'random', rollLook).tip('a look at random. shift+R goes back to the one before');
+  status.addKey('e', 'looks', toggleLooks).tip('a picture of every look, to pick from');
   status.addKey('v', 'reset view', () => toFront());
   status.addKey('f', 'full screen', fullScreen);
   pauseKey = status.addKey('q', 'pause on silence', togglePause);
@@ -2452,6 +2623,7 @@ function listenForKeys() {
     back: unrollLook,
     'save roll': saveRoll,
     options: toggleOptions,
+    looks: toggleLooks,
     'full screen': fullScreen,
     clear: switchClear,
     auto: switchAuto,
@@ -2476,7 +2648,7 @@ function listenForKeys() {
     'previous file': () => capture.previousFile(),
     input: chooseInput,
     'output mode': () => switchMode('output'),
-    slot: loadSlot,
+    slot: (n) => pick({ slot: n }),
     keep: saveSlot,
     step: (direction) => panel?.step(direction),
   };
@@ -2513,12 +2685,15 @@ function listenForKeys() {
     if (!stepping && !banking && !slot && !QUIET_KEYS(TAKES, INSPECT).includes(key)) status.stir();
     if (event.key === 'Escape' && page.view() === 'intro') toCover();
     if (event.key === 'Escape') switchClear(false);
-    if (event.key === 'Escape') list.hide();
+    if (event.key === 'Escape') {
+      list.hide();
+      looks.hide();
+    }
     // While clearing, the keys that would put something over the picture do nothing.
-    if (clearing && 'pdio'.includes(key)) return;
+    if (clearing && 'pdioe'.includes(key)) return;
     // A hotkey on a focused list replaces the list's own jump to a matching entry: a number
     // key would otherwise put on a slot and then jump the list to an entry such as 4am.
-    if ((slot || (key.length === 1 && `${TAKES ? 'tgrpfvdsqonibaxzmckl[]' : 'tgrpfvdsqonibaxzm[]'}${SAVING ? 'y' : ''}`.includes(key))) && event.target instanceof HTMLSelectElement) {
+    if ((slot || (key.length === 1 && `${TAKES ? 'tgrpfvdsqonibaxzmeckl[]' : 'tgrpfvdsqonibaxzme[]'}${SAVING ? 'y' : ''}`.includes(key))) && event.target instanceof HTMLSelectElement) {
       event.preventDefault();
       event.target.blur();
     }

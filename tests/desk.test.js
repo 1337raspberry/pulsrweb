@@ -203,7 +203,7 @@ function fakeDesk() {
   const sent = [];
   const done = [];
   const desk = { sent, done, send: (...args) => sent.push(args) };
-  for (const hook of ['options', 'openFiles', 'input', 'escape', 'seekBy', 'single']) desk[hook] = (...args) => done.push([hook, ...args]);
+  for (const hook of ['options', 'looks', 'openFiles', 'input', 'escape', 'seekBy', 'single']) desk[hook] = (...args) => done.push([hook, ...args]);
   return desk;
 }
 
@@ -245,7 +245,7 @@ test('each key does in the desk what it does in the single window, and clear scr
     expect(desk.sent, String(action)).toEqual([]);
     expect(desk.done, String(action)).toEqual([]);
   }
-  for (const [action, hook] of [['options', 'options'], ['open files', 'openFiles'], ['input', 'input'], ['output mode', 'single']]) {
+  for (const [action, hook] of [['options', 'options'], ['looks', 'looks'], ['open files', 'openFiles'], ['input', 'input'], ['output mode', 'single']]) {
     const desk = fakeDesk();
     expect(deskKey(action, desk)).toBe(true);
     expect(desk.done).toEqual([[hook]]);

@@ -22,6 +22,7 @@ import { createShow } from './show.js';
 import { createControl } from './control.js';
 import { createPads } from './pads.js';
 import { createSettings } from './settings.js';
+import { createDeskLooks } from './looks.js';
 import { deskKeydown } from './keys.js';
 import { readDeskPrefs, writeDeskPrefs } from './prefs.js';
 
@@ -66,7 +67,8 @@ function start() {
   const context = { link, desktop, sender, prefs };
   const preview = createPreview(context);
   const control = createControl(context);
-  const columns = [notices, createSound(context), createOutput(context), createShow(context), control, createPads(context), createSettings(context)];
+  const looks = createDeskLooks(context);
+  const columns = [notices, createSound(context), createOutput(context), createShow(context), control, createPads(context), createSettings({ ...context, onPresets: looks.toggle }), looks];
 
   // The state loop: changes are gathered as they arrive and shown once a frame.
   let changed = new Set();
@@ -97,11 +99,11 @@ function start() {
   desktop.onProjectorKey?.((press) => pressKey(press));
 
   keepScroll(prefs);
-  takeKeys(link, control.list);
+  takeKeys(link, control.list, looks);
 }
 
 // What the desk's keys do that is the desk's own, for deskKeydown (keys.js).
-function deskHooks(link, list) {
+function deskHooks(link, list, looks) {
   return {
     send: (...args) => link.send(...args),
     // The look's own column stands in for the single window's options.
@@ -122,7 +124,11 @@ function deskHooks(link, list) {
         // A list that cannot be opened without a press of its own stays focused, for the arrows.
       }
     },
-    escape: () => list.hide(),
+    looks: () => looks.toggle(),
+    escape() {
+      list.hide();
+      looks.hide();
+    },
     single: () => desktop.switchMode({ mode: 'single' }),
     seekBy(seconds) {
       const sound = link.state.sound;
@@ -135,8 +141,8 @@ function deskHooks(link, list) {
 
 // The desk takes the keys; the output page gets none of its own. A key typed into a field is
 // the field's, and anything else does what it does in the single window.
-function takeKeys(link, list) {
-  const hooks = deskHooks(link, list);
+function takeKeys(link, list, looks) {
+  const hooks = deskHooks(link, list, looks);
   window.addEventListener('keydown', (event) => {
     if (!deskKeydown(event, hooks)) return;
     event.preventDefault();

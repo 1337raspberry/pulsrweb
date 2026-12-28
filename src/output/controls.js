@@ -7,6 +7,7 @@
 // - `view`: 'waiting', 'live' or 'stopped';
 // - `values`: every setting by name;
 // - `bank`: { slots, on }, the bank's filled slots and the slot that is on (0 for none);
+// - `wanted`: { preset, slot }, the look picked and still being made, or null;
 // - `rolling`: { locked, flat, wild, auto }, what a random look leaves alone, whether it
 //   keeps out of 3D scenes and goes further, and how the look changes by itself;
 // - `switches`: { blackout, freeze };
@@ -155,8 +156,9 @@ export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
     },
   };
 
-  // The control list and the file chooser belong to the desk.
+  // The control list, the looks and the file chooser belong to the desk.
   const list = { show() {}, hide() {}, toggle() {}, refresh() {} };
+  const looks = { show() {}, hide() {}, toggle() {}, showPreset() {}, showBank() {}, showWanted() {} };
   const picker = { open() {} };
 
   // The view is published; the flags that show or hide controls are kept, and the one the
@@ -242,8 +244,10 @@ export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
       hide() {},
       toggle() {},
       step() {},
+      pickPresets() {},
       refresh: () => publish('values', { ...args.values }),
       showBank: (slots, on) => publish('bank', { slots, on }),
+      showWanted: (wanted) => publish('wanted', wanted),
       showAuto: (auto) => showRolling({ auto: { ...auto } }),
       showMidi: (text) => control({ midi: text }),
       showLearn: (text) => control({ learn: text }),
@@ -254,8 +258,9 @@ export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
     // As the options show them when they are made.
     panel.refresh();
     panel.showSwitches({});
+    panel.showWanted(null);
     return panel;
   }
 
-  return { status, intro, inputs, transport, diagnostics, list, picker, page, makePanel };
+  return { status, intro, inputs, transport, diagnostics, list, looks, picker, page, makePanel };
 }
