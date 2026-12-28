@@ -220,6 +220,13 @@ const IMMERSIVE = {
   peak: 0.6, speed: 30, rows: 51, lineWidth: 1.25, noise: 0, span: 1,
   spacing: 0.38, depthScale: 0.39, fadeCurve: 0.75, alpha: 0.85, tilt: 18,
 };
+// What the flat pictures share (print/print.js): every band as it is heard, with nothing
+// smoothed, evened out or roughened. Each group below says what it has otherwise.
+const FLAT = { ...IMMERSIVE, spread: 0, smooth: 0, grain: 0, noise: 0, edgeTaper: 0, attack: 1 };
+const PRINTED = { ...FLAT, axisCurve: 1, decay: 0.2, fov: 34 };
+const FLAT_PRINT = { ...FLAT, speed: 60, rows: 120, decay: 0.16 };
+const PRINT = { ...FLAT, rows: 78, axisCurve: 1, decay: 0.16, lineWidth: 1, fov: 34 };
+const LABELS = { ...FLAT, peak: 0.6, rows: 60, decay: 0.16, lineWidth: 1, fov: 34 };
 const CLOSEUP = { ...IMMERSIVE, tilt: 5, fov: 75 };
 const SHEET = { ...IMMERSIVE, tilt: 2, flow: 'towards live', trench: 0.25, rows: 100, speed: 50 };
 // The lagoon's sea, whatever it is drawn in: broad swells, running away slowly enough to be

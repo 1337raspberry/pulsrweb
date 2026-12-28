@@ -45,7 +45,9 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - Anything a look draws has to be in the `group` it returns, because looks are built and compiled ahead (`makeAhead`, `stage.prepare`) and anything outside the group compiles on first sight and hitches.
 - A look being rehearsed ahead must not disturb what the look that is on shows.
 - An entry that keeps state at module level goes in `PANEL_LEFT_OUT` (roll.js), because the splitclock (`src/splitclock/`) draws several looks at once and two copies would share that state; a roll test finds one that is missing.
-- A shape that draws in place of the ridge (`sigil`, `accretion`) goes in `KEPT_OUT` (roll.js), because a rolled line or tint has nothing to draw on there and the roll comes out as the same picture again.
+- A shape that draws in place of the ridge says `ridge: false`, and rolls keep out of it (`KEPT_OUT` in roll.js reads that from the manifest), because a rolled line or tint has nothing to draw on there and the roll comes out as the same picture again.
+- What the flat pictures use goes in `src/looks/print/`, not `lib/`, because everything in `lib/` is sent with the page, while `print/` comes only with the first flat picture opened (`vite.config.js`). `src/looks/entries.js` leaves both folders out by name, because it takes every other one for a slot.
+- A look's own wording for a shared label (`src/looks/print/decals.js`) goes in `says` on its entry, because every look with that label draws it from the same place.
 - What a look needs worked out from its settings goes in `src/scene/look-setup.js`, not `main.js`, because the page's own look and the splitclock's panes both use it and must agree.
 - The renderer compiles one look ahead at a time, and only while the view it is for is drawn each frame, so turning the splitclock on calls `stage.stopPreparing()`: a page look left half made would hold up every pane.
 - Every look is written for both a dark and a light background (`light` uniform; the light version is usually ink on paper), and a change of lightness rebuilds the look.

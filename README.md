@@ -117,7 +117,7 @@ Numbers can be whole or decimal. Names are sent as text.
 | setting | in the options | takes |
 | --- | --- | --- |
 | `preset` | visual preset | division, 3ddvd, 4am, bart, blip, bold, borealis, bside, camino, cathode, diorama, dmg, elevate, fizzy, flashy, floob, funnies, harmonics, heatgraph, helltube, highway, lido, lighthole, lightspeed, llama, magma, mirrorhole, moshtext, nosta, obi, og, openlate, p100, polygraph, pulse, redpill, runner, saver, sigil, sillyscope, snowday, spacecam, spacedots, spaghettify, struggler, sub, sumi, tower, tspin, ttyl, ttyworld, vlookup, walldots, woims, bathtime, bios, bliss, clearwater, dunes, fionnsway, glowtide, haar, hellscape, hokusai, lacquer, lagoon, launchbay, marshmallow, minidisc, moon, motocross, nightswim, northpole, plaza, shore, snare, vapor, vespers |
-| `palette` | palette | ayu, catppuccin, dracula, everforest, gotham, greyscale, gruvbox, kanagawa, nord, one-dark, rose-pine, solarized, tokyo-night |
+| `palette` | palette | ayu, catppuccin, dracula, everforest, gotham, greyscale, gruvbox, kanagawa, nord, one-dark, print, rose-pine, solarized, tokyo-night |
 | `colours` | colours | a name from the colours list of the palette that is on |
 | `scene` | 3d scene | none, campsite, coldstart, dunes, fionnsway, haar, hellscape, highway, hills, lacquer, lagoon, launchbay, minidisc, moon, motocross, natatorium, nave, northpole, plaza, sea, shore, snare, vapor |
 | `shape` | shape | accretion, barrel, beam, bounce, bundle, canyon, drum, flat, galaxy, hallway, joyride, marble, meander, mobius, plumbing, puddle, radar, rollup, sandwich, sigil, smallworld, totem, traces, twirl, vinyl, wormhole |

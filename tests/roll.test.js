@@ -4,13 +4,16 @@ import { BARE_WITHOUT_SCENE, FINISHES, PANEL_LEFT_OUT, ROLLED, ROLLED_WILD, ROLL
 import { OBJECTS, PRESET_COLOURS, SCENE_LINES, SETTINGS, UNLISTED, defaults, fitted } from '../src/settings.js';
 import { SLOTS } from '../src/looks/index.js';
 import { PALETTES, findGradient, findPalette, isLight } from '../src/palettes.js';
-import { listedAs } from '../src/looks/manifest.js';
+import { LISTED, listedAs } from '../src/looks/manifest.js';
 import { distanceFor, poseToPosition, roamedPose } from '../src/scene/view-math.js';
 
 // The presets that a roll into some scenes starts from, in place of a plain one, and what it
 // leaves as that preset has it.
 const STAGED_BY = { shore: 'shore', minidisc: 'minidisc', coldstart: 'bios', campsite: 'marshmallow', nave: 'vespers' };
 const keptIn = (scene) => (scene === 'shore' ? ['rows', 'spacing'] : ['rows', 'spacing', 'span']);
+
+// The shapes that draw in place of the ridge, which no roll lands on.
+const IN_PLACE = LISTED.shape.filter((entry) => entry.ridge === false).map((entry) => entry.name);
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
 
@@ -65,7 +68,7 @@ test('every value rolled is one the options offer', () => {
 test('entries that belong to one preset are never rolled', () => {
   for (const look of many(2000)) {
     expect(['spreadsheet', 'channels', 'faceplate']).not.toContain(look.backdrop);
-    expect(['traces', 'beam', 'sigil', 'accretion']).not.toContain(look.shape);
+    expect(IN_PLACE).not.toContain(look.shape);
     for (const filter of ['plotarea', 'teletext', 'gleam']) {
       expect(look.filter).not.toBe(filter);
       expect(look.filter2).not.toBe(filter);
@@ -91,7 +94,7 @@ test('two rolls in three take a usual shape, which makes every shape about as li
   // Both kinds are there to roll from, and every usual shape is a real one.
   for (const name of usual) expect(byName.shape.choices, name).toContain(name);
   // The shapes made for one preset are never rolled.
-  const rolled = byName.shape.choices.filter((name) => !['traces', 'beam', 'sigil', 'accretion'].includes(name));
+  const rolled = byName.shape.choices.filter((name) => !IN_PLACE.includes(name));
   const strange = rolled.filter((name) => !usual.includes(name));
   expect(strange.length).toBeGreaterThan(0);
   // A scene takes the shapes it lists, so the shares hold for the rolls with none.
@@ -107,7 +110,7 @@ test('two rolls in three take a usual shape, which makes every shape about as li
     }
   }
   // No shape comes up much more often than any other.
-  expect(share(['traces', 'beam', 'sigil', 'accretion'])).toBe(0);
+  expect(share(IN_PLACE)).toBe(0);
   const shares = rolled.map((name) => share([name]));
   expect(Math.max(...shares) / Math.min(...shares)).toBeLessThan(1.6);
 });
@@ -128,7 +131,7 @@ test('every entry that is not kept out turns up', () => {
   const looks = many(6000);
   for (const name of ['shape', 'line', 'tint', 'backdrop', 'filter']) {
     const seen = new Set(looks.map((look) => look[name]));
-    const out = { shape: ['traces', 'beam', 'sigil', 'accretion'], backdrop: ['spreadsheet', 'channels', 'faceplate'], filter: ['plotarea', 'teletext', 'gleam'] }[name] ?? [];
+    const out = { shape: IN_PLACE, backdrop: ['spreadsheet', 'channels', 'faceplate'], filter: ['plotarea', 'teletext', 'gleam'] }[name] ?? [];
     const kept = byName[name].choices.filter((choice) => !out.includes(choice));
     expect([...seen].sort(), name).toEqual([...kept].sort());
   }
@@ -347,7 +350,7 @@ test('every value of a wild roll is one the options allow', () => {
       }
     }
     expect(['spreadsheet', 'channels', 'faceplate']).not.toContain(look.backdrop);
-    expect(['traces', 'beam', 'sigil', 'accretion']).not.toContain(look.shape);
+    expect(IN_PLACE).not.toContain(look.shape);
     for (const filter of ['plotarea', 'teletext', 'gleam']) {
       expect(look.filter).not.toBe(filter);
       expect(look.filter2).not.toBe(filter);

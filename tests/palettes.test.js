@@ -3,10 +3,10 @@ import { PALETTES, findGradient, findPalette } from '../src/palettes.js';
 
 const HEX = /^#[0-9a-f]{6}$/;
 
-test('the table is the page’s palette, then one palette per family of pulsr’s themes', () => {
+test('the table is the page’s palette, then one palette per family of pulsr’s themes, then the flat pictures’ own', () => {
   expect(PALETTES.map((p) => p.name)).toEqual([
     'greyscale', 'catppuccin', 'dracula', 'nord', 'gruvbox', 'solarized', 'tokyo-night', 'gotham', 'rose-pine',
-    'everforest', 'kanagawa', 'one-dark', 'ayu',
+    'everforest', 'kanagawa', 'one-dark', 'ayu', 'print',
   ]);
   expect(PALETTES[0].gradients[0]).toEqual({
     name: 'white', background: '#000000', text: '#bbbbbb', stops: ['#ffffff', '#ffffff', '#ffffff'],

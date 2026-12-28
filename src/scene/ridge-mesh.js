@@ -47,6 +47,7 @@ import {
 } from 'three/tsl';
 import { MAX_ROWS } from '../ridge/params.js';
 import { MARK_NAMES } from '../looks/shared.js';
+import { inLook } from '../looks/says.js';
 
 // World width of a row; heights are `peak` times this scale.
 export const WIDTH = 16;
@@ -330,7 +331,7 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
     // Whatever else the line style and the shape draw, each `{ object, frame?, ready?,
     // setRows?, dispose? }`. `ready(tick)` draws what an extra keeps in pictures of its own,
     // for those to be compiled while the look is made ready ahead of time.
-    const extras = [...(stands ? style.extras ?? [] : []), ...(look.shape.extras?.(c) ?? [])];
+    const extras = [...(stands ? style.extras ?? [] : []), ...inLook(look.shape, () => look.shape.extras?.(c) ?? [])];
     for (const extra of extras) group.add(extra.object);
 
     return {

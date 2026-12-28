@@ -7,7 +7,7 @@
 import { LISTED, listedAs } from './manifest.js';
 
 // Every entry's file, by its path from here: `./<slot>/<name>.js`.
-const FILES = import.meta.glob(['./*/*.js', '!./*/index.js', '!./lib/*.js']);
+const FILES = import.meta.glob(['./*/*.js', '!./*/index.js', '!./lib/*.js', '!./print/*.js']);
 
 // How many entries are fetched at once while the rest are fetched in the background.
 const AT_ONCE = 6;

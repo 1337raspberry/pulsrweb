@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 // The facts copied from an entry of each slot, where the entry has them. One that is a
 // function (a shape's `faces`) is copied as `true`: what is read is only whether it is there.
 export const COPIED = {
-  shape: ['layout', 'widens', 'faces'],
+  shape: ['ridge', 'layout', 'widens', 'faces'],
   line: [],
   tint: [],
   backdrop: [],

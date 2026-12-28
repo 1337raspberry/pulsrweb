@@ -93,7 +93,7 @@ const PRESENT = 0.5;
 // which draw in place of the ridge and so leave the rolled line and tint nothing to do. The
 // filter `gleam` spills only light brighter than white, which next to nothing but the sigil has,
 // so rolled it takes a filter's place and changes nothing.
-const KEPT_OUT = { shape: ['traces', 'beam', 'sigil', 'accretion'], backdrop: ['spreadsheet', 'channels', 'faceplate'], filter: ['plotarea', 'teletext', 'gleam'] };
+const KEPT_OUT = { shape: LISTED.shape.filter((entry) => entry.ridge === false).map((entry) => entry.name), backdrop: ['spreadsheet', 'channels', 'faceplate'], filter: ['plotarea', 'teletext', 'gleam'] };
 // Lines whose finish is all worked out by the scene they were made for. With no scene every
 // one of them is the same plain sheet, so a roll takes them only in a scene.
 export const BARE_WITHOUT_SCENE = ['quicksilver', 'poolwater', 'lacquer', 'obsidian', 'polycarb', 'heath'];

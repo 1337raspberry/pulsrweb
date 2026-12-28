@@ -26,4 +26,7 @@ import beam from './beam.js';
 import sigil from './sigil.js';
 import accretion from './accretion.js';
 
-export default [flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing, mobius, sandwich, bounce, hallway, bundle, traces, beam, sigil, accretion];
+export default [
+  flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing,
+  mobius, sandwich, bounce, hallway, bundle, traces, beam, sigil, accretion,
+];
