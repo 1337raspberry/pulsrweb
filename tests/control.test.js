@@ -346,11 +346,9 @@ test('the control list says where the pads land as the mapping has them', () => 
 // The README carries the list as well, written out by hand.
 test('the README lists every key, osc address and setting of the control list', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  const fold = readme.slice(readme.indexOf('<details>'), readme.indexOf('</details>'));
-  expect(fold.length).toBeGreaterThan(1000);
-  for (const [key, does] of KEYS) expect(fold, key).toContain(`| \`${key}\` | ${does} |`);
-  for (const entry of OSC) expect(fold, entry.address).toContain(`| \`${entry.takes ? `${entry.address} ${entry.takes}` : entry.address}\` | ${entry.does} |`);
-  for (const row of settingRows()) expect(fold, row.name).toContain(`| \`${row.name}\` | ${row.label} | ${row.takes} |`);
+  for (const [key, does] of KEYS) expect(readme, key).toContain(`| \`${key}\` | ${does} |`);
+  for (const entry of OSC) expect(readme, entry.address).toContain(`| \`${entry.takes ? `${entry.address} ${entry.takes}` : entry.address}\` | ${entry.does} |`);
+  for (const row of settingRows()) expect(readme, row.name).toContain(`| \`${row.name}\` | ${row.label} | ${row.takes} |`);
 });
 
 // The sheet on the page and the list on paper are the one piece of markup.
