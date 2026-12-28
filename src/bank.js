@@ -3,7 +3,7 @@
 // a bank is plain text all the way down and can be written to a file and read back on
 // another machine. Slots are numbered from 1 and keep their numbers: taking one out leaves
 // a gap rather than moving the rest up.
-import { readLook } from './settings.js';
+import { OPENING_PRESET, RETIRED, SETTINGS, readLook } from './settings.js';
 
 export const MOST_SLOTS = 64;
 const MOST_NAME = 40;
@@ -14,6 +14,17 @@ const KIND = 'bank';
 const VERSION = 1;
 
 const tidy = (name, n) => (typeof name === 'string' && name.trim() ? name.trim().slice(0, MOST_NAME) : `look ${n}`);
+
+const PRESETS = new Set([...SETTINGS.find((s) => s.name === 'preset').choices, ...RETIRED]);
+
+// What slot `n` is called once `look` is kept over what it held. A name someone gave it
+// stays. A preset's name was only ever that look's own, and gives way to the preset the new
+// look comes from, or to the slot's number where that is none of the listed ones.
+function nameOver(held, look, n) {
+  if (!held || !PRESETS.has(held.name)) return held?.name;
+  const from = readLook(look)?.values.preset ?? OPENING_PRESET;
+  return PRESETS.has(from) ? from : tidy('', n);
+}
 
 // Text written as a look is, name=value pairs joined by &, after any #, whether or not
 // this version knows the names and values in it.
@@ -46,9 +57,9 @@ export function createBank(saved = []) {
   }
 
   // Keeps `look` in slot `n` over whatever was there. Without a name the slot keeps the
-  // one it had. Returns whether it was kept.
+  // one it had, unless that was the name of the preset it held. Returns whether it was kept.
   function put(n, look, name) {
-    const kept = valid(n) ? entry({ look, name: name ?? get(n)?.name }, n) : null;
+    const kept = valid(n) ? entry({ look, name: name ?? nameOver(get(n), look, n) }, n) : null;
     if (!kept) return false;
     held[n - 1] = kept;
     return true;

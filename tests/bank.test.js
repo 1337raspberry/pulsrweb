@@ -17,6 +17,18 @@ test('a slot keeps its number when the ones before it are emptied', () => {
   expect(bank.add(A)).toBe(1);
 });
 
+test('a slot named after its preset takes the name of the look kept over it', () => {
+  const bank = createBank();
+  bank.put(1, 'preset=tspin', 'tspin');
+  bank.put(1, 'preset=hazard&peak=0.7');
+  expect(bank.get(1).name).toBe('hazard');
+  // The opening preset goes unsaid in a look, and one that is not listed gives no name.
+  bank.put(1, 'line=neon');
+  expect(bank.get(1).name).toBe('division');
+  bank.put(1, 'preset=closeup&line=neon');
+  expect(bank.get(1).name).toBe('look 1');
+});
+
 test('keeping a look over a slot keeps the slot’s name', () => {
   const bank = createBank();
   bank.put(3, A, 'sunset');
