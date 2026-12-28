@@ -45,14 +45,20 @@ import skinned from './skinned.js';
 import waterslide from './waterslide.js';
 import nostep from './nostep.js';
 import slaps from './slaps.js';
+import fleetings from './fleetings.js';
+import afterimage from './afterimage.js';
+import stowage from './stowage.js';
+import twofaced from './twofaced.js';
 import sprue from './sprue.js';
 import manual from './manual.js';
 import coaster from './coaster.js';
 import homepage from './homepage.js';
 import bulkhead from './bulkhead.js';
 import exosigil from './exosigil.js';
+import uplift from './uplift.js';
 import flyposted from './flyposted.js';
 import panelgap from './panelgap.js';
+import search from './search.js';
 import chopped from './chopped.js';
 import hypersurge from './hypersurge.js';
 import conch from './conch.js';
@@ -64,5 +70,5 @@ export default [
   flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing,
   mobius, sandwich, bounce, hallway, bundle, traces, beam, sigil, accretion,
   // The flat pictures, laid on the screen in place of the ridge.
-  trackwork, reticle, allotment, livery, hazard, dubplate, liquid, kerning, quorum, hexes, reserve, bump, demodisc, porpoisus, tendrils, collisions, skinned, waterslide, nostep, slaps, sprue, manual, coaster, homepage, bulkhead, exosigil, flyposted, panelgap, chopped, hypersurge, conch, contour, smallhours, spines,
+  trackwork, reticle, allotment, livery, hazard, dubplate, liquid, kerning, quorum, hexes, reserve, bump, demodisc, porpoisus, tendrils, collisions, skinned, waterslide, nostep, slaps, fleetings, afterimage, stowage, twofaced, sprue, manual, coaster, homepage, bulkhead, exosigil, uplift, flyposted, panelgap, search, chopped, hypersurge, conch, contour, smallhours, spines,
 ];

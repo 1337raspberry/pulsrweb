@@ -23,8 +23,8 @@ export const FLAT_PRESETS = [
   // The flat pictures.
   'trackwork', 'reticle', 'allotment', 'livery', 'hazard', 'dubplate', 'liquid', 'kerning', 'quorum', 'hexes',
   'reserve', 'bump', 'demodisc', 'porpoisus', 'tendrils', 'collisions', 'skinned', 'waterslide', 'nostep', 'slaps',
-  'sprue', 'manual', 'coaster', 'homepage', 'bulkhead', 'exosigil', 'flyposted', 'panelgap', 'chopped', 'hypersurge',
-  'conch', 'contour', 'smallhours', 'spines',
+  'fleetings', 'afterimage', 'stowage', 'twofaced', 'sprue', 'manual', 'coaster', 'homepage', 'bulkhead', 'exosigil',
+  'uplift', 'flyposted', 'panelgap', 'search', 'chopped', 'hypersurge', 'conch', 'contour', 'smallhours', 'spines',
 ];
 export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers', 'minidisc', 'launchbay', 'marshmallow'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -726,6 +726,12 @@ const PRESET_VALUES = {
   nostep: { ...LABELS, shape: 'nostep', filter: 'gleam', speed: 40 },
   // A wall of stickers, one slapped on at every onset, round the live spectrum die-cut.
   slaps: { ...LABELS, shape: 'slaps', speed: 40 },
+  // One stroke of a brush as wide as the picture, with an engineer's measurements over it.
+  afterimage: { ...PRINTED, shape: 'afterimage', speed: 60, rows: 60, decay: 0.16 },
+  // A container yard seen from a corner, its loading edge the sound now, its belts the past.
+  stowage: { ...FLAT_PRINT, shape: 'stowage', speed: 48 },
+  // Two posters on one row of turning pleats, the loud one shown as far as each band is loud.
+  twofaced: { ...LABELS, shape: 'twofaced', speed: 60, rows: 44 },
   // The parts of a model kit still on their runners.
   sprue: { ...LABELS, shape: 'sprue', speed: 48 },
   // A page of assembly instructions for something with too many plates.
@@ -766,8 +772,14 @@ const PRESET_VALUES = {
   liquid: { ...FLAT, shape: 'liquid', speed: 44, rows: 64, axisCurve: 1, decay: 0.2 },
   // One word set across the picture, row on row, its letters as wide as their bands are loud.
   kerning: { ...FLAT_PRINT, shape: 'kerning', speed: 32, rows: 60, axisCurve: 1 },
+  // A split-flap board that says where every stretch of the sound is going.
+  fleetings: { ...PRINTED, shape: 'fleetings', speed: 48, rows: 100 },
+  // Banking over cloud, with the spectrum as lit ribbons that climb into the sun.
+  uplift: { ...FLAT, shape: 'uplift', speed: 52, rows: 78, axisCurve: 1, decay: 0.14 },
   // A hole torn through years of posters, each edge a past moment, with the live sound behind.
   flyposted: { ...FLAT_PRINT, shape: 'flyposted', rows: 78, axisCurve: 1, decay: 0.14 },
+  // Cut acrylic with a lamp behind it, the hole at the back as the spectrum is now.
+  search: { ...PRINTED, shape: 'search', speed: 40, rows: 100 },
   // A drum break on the bench, cut up as it plays.
   chopped: { ...FLAT_PRINT, shape: 'chopped', rows: 78, axisCurve: 1, decay: 0.12 },
   // A shelf of records, close up, each shooting out with its band.
@@ -781,7 +793,10 @@ export const PRESET_COLOURS = {
   dubplate: { palette: 'print', colours: 'overprint' },
   liquid: { palette: 'print', colours: 'poured' },
   kerning: { palette: 'print', colours: 'acid' },
+  fleetings: { palette: 'print', colours: 'white-black' },
+  uplift: { palette: 'print', colours: 'altitude' },
   flyposted: { palette: 'print', colours: 'overprint' },
+  search: { palette: 'print', colours: 'sunup' },
   chopped: { palette: 'print', colours: 'poster' },
   spines: { palette: 'print', colours: 'crate' },
   '4am': { palette: 'tokyo-night', colours: 'blue-red' },
@@ -871,6 +886,9 @@ export const PRESET_COLOURS = {
   waterslide: { palette: 'print', colours: 'waterslide' },
   nostep: { palette: 'print', colours: 'nostep' },
   slaps: { palette: 'print', colours: 'slaps' },
+  afterimage: { palette: 'print', colours: 'sumi' },
+  stowage: { palette: 'print', colours: 'stowage' },
+  twofaced: { palette: 'print', colours: 'twofaced' },
   sprue: { palette: 'print', colours: 'sprue' },
   manual: { palette: 'print', colours: 'manual' },
   coaster: { palette: 'print', colours: 'homely' },
