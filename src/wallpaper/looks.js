@@ -5,14 +5,14 @@
 // The looks in the order they are listed, the first being the one it opens on.
 export const LOOKS = [
   'division', 'borealis', 'bside', 'camino', 'diorama', 'dmg', 'harmonics', 'lighthole', 'llama',
-  'nosta', 'polygraph', 'redpill', 'sillyscope', 'sumi', 'tspin', 'ttyl', 'vlookup',
+  'polygraph', 'sillyscope', 'struggler', 'sumi', 'tspin', 'ttyworld', 'vlookup',
 ];
 
 // How many times its own distance the camera stands back for a look, where that look is
 // framed so close that its ridge runs off the picture: on the page the view can be moved
 // back by hand, and here it cannot.
 const BACK = {
-  borealis: 1.25, camino: 1.15, diorama: 1.35, dmg: 1.1, llama: 1.15, nosta: 1.25, redpill: 1.25, sumi: 1.35, tspin: 1.2, ttyl: 1.25,
+  borealis: 1.25, camino: 1.15, diorama: 1.35, dmg: 1.1, llama: 1.15, sumi: 1.35, tspin: 1.2,
 };
 // The looks whose ridge is laid over a chart or a ruler that fills the picture. The camera
 // keeps its place for them, because the two part when it moves.
