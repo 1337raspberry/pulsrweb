@@ -1,45 +1,78 @@
-## try it on the web here - https://pulsrviz.app/ or download a standalone version in [releases](https://github.com/1337raspberry/pulsrweb/releases)
+# pulsr
 
-### its just a silly lil visualiser but it looks very cool imo.
+### its just a dumb free visualiser but it looks very cool imo. this is one of 105 (currently) unique presets:
 
-### i'm autistic as shit and i like when music syncs up with visuals. do whatever you want with this
+<p align="center">
+  <img src="docs/screenshots/hero.webp" alt="the spaghettify look, a black hole with the ridge as its disc" width="100%" />
+</p>
 
-#### below is the readme proper featuring a bunch of slop prose from the robot. I'll rewrite it all properly at some point so it doesn't sound so dreadful
+**[try it in your browser](https://pulsrviz.app/)** or **[download the desktop app](https://github.com/1337raspberry/pulsrweb/releases/latest)**
 
-# README:
+i'm autistic as shit and i like when music syncs up with visuals. i made this for me because its fun and it looks cool on my second monitor. its free, its open source, use it however you want.
 
-pulsr turns whatever you are listening to into a ridge of lines that moves with the music, drawn in 3D in the browser. Share a tab's sound (Chrome or Edge on a computer), play your own music files, or listen through a sound input. Nothing leaves your computer: no server, no account, no analytics.
+it listens to whatever you're playing and draws it as a big stack of wiggly lines (with specially tuned parameters that makes it react better than "normal" visualisers imo, [more on that later](#special-sauce)). then theres the stupid amount of stuff you can do to those lines, like turn them into a sea of liquid metal and float some rubber ducks on it. why? why not dude its fun and looks cool
 
-## Using it
+nothing you play leaves your computer. there's no accounts, no server and no tracking. its just free, i enjoy making it, i enjoy looking at it, i hope you enjoy it too.
 
-- **E** opens the looks: a picture of every preset. pick one to put it on, or keep it in the bank.
-- **P** opens the options. Put a look together from a shape, line, tint, backdrop, filter and colours.
-- **3D scenes** put the ridge in a world (a metal sea, hills, dunes, a tiled floor, the moon, a snare drum, a motocross track, the North Pole, a lava river, a swimming pool at night, black lacquer at dusk, a railway bridge in sea fog, a field of glass towers, a ruined nave, the inside of a minidisc deck, a dock with a giant robot in it and a campfire on a very small planet), with things to drop into it. These can be graphically heavy
-- **R** puts on a random look, and shift+R goes back one. "no 3D worlds" keeps random looks light; "even more random" lets anything go.
-- **A** is auto mode. changes the look by itself, to a random one or to the bank's next slot.
-- **The bank:** shift and a number key keep a look, and the number key itself puts it back.
-- **M** taps the tempo when pulsr misses the beat.
-- **W** is splitclock: up to four random looks share the screen, each in a pane of its own, round a clock of the time of day. panes cut in and out on the clock's ticks. **R** there swaps a pane picked at random for a new look on the next tick.
-- **copy look** gives a link to exactly what is on screen. you can paste this back into the text box and press enter, or share it etc
+## the looks
 
-## Playing it live
+there's 105 presets right now. some are just nice clean lines, some are full 3D scenes, and some of them barely have a line in them at all.
 
-The desktop app is the one to play a show from. It can hear everything the computer plays, or a mic or line in (I picks the input). Shift+F is clear screen, the picture and nothing else; X blacks out and Z freezes.
+<p align="center">
+  <a href="docs/screenshots/looks.webp"><img src="docs/screenshots/looks.webp" alt="every preset, named" width="100%" /></a>
+</p>
 
-### Picture out (Syphon and Spout)
+press `E` for the picker and click on whatever looks good. if you like one hit keep and it goes in your bank, then the number keys bring it back.
 
-The desktop app can send its picture to other software, such as Resolume, VDMX, MadMapper or OBS: through Syphon on a Mac and through Spout on Windows. Output mode is in the View menu (on Windows, Alt shows the menu), in the options' control folder and in the corner of the opening page; shift+O, or cmd or ctrl + shift + O, switches to it and back. The app opens in it again next time. The picture is then drawn out of sight at a fixed size (1920x1080 unless changed) and offered as `pulsr` to any Syphon client or Spout receiver.
+<p align="center">
+  <img src="docs/screenshots/picker.webp" alt="the main window with the picker and the options open" width="100%" />
+</p>
 
-The desk takes the place of the window: a preview of what goes out, the sound, the look's settings, the bank, auto mode and MIDI and OSC, with the keys working as before. Its projector list shows the picture full screen on another display, for a show with no other software. Closing the desk closes pulsr, which opens on the desk again next time, with the look and the sound it had (files need picking again). "back to the single window" leaves output mode.
+the 3D scenes are heavy, and any look can take a few seconds to load the first time you open it. it's quick after that tho (we cant precompile the shaders because theres like trillions of combinations or whatever idk maths dude). if your computer is old or youre on integrated graphics or whatever then stick to the 2d ones.
 
-**No picture on a Windows laptop?** If the other software lists `pulsr` and shows nothing, the two are most likely on different graphics adapters. A laptop often has two, one built into the processor and a separate card, and Spout cannot pass the picture from one to the other. The installer asks Windows to run pulsr on the card (high performance), which is where VJ software usually runs. On a computer with two, the desk's output section says which one pulsr is on, and its "draw on" list moves it to the other; that restarts pulsr. Windows keeps the same choice for every program in Settings > System > Display > Graphics, where the other software can be set to match.
+### making your own
 
-MIDI and OSC are in the options' control folder. MIDI pads on notes 36 to 51 put on the bank's slots, and anything else can be tied with learn. OSC listens on port 9000 unless changed; let pulsr through the firewall the first time it asks.
+most looks are a shape, a line, a tint, a backdrop, a filter (or two) and some colours, and you can swap all of it out. the abstract ones mostly do their own thing but you can still mess with the colours and filters. press `P` and go ham. this is the options with everything unfolded. You can tweak a shitload:
 
-"control list" in the options shows every key, MIDI default, OSC address and setting, and each release comes with it as a PDF. It is here too:
+<p align="center">
+  <img src="docs/screenshots/options.webp" alt="every option in pulsr, laid out side by side" width="100%" />
+</p>
+
+or just press `R` until something good comes up, thats pretty much what i do. `A` does it for you on a timer so you can leave it on while you jam out to music or in the background of a party or whatever (i did this recently, people seemed very fond of the randomiser)
+
+"copy look" in the options gives you a link to exactly what you've got on screen, so you can send it to somebody or paste it back in later.
+
+## the main keys
+
+| key | what it does |
+| --- | --- |
+| `E` | the picker |
+| `P` | the options |
+| `R` | random look. `shift + R` goes back if you skipped a good one or didnt save in time |
+| `A` | auto mode, changes the look by itself every X seconds or beats |
+| `1` to `0` | your saved looks. `shift` and a number saves one |
+| `F` | full screen. `shift + F` hides everything except the picture |
+| `M` | tap along if it's missing the beat (most looks only use this info for very supplementary stuff tho) |
+| `H` | do the drop now (many presets have cool stuff that happens when a loud thing happens) |
+| `W` | splitclock, a bunch of random looks at once round a clock, inspired by no particular tv show from the early 2000s |
+
+there's a lot more than that, the full list is further down.
+
+## if you're a VJ
+
+<p align="center">
+  <img src="docs/screenshots/desk.webp" alt="the control desk" width="100%" />
+</p>
+
+the desktop app can send its picture straight into resolume, OBS, madmapper or whatever else you use, over syphon on mac and spout on windows. `shift + O` turns on output mode, which swaps the window for the control desk up there. the picture goes out clean as `pulsr`, at whatever size you set. if you've not got any other software, the desk can also just put it full screen on a projector or second display.
+
+- **midi** - pads on notes 36 to 51 are your first 16 saved looks. for anything else, pick it in the options, press learn and hit a pad or move a knob
+- **osc** - listens on port 9000 unless you change it. say yes to the firewall when it asks
+- `X` blacks out, `Z` freezes, `H` sets off a drop whenever you want one
+- open every look you're gonna use once before the show, on the machine you're using. the first load of a look can freeze the picture for a few seconds, and you dont want that happening live i would guess (fuck if i know does this project look like the output of somebody who is often in clubs lmfao)
 
 <details>
-<summary>The control list</summary>
+<summary>every single key, midi thing, osc address and setting. its long</summary>
 
 **Keys**
 
@@ -199,45 +232,85 @@ Numbers can be whole or decimal. Names are sent as text.
 
 </details>
 
-## Run it locally
+<details>
+<summary>no picture in your other software on a windows laptop?</summary>
+<br>
 
-```
+if `pulsr` shows up in the list but there's no picture, your laptop probably has two graphics cards and they're on one each. spout can't pass a picture between them.
+
+the installer already asks windows to run pulsr on the good one. if that's not enough, the desk's output section tells you which one it's on, and "draw on" swaps it over (pulsr restarts when you do). you can do the same for your other software in windows settings > system > display > graphics.
+
+</details>
+
+## get it
+
+the website is the quick way to try it. in chrome or edge on a computer it can listen to a tab or your whole screen, and any browser can play your own music files or use a mic.
+
+the desktop app is the proper version. it hears everything your computer is playing without any of the screen sharing fuckery, and it's the one with syphon, spout, osc and the desk mode.
+
+| | download | notes |
+| --- | --- | --- |
+| **mac** | `.dmg` | apple silicon only. needs macOS 14.2 or newer to hear your computer's sound |
+| **windows** | `.exe` | 64 bit |
+| **linux** | `.deb` or `.rpm` | intel/amd and arm. the command is `pulsrgui`. no syphon or spout on here sorry |
+
+they're all in [releases](https://github.com/1337raspberry/pulsrweb/releases/latest).
+
+> ⚠️ none of these are signed, so your computer will whine about it the first time. on mac go to system settings > privacy & security and hit "open anyway". on windows it's "more info" and then "run anyway". I might get around to notarizing for macos at some point since i was a fool and paid apple for a developer account but is it worth it? probably not.
+
+it never checks for updates by itself. there's a button for it in help > about pulsr (press alt to see the menu on windows).
+
+<a id="special-sauce"></a>
+
+## the special sauce of the audio bit - we're not using FFT
+
+this is an IIR filter bank. same purpose as an FFT but different math.
+
+FFT bins are linearly spaced but thats not how we hear music, we hear it logarithmically, each octave up is double the hz. a "standard" FFT tends to squash your bass into a very small section of the visuals and over represent the top octaves, where we dont actually have a lot of interesting stuff in music. like we dont need 40 bands wide to see sibilance yknow?
+
+an FFT also has a single window length, so if you capture something repeating at 50hz the same way as something repeating at 1000hz you get less temporal resolution, and for this that matters a lot. on certain songs you can see individual notes in a bass guitar, and you can literally see the peak wobbling up and down as the string is vibrating, which is just extremely cool to see.
+
+it's tuned mostly by eye and ear. it's not accurate and it's not meant to be, it's all being considered as a whole to look cool and to feel responsive and reactive. i always loved visualisers but im bummed out by ones that barely feel like they match the music. this one matches as much as i can make it. its the whole point
+
+## run it yourself
+
+you'll need [node](https://nodejs.org/).
+
+```sh
+git clone https://github.com/1337raspberry/pulsrweb
+cd pulsrweb
 npm install
 npm run dev
 ```
 
-Then open http://localhost:8137/
+then open http://localhost:8137
 
-## Desktop app
-
-```
-npm run desktop        # build the page and open it in the app
-npm run desktop:dev    # open the app on the dev server (run `npm run dev` first)
-npm run desktop:pack   # build an installer for this system into release/
+```sh
+npm run desktop        # the desktop app
+npm run desktop:pack   # build an installer for whatever you're on
+npm test               # the tests
 ```
 
-The installers are not signed, so each system warns the first time: on a Mac, allow it under System Settings, Privacy & Security, "Open Anyway"; on Windows, "More info" and then "Run anyway". The Mac app needs Apple silicon (0.2.0 and earlier also ran on Intel Macs), and hearing the computer's sound on it needs macOS 14.2 or later. On Linux the command is `pulsrgui`.
+it's [three.js](https://threejs.org/) on webgpu, with webgl 2 as the fallback if your browser hasn't got it. the desktop app is electron.
 
-The app never looks for updates by itself. Help, About pulsr has "Check for updates", which asks GitHub which the latest release is and, when it is newer, opens its page for the download.
+## the robot
 
-## Tests
+i built this with claude, same as [ramus](https://github.com/1337raspberry/ramus#notes-on-ai-assisted-development). it writes almost all of the code, i bring all the ideas, references, sketches and mockups, tune everything by eye and ear, and have guided this entire thing since day one. That's why so much of it is fucking stupid and autistic as shit and full of extremely niche references that literally only make sense to me. Oh theres an SGI logo in there? Cool unless you're a very specific type of 90s graphics nerd then you're not going to notice that. or the forth bridge or know what "haar" means or any of that. Anyway there was no genAI used here for assets other than code. I can write code, claude can write it 100x faster and better than me. I would consider it officially "dumb as fuck" to try and do this for no reward entirely by hand. That's why its free and MIT source. It was built on other peoples code that the robot ate up and it is very much in the spirit of remixes so please, remix it yourself if you want. vibe up some more looks and submit a PR dude its all good
 
-```
-npm test
-```
+## thanks
 
-## See also
+- [codevember 2026](https://github.com/acher249/codevember-2026) by Adam Chernick (MIT), which the liquid metal in `mercury` and `petrol` comes from
+- [wobble-fx](https://github.com/dxu/wobble-fx/tree/main/stylized-water) by dxu (MIT), for the drawn water and skies in `lagoon` and friends
+- [SMK, the National Gallery of Denmark](https://open.smk.dk/), for putting a scan of David's head in the public domain so i could stick it on a plinth
 
-[pulsr](https://github.com/1337raspberry/pulsr), the original terminal program.
+everything else it uses is in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
 
-## Thanks
+## see also
 
-The liquid metal of the `mercury` and `petrol` lines and the filaments of the `plasma` backdrop follow two days of Adam Chernick's [Codevember 2026](https://github.com/acher249/codevember-2026) (MIT): Melt and Bolt.
+[pulsr](https://github.com/1337raspberry/pulsr) is the original, it does this in your terminal. [ramus](https://github.com/1337raspberry/ramus) is my plex music player, where the whole thing started.
 
-The drawn water of the `lagoon` scene (the `celsea`, `woodcut`, `glowtide` and `clearwater` lines) and the clouds and mountain of its skies follow [stylized water](https://github.com/dxu/wobble-fx/tree/main/stylized-water) in dxu's wobble-fx (MIT).
+there's a [trimmed down lightweight wallpaper engine version](https://steamcommunity.com/sharedfiles/filedetails/?id=3864006651) too.
 
-The head of David on the `busts` is cut down from the scan of a plaster cast of it (KAS2232) that [SMK, the National Gallery of Denmark](https://open.smk.dk/), has placed in the public domain.
+## licence
 
-## Licence
-
-MIT. The licences of the code it carries or adapts from others are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
+[MIT](LICENSE). do whatever you want with it. just enjoy it please and if you use it somewhere lmk I'd love to see it in action
