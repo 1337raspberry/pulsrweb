@@ -59,9 +59,13 @@ import uplift from './uplift.js';
 import flyposted from './flyposted.js';
 import panelgap from './panelgap.js';
 import search from './search.js';
+import molars from './molars.js';
+import loopy from './loopy.js';
 import chopped from './chopped.js';
 import hypersurge from './hypersurge.js';
 import conch from './conch.js';
+import jumper from './jumper.js';
+import masking from './masking.js';
 import contour from './contour.js';
 import smallhours from './smallhours.js';
 import spines from './spines.js';
@@ -70,5 +74,5 @@ export default [
   flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing,
   mobius, sandwich, bounce, hallway, bundle, traces, beam, sigil, accretion,
   // The flat pictures, laid on the screen in place of the ridge.
-  trackwork, reticle, allotment, livery, hazard, dubplate, liquid, kerning, quorum, hexes, reserve, bump, demodisc, porpoisus, tendrils, collisions, skinned, waterslide, nostep, slaps, fleetings, afterimage, stowage, twofaced, sprue, manual, coaster, homepage, bulkhead, exosigil, uplift, flyposted, panelgap, search, chopped, hypersurge, conch, contour, smallhours, spines,
+  trackwork, reticle, allotment, livery, hazard, dubplate, liquid, kerning, quorum, hexes, reserve, bump, demodisc, porpoisus, tendrils, collisions, skinned, waterslide, nostep, slaps, fleetings, afterimage, stowage, twofaced, sprue, manual, coaster, homepage, bulkhead, exosigil, uplift, flyposted, panelgap, search, molars, loopy, chopped, hypersurge, conch, jumper, masking, contour, smallhours, spines,
 ];

@@ -24,7 +24,8 @@ export const FLAT_PRESETS = [
   'trackwork', 'reticle', 'allotment', 'livery', 'hazard', 'dubplate', 'liquid', 'kerning', 'quorum', 'hexes',
   'reserve', 'bump', 'demodisc', 'porpoisus', 'tendrils', 'collisions', 'skinned', 'waterslide', 'nostep', 'slaps',
   'fleetings', 'afterimage', 'stowage', 'twofaced', 'sprue', 'manual', 'coaster', 'homepage', 'bulkhead', 'exosigil',
-  'uplift', 'flyposted', 'panelgap', 'search', 'chopped', 'hypersurge', 'conch', 'contour', 'smallhours', 'spines',
+  'uplift', 'flyposted', 'panelgap', 'search', 'molars', 'loopy', 'chopped', 'hypersurge', 'conch', 'jumper',
+  'masking', 'contour', 'smallhours', 'spines',
 ];
 export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers', 'minidisc', 'launchbay', 'marshmallow'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -748,10 +749,16 @@ const PRESET_VALUES = {
   exosigil: { ...PRINT, shape: 'exosigil', filter: 'gleam', speed: 50 },
   // One painted panel close to: its toothed edge is the spectrum, worn into the paint above it.
   panelgap: { ...LABELS, shape: 'panelgap', speed: 40 },
+  // A mouth far too close, its teeth the spectrum and its throat the past.
+  molars: { ...FLAT_PRINT, shape: 'molars', speed: 60 },
+  // The spectrum as one line of looping handwriting, in striped tube.
+  loopy: { ...FLAT_PRINT, shape: 'loopy', speed: 60 },
   // The front of a great engine, each blade of its fan as long as its band is loud.
   hypersurge: { ...PRINT, shape: 'hypersurge', filter: 'gleam', speed: 60, fov: 40 },
   // A metal shell that grows at its lip, the live spectrum, and winds its past round its spire.
   conch: { ...PRINT, shape: 'conch', filter: 'gleam', speed: 60, rows: 150, fov: 40 },
+  // A wall masked with tape, a strip a band, and sprayed on every beat.
+  masking: { ...LABELS, shape: 'masking', speed: 40 },
   // A word in terraces, the spectrum run round its letters like the lines of a map.
   contour: { ...LABELS, shape: 'contour', speed: 26, rows: 46 },
   // A black hole with the music for the disk round it: the live row leaps out of the rim, and
@@ -782,6 +789,8 @@ const PRESET_VALUES = {
   search: { ...PRINTED, shape: 'search', speed: 40, rows: 100 },
   // A drum break on the bench, cut up as it plays.
   chopped: { ...FLAT_PRINT, shape: 'chopped', rows: 78, axisCurve: 1, decay: 0.12 },
+  // Knitting: the spectrum stands on the needle and the past hangs below it as the cloth.
+  jumper: { ...PRINTED, shape: 'jumper', speed: 26, rows: 100 },
   // A shelf of records, close up, each shooting out with its band.
   spines: { ...FLAT_PRINT, shape: 'spines', rows: 78, axisCurve: 1, decay: 0.22 },
 };
@@ -798,6 +807,7 @@ export const PRESET_COLOURS = {
   flyposted: { palette: 'print', colours: 'overprint' },
   search: { palette: 'print', colours: 'sunup' },
   chopped: { palette: 'print', colours: 'poster' },
+  jumper: { palette: 'print', colours: 'wool' },
   spines: { palette: 'print', colours: 'crate' },
   '4am': { palette: 'tokyo-night', colours: 'blue-red' },
   llama: { palette: 'dracula', colours: 'cyan-pink' },
@@ -896,8 +906,11 @@ export const PRESET_COLOURS = {
   bulkhead: { palette: 'print', colours: 'shelter' },
   exosigil: { palette: 'print', colours: 'forge' },
   panelgap: { palette: 'print', colours: 'panelgap' },
+  molars: { palette: 'print', colours: 'molars' },
+  loopy: { palette: 'print', colours: 'loopy' },
   hypersurge: { palette: 'print', colours: 'permafrost' },
   conch: { palette: 'print', colours: 'nacre' },
+  masking: { palette: 'print', colours: 'masking' },
   contour: { palette: 'print', colours: 'contour' },
   smallhours: { palette: 'print', colours: 'awake' },
   haar: { palette: 'nord', colours: 'frost' },
