@@ -32,6 +32,11 @@ export const LISTED = {
     { name: 'beam', ridge: false, widens: true },
     { name: 'sigil', ridge: false, layout: { sleeve: false, azimuth: 9, tilt: 5, framing: 13.9, target: [0, -0.15, 0], orbit: { azimuth: [-60, 60], polar: [45, 125] } } },
     { name: 'accretion', ridge: false, layout: { sleeve: false, tilt: 2.4, azimuth: 0, framing: 16, target: [1.1, 0.75, 0], orbit: { azimuth: 'free', polar: [2, 88] }, sway: { azimuth: 9, polar: 0.4, lifts: 10 } } },
+    { name: 'trackwork', ridge: false, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
+    { name: 'reticle', ridge: false, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
+    { name: 'allotment', ridge: false, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
+    { name: 'livery', ridge: false, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
+    { name: 'hazard', ridge: false, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
   ],
   line: [
     { name: 'solid' },

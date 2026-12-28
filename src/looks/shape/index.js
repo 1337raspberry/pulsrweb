@@ -25,8 +25,15 @@ import traces from './traces.js';
 import beam from './beam.js';
 import sigil from './sigil.js';
 import accretion from './accretion.js';
+import trackwork from './trackwork.js';
+import reticle from './reticle.js';
+import allotment from './allotment.js';
+import livery from './livery.js';
+import hazard from './hazard.js';
 
 export default [
   flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing,
   mobius, sandwich, bounce, hallway, bundle, traces, beam, sigil, accretion,
+  // The flat pictures, laid on the screen in place of the ridge.
+  trackwork, reticle, allotment, livery, hazard,
 ];

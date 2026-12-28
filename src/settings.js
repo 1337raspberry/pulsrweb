@@ -20,6 +20,8 @@ export const FLAT_PRESETS = [
   'nosta', 'camino', 'struggler', 'lighthole', 'dmg', 'heatgraph', 'mirrorhole', 'fizzy', 'ttyworld', 'bart', 'helltube', 'sub', 'cathode', 'pulse', 'tower', 'bold', 'moshtext', 'spacedots', '3ddvd',
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway', 'sigil',
   'spaghettify',
+  // The flat pictures.
+  'trackwork', 'reticle', 'allotment', 'livery', 'hazard',
 ];
 export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers', 'minidisc', 'launchbay', 'marshmallow'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -689,6 +691,12 @@ const PRESET_VALUES = {
     ...IMMERSIVE, shape: 'sigil', backdrop: 'flyer', filter: 'gleam', peak: 0.6, speed: 40, rows: 78, spread: 0, smooth: 0, grain: 0, noise: 0,
     edgeTaper: 0, axisCurve: 1, attack: 1, decay: 0.16, lineWidth: 1, fov: 34,
   },
+  // A page cut into flat plots that share it out by loudness, each with its own band's past in it.
+  allotment: { ...FLAT_PRINT, shape: 'allotment', speed: 40 },
+  // The paintwork of something quick going by: a stripe to each stretch of the spectrum.
+  livery: { ...FLAT_PRINT, shape: 'livery', speed: 80 },
+  // Rings of hazard tape round a counter, bent into relief by what was heard.
+  hazard: { ...FLAT_PRINT, shape: 'hazard', speed: 48 },
   // A black hole with the music for the disk round it: the live row leaps out of the rim, and
   // what was heard winds inward, heating as it goes, until it is swallowed. The camera drifts,
   // because how gravity bends the sight of the disk shows best as the view of it changes.
@@ -696,10 +704,16 @@ const PRESET_VALUES = {
     ...IMMERSIVE, shape: 'accretion',
     peak: 0.52, rows: 130, speed: 34, span: 1, edgeTaper: 0, spread: 0.6, grain: 0, fov: 46, drift: true,
   },
+  // A poster with the sound routed over it in ten tracks, like a circuit's.
+  trackwork: { ...PRINTED, shape: 'trackwork', speed: 64, rows: 200, decay: 0.12 },
+  // The spectrum folded into a figure of fine lines that opens outwards as it is heard.
+  reticle: { ...PRINTED, shape: 'reticle', speed: 44, rows: 64 },
 };
 // A preset that is a whole look comes with colours of its own: a palette, and the entry
 // of it to use. Picking the preset picks them; they can be changed afterwards like any other.
 export const PRESET_COLOURS = {
+  trackwork: { palette: 'print', colours: 'periwinkle' },
+  reticle: { palette: 'print', colours: 'violet-gold' },
   '4am': { palette: 'tokyo-night', colours: 'blue-red' },
   llama: { palette: 'dracula', colours: 'cyan-pink' },
   lightspeed: { palette: 'catppuccin', colours: 'mocha blue-pink' },
@@ -772,6 +786,9 @@ export const PRESET_COLOURS = {
   plaza: { palette: 'dracula', colours: 'purple-orange' },
   nightswim: { palette: 'tokyo-night', colours: 'blue-red' },
   sigil: { palette: 'rose-pine', colours: 'pine-gold' },
+  allotment: { palette: 'print', colours: 'allotment' },
+  livery: { palette: 'print', colours: 'livery' },
+  hazard: { palette: 'print', colours: 'hazard' },
   haar: { palette: 'nord', colours: 'frost' },
   spaghettify: { palette: 'kanagawa', colours: 'violet-pink' },
   bios: { palette: 'ayu', colours: 'blue-purple' },
