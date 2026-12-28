@@ -22,8 +22,8 @@ export const FLAT_PRESETS = [
   'spaghettify',
   // The flat pictures.
   'trackwork', 'reticle', 'allotment', 'livery', 'hazard', 'dubplate', 'liquid', 'kerning', 'quorum', 'hexes',
-  'reserve', 'bump', 'demodisc', 'porpoisus', 'skinned', 'coaster', 'homepage', 'bulkhead', 'flyposted', 'chopped',
-  'smallhours', 'spines',
+  'reserve', 'bump', 'demodisc', 'porpoisus', 'tendrils', 'collisions', 'skinned', 'coaster', 'homepage', 'bulkhead',
+  'exosigil', 'flyposted', 'chopped', 'hypersurge', 'conch', 'smallhours', 'spines',
 ];
 export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers', 'minidisc', 'launchbay', 'marshmallow'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -713,6 +713,10 @@ const PRESET_VALUES = {
   // The cover of a dance compilation: a chrome dolphin leaping through hoops of sound, over
   // glass lettering with the spectrum in it for a liquid.
   porpoisus: { ...FLAT_PRINT, shape: 'porpoisus', speed: 40, rows: 100 },
+  // Chrome tentacles out of a hub, each a band, with the sound running down them.
+  tendrils: { ...PRINT, shape: 'tendrils', filter: 'gleam', speed: 60, rows: 130, fov: 60 },
+  // Every sound a burst of light out of a slit, the loudest stretch of it in red.
+  collisions: { ...PRINT, shape: 'collisions', filter: 'gleam', speed: 80, rows: 170 },
   // A media player in a skin nobody asked for.
   skinned: { ...PRINT, shape: 'skinned', filter: 'gleam', speed: 60 },
   // Somebody's home page, under construction: the title is the spectrum, and the foot is on fire.
@@ -723,6 +727,12 @@ const PRESET_VALUES = {
   coaster: { ...FLAT_PRINT, shape: 'coaster', speed: 40, rows: 100 },
   // The plan of a round shelter whose doors shut as loud moments come by.
   bulkhead: { ...FLAT_PRINT, shape: 'bulkhead' },
+  // A barbed crest burnt through steel, with the heat of the sound creeping out of it.
+  exosigil: { ...PRINT, shape: 'exosigil', filter: 'gleam', speed: 50 },
+  // The front of a great engine, each blade of its fan as long as its band is loud.
+  hypersurge: { ...PRINT, shape: 'hypersurge', filter: 'gleam', speed: 60, fov: 40 },
+  // A metal shell that grows at its lip, the live spectrum, and winds its past round its spire.
+  conch: { ...PRINT, shape: 'conch', filter: 'gleam', speed: 60, rows: 150, fov: 40 },
   // A black hole with the music for the disk round it: the live row leaps out of the rim, and
   // what was heard winds inward, heating as it goes, until it is swallowed. The camera drifts,
   // because how gravity bends the sight of the disk shows best as the view of it changes.
@@ -840,10 +850,15 @@ export const PRESET_COLOURS = {
   bump: { palette: 'print', colours: 'thread' },
   demodisc: { palette: 'print', colours: 'bootup' },
   porpoisus: { palette: 'print', colours: 'sunny' },
+  tendrils: { palette: 'print', colours: 'sodium' },
+  collisions: { palette: 'print', colours: 'whitehot' },
   skinned: { palette: 'print', colours: 'afterdark' },
   coaster: { palette: 'print', colours: 'homely' },
   homepage: { palette: 'print', colours: 'webring' },
   bulkhead: { palette: 'print', colours: 'shelter' },
+  exosigil: { palette: 'print', colours: 'forge' },
+  hypersurge: { palette: 'print', colours: 'permafrost' },
+  conch: { palette: 'print', colours: 'nacre' },
   smallhours: { palette: 'print', colours: 'awake' },
   haar: { palette: 'nord', colours: 'frost' },
   spaghettify: { palette: 'kanagawa', colours: 'violet-pink' },
