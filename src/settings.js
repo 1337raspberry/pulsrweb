@@ -22,8 +22,9 @@ export const FLAT_PRESETS = [
   'spaghettify',
   // The flat pictures.
   'trackwork', 'reticle', 'allotment', 'livery', 'hazard', 'dubplate', 'liquid', 'kerning', 'quorum', 'hexes',
-  'reserve', 'bump', 'demodisc', 'porpoisus', 'tendrils', 'collisions', 'skinned', 'coaster', 'homepage', 'bulkhead',
-  'exosigil', 'flyposted', 'chopped', 'hypersurge', 'conch', 'smallhours', 'spines',
+  'reserve', 'bump', 'demodisc', 'porpoisus', 'tendrils', 'collisions', 'skinned', 'waterslide', 'nostep', 'slaps',
+  'sprue', 'manual', 'coaster', 'homepage', 'bulkhead', 'exosigil', 'flyposted', 'panelgap', 'chopped', 'hypersurge',
+  'conch', 'contour', 'smallhours', 'spines',
 ];
 export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers', 'minidisc', 'launchbay', 'marshmallow'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -719,6 +720,16 @@ const PRESET_VALUES = {
   collisions: { ...PRINT, shape: 'collisions', filter: 'gleam', speed: 80, rows: 170 },
   // A media player in a skin nobody asked for.
   skinned: { ...PRINT, shape: 'skinned', filter: 'gleam', speed: 60 },
+  // A sheet of water decals: the spectrogram set in warning labels.
+  waterslide: { ...LABELS, shape: 'waterslide', speed: 48 },
+  // Painted armour with a shutter for every band, and the heat running away down its seams.
+  nostep: { ...LABELS, shape: 'nostep', filter: 'gleam', speed: 40 },
+  // A wall of stickers, one slapped on at every onset, round the live spectrum die-cut.
+  slaps: { ...LABELS, shape: 'slaps', speed: 40 },
+  // The parts of a model kit still on their runners.
+  sprue: { ...LABELS, shape: 'sprue', speed: 48 },
+  // A page of assembly instructions for something with too many plates.
+  manual: { ...LABELS, shape: 'manual', speed: 48 },
   // Somebody's home page, under construction: the title is the spectrum, and the foot is on fire.
   homepage: { ...FLAT_PRINT, shape: 'homepage', speed: 40, rows: 100 },
   // A music channel on a bedroom television in the middle of the night, which lights the room.
@@ -729,10 +740,14 @@ const PRESET_VALUES = {
   bulkhead: { ...FLAT_PRINT, shape: 'bulkhead' },
   // A barbed crest burnt through steel, with the heat of the sound creeping out of it.
   exosigil: { ...PRINT, shape: 'exosigil', filter: 'gleam', speed: 50 },
+  // One painted panel close to: its toothed edge is the spectrum, worn into the paint above it.
+  panelgap: { ...LABELS, shape: 'panelgap', speed: 40 },
   // The front of a great engine, each blade of its fan as long as its band is loud.
   hypersurge: { ...PRINT, shape: 'hypersurge', filter: 'gleam', speed: 60, fov: 40 },
   // A metal shell that grows at its lip, the live spectrum, and winds its past round its spire.
   conch: { ...PRINT, shape: 'conch', filter: 'gleam', speed: 60, rows: 150, fov: 40 },
+  // A word in terraces, the spectrum run round its letters like the lines of a map.
+  contour: { ...LABELS, shape: 'contour', speed: 26, rows: 46 },
   // A black hole with the music for the disk round it: the live row leaps out of the rim, and
   // what was heard winds inward, heating as it goes, until it is swallowed. The camera drifts,
   // because how gravity bends the sight of the disk shows best as the view of it changes.
@@ -853,12 +868,19 @@ export const PRESET_COLOURS = {
   tendrils: { palette: 'print', colours: 'sodium' },
   collisions: { palette: 'print', colours: 'whitehot' },
   skinned: { palette: 'print', colours: 'afterdark' },
+  waterslide: { palette: 'print', colours: 'waterslide' },
+  nostep: { palette: 'print', colours: 'nostep' },
+  slaps: { palette: 'print', colours: 'slaps' },
+  sprue: { palette: 'print', colours: 'sprue' },
+  manual: { palette: 'print', colours: 'manual' },
   coaster: { palette: 'print', colours: 'homely' },
   homepage: { palette: 'print', colours: 'webring' },
   bulkhead: { palette: 'print', colours: 'shelter' },
   exosigil: { palette: 'print', colours: 'forge' },
+  panelgap: { palette: 'print', colours: 'panelgap' },
   hypersurge: { palette: 'print', colours: 'permafrost' },
   conch: { palette: 'print', colours: 'nacre' },
+  contour: { palette: 'print', colours: 'contour' },
   smallhours: { palette: 'print', colours: 'awake' },
   haar: { palette: 'nord', colours: 'frost' },
   spaghettify: { palette: 'kanagawa', colours: 'violet-pink' },
