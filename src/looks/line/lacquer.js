@@ -9,6 +9,7 @@ const STEP = 3;
 
 export default {
   name: 'lacquer',
+  home: true,
   build: (c) => sheetSkin(c, (sheet) => (c.scene?.dress ? { colour: c.scene.dress(sheet), curtain: false } : { colour: mix(c.ground, sheet.tint, sheet.fade) }), { step: STEP }),
   surface: { ...SHEET_SURFACE, step: STEP },
 };

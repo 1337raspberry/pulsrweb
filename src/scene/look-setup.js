@@ -30,11 +30,9 @@ export function layoutOf(of) {
 // pixels), which the weight of a sleeve's lines follows.
 export function meshValues(of, seen) {
   const scale = Math.min(THICKEST_LINE, Math.max(THINNEST_LINE, posterWidth(seen.width, seen.height) / LINE_AT_POSTER));
-  // The ridge's `flow` is 0 away, 1 towards live. Seen from behind, the rows are laid out
-  // as they are flowing away, and the scene lays them out mirrored (`rear`).
+  // The ridge's `flow` is 0 away, 1 towards live.
   const flow = of.flow === 'towards live' ? 1 : 0;
-  const rear = of.flow === 'rear view' ? 1 : 0;
-  return { ...of, flow, rear, lineWidth: of.lineWidth * (layoutOf(of).sleeve ? scale : 1) };
+  return { ...of, flow, lineWidth: of.lineWidth * (layoutOf(of).sleeve ? scale : 1) };
 }
 
 // What a camera rig is told of the layout for the settings `of` (see rig.js setLayout).

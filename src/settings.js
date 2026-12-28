@@ -10,51 +10,63 @@
 import { PALETTES, findPalette } from './palettes.js';
 import { FILTER_KINDS as KINDS, LISTED, listedAs } from './looks/manifest.js';
 
-// The presets are of two kinds, and are offered as two groups: those that are the ridge
-// on its own, with a backdrop behind it (2D), and those that put it in a scene (3D). A
-// scene that says it is `flat` is a picture more than a place, and its preset is with the 2D.
-export const FLAT_PRESETS = [
-  'division', 'immersive', 'closeup',
-  'sumi', 'vlookup', 'blip', 'borealis', 'magma', 'diorama', 'funnies', 'lightspeed', '4am', 'p100', 'openlate',
-  'lido', 'llama', 'redpill', 'snowday', 'bside', 'ttyl', 'harmonics', 'polygraph', 'sillyscope',
-  'nosta', 'camino', 'struggler', 'lighthole', 'dmg', 'heatgraph', 'mirrorhole', 'fizzy', 'ttyworld', 'bart', 'helltube', 'sub', 'cathode', 'pulse', 'tower', 'bold', 'moshtext', 'spacedots', '3ddvd',
-  'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway', 'sigil',
-  'spaghettify',
-  // The flat pictures.
-  'trackwork', 'reticle', 'allotment', 'livery', 'hazard', 'dubplate', 'liquid', 'kerning', 'quorum', 'hexes',
-  'reserve', 'bump', 'demodisc', 'porpoisus', 'tendrils', 'collisions', 'skinned', 'waterslide', 'nostep', 'slaps',
-  'fleetings', 'afterimage', 'stowage', 'twofaced', 'sprue', 'manual', 'coaster', 'homepage', 'bulkhead', 'exosigil',
-  'uplift', 'flyposted', 'panelgap', 'search', 'molars', 'loopy', 'chopped', 'hypersurge', 'conch', 'jumper',
-  'masking', 'contour', 'smallhours', 'spines',
+// The names of a list in the order they are offered in: alphabetical, whatever order they
+// are kept in, with "none" ahead of the rest.
+const listed = (names) => [...names].sort((a, b) => (b === 'none') - (a === 'none') || a.localeCompare(b, 'en'));
+
+export const OPENING_PRESET = 'division';
+// The presets as they are offered, each group under a heading of its own. The groups are for
+// the eye alone: whether a preset is in a scene is read from its settings.
+export const PRESET_GROUPS = [
+  // The ridge as it is: clean, and easy to read.
+  { label: 'ridges', choices: [OPENING_PRESET, ...listed([
+    'diorama', 'sumi', 'elevate', 'funnies', 'openlate', 'og', 'p100', 'vlookup', 'sillyscope', 'borealis', 'dmg',
+    'heatgraph', 'walldots', 'lido', 'tspin',
+  ])] },
+  // Still the ridge, bent into something else or put through something.
+  { label: 'warped ridges', choices: listed([
+    'bart', 'blip', 'bside', 'camino', 'cathode', 'flashy', 'floob', 'harmonics', 'helltube', 'lighthole', 'llama',
+    'mirrorhole', 'moshtext', 'obi', 'runner', 'spacecam', 'struggler', 'ttyworld',
+  ]) },
+  // The ridge as a solid thing, in a simple place built round it.
+  { label: '3D ridges', choices: listed(['bathtime', 'bliss', 'dunes', 'highway', 'lacquer', 'moon', 'plaza', 'snare', 'vapor']) },
+  // A whole place, with the ridge as part of it.
+  { label: '3D scenes', choices: listed([
+    'bios', 'clearwater', 'fionnsway', 'glowtide', 'haar', 'hellscape', 'hokusai', 'lagoon', 'launchbay', 'marshmallow',
+    'minidisc', 'motocross', 'nightswim', 'northpole', 'vespers',
+  ]) },
+  // Pictures with the ridge mixed in, hidden or gone.
+  { label: 'abstract', choices: listed([
+    'sigil', 'spaghettify', 'polygraph',
+    'trackwork', 'reticle', 'allotment', 'livery', 'hazard', 'dubplate', 'liquid', 'kerning', 'quorum', 'hexes',
+    'reserve', 'bump', 'demodisc', 'porpoisus', 'tendrils', 'collisions', 'skinned', 'waterslide', 'nostep', 'slaps',
+    'fleetings', 'afterimage', 'stowage', 'twofaced', 'sprue', 'manual', 'coaster', 'homepage', 'bulkhead', 'exosigil',
+    'uplift', 'flyposted', 'panelgap', 'search', 'molars', 'loopy', 'chopped', 'hypersurge', 'conch', 'jumper',
+    'masking', 'contour', 'smallhours', 'spines',
+  ]) },
 ];
-export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers', 'minidisc', 'launchbay', 'marshmallow'];
-export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
+const OFFERED_PRESETS = PRESET_GROUPS.flatMap((group) => group.choices);
+// Presets that were in the list once. Links to them still open, and nothing else offers them.
+export const RETIRED = ['nosta', 'magma', 'redpill', 'ttyl', '4am', 'lightspeed', 'pulse', 'snowday', 'spacedots', 'bold', '3ddvd', 'fizzy', 'saver'];
 // Presets that are kept below but not offered for now: a link to one opens the opening preset.
-// What they are made of (the towards-live flow and the trench, the totem shape, the skyline
-// line) stays in the options.
-export const SHELVED = ['milkyway', 'sheet', 'highrise'];
-// Presets that are not in the list but still open from a link: the two ways of standing
-// the ridge up that a random look is put together on. Most of the 2D presets are built on
-// them, and they stay presets so that links to them, old ones included, keep working.
-export const UNLISTED = ['immersive', 'closeup'];
+// What it is made of (the towards-live flow and the trench) stays in the options.
+export const SHELVED = ['sheet'];
+// Presets that are not in the list but still open from a link: the retired ones, and the two
+// ways of standing the ridge up that a random look is put together on. Most presets
+// with no scene are built on those two, and they stay presets so that links to them, old ones included,
+// keep working.
+export const UNLISTED = ['immersive', 'closeup', ...RETIRED];
+export const PRESETS = [...OFFERED_PRESETS, ...UNLISTED];
 // Which way the rows travel. Away: born at the front with the sound, receding. Towards
-// live: coming at the camera, as if flying forwards, every row showing the live shape.
-// Rear view: the rows as they flow away, seen from their far end, so the live row is in the
-// distance and the rows come in towards the camera; only a scene laid out for it offers it.
-export const FLOWS = ['away', 'rear view', 'towards live'];
-// The flows offered with no scene, and by a scene with no list of its own (`flows`).
-const COMMON_FLOWS = ['away', 'towards live'];
-export const OPENING_PRESET = PRESETS[0];
+// live: coming at the camera, as if flying forwards, every row showing the live shape. A
+// scene may take fewer (`flows`).
+export const FLOWS = ['away', 'towards live'];
 export const OPENING_PALETTE = PALETTES[0].name;
 
 const num = (name, def, min, max, step, label = name, group = 'basic') => ({
   name, kind: 'number', default: def, min, max, step, label, group,
 });
 const more = (folder) => ({ group: 'more', folder });
-
-// The names of a list in the order they are offered in: alphabetical, whatever order they
-// are kept in, with "none" ahead of the rest.
-const listed = (names) => [...names].sort((a, b) => (b === 'none') - (a === 'none') || a.localeCompare(b, 'en'));
 
 const flag = (name, def, folder, label = name) => ({ name, kind: 'boolean', default: def, label, ...more(folder) });
 // A choice among the entries of one of a look's slots; the slot's first is the default.
@@ -75,16 +87,12 @@ const filters = (name, label = name) => ({
   ...slot(name, label, 'filter'), choices: ['none', ...FILTER_KINDS.flatMap((kind) => kind.choices)], groups: FILTER_KINDS,
 });
 
-// The 2D presets as they are offered: the opening one, where every visit starts, at the
-// top, and the rest in order after it.
-const FLAT_LISTED = [OPENING_PRESET, ...listed(FLAT_PRESETS.filter((name) => name !== OPENING_PRESET && !UNLISTED.includes(name)))];
-
 export const SETTINGS = [
   {
     name: 'preset', kind: 'choice', default: OPENING_PRESET, label: 'visual preset', group: 'basic',
-    choices: [...FLAT_LISTED, ...listed(SCENE_PRESETS)],
+    choices: OFFERED_PRESETS,
     // How the options set the choices out: each group under a heading of its own.
-    groups: [{ label: '2D', choices: FLAT_LISTED }, { label: '3D', choices: listed(SCENE_PRESETS) }],
+    groups: PRESET_GROUPS,
   },
   {
     name: 'palette', kind: 'choice', default: OPENING_PALETTE, label: 'palette', group: 'basic',
@@ -183,7 +191,7 @@ const HELP = {
   attack: 'how quickly a line jumps up when the music gets louder',
   decay: 'how quickly a line falls back when the music gets quieter',
   rising: 'the newest line slides in from the front instead of starting in place',
-  flow: 'which way the lines travel: away, towards you as if flying, or in from far off (shore)',
+  flow: 'which way the lines travel: away, or towards you as if flying',
   pause: 'holds the picture still while nothing is playing',
   sync: 'for your own files: moves the picture later (or earlier) to line up with the sound, in ms',
   lineWidth: 'how thick the lines are',
@@ -302,8 +310,6 @@ const PRESET_VALUES = {
   },
   // A radar screen: the history sweeping round the dial as a web in phosphor green.
   blip: { ...IMMERSIVE, shape: 'radar', line: 'grid', tint: 'p7', filter: 'telly' },
-  // A spiral galaxy of sound under a sky full of stars.
-  milkyway: { ...IMMERSIVE, shape: 'galaxy', line: 'fairy', tint: 'prism', backdrop: 'stargazer', filter: 'glowup' },
   // Sheets of ice on a little planet in the snow.
   snowday: { ...IMMERSIVE, shape: 'smallworld', line: 'glass', filter: 'flurry', filter2: 'vignette' },
   // A record turning, its grooves cut by the music.
@@ -313,12 +319,6 @@ const PRESET_VALUES = {
   bathtime: {
     ...IMMERSIVE, scene: 'sea', line: 'mercury', backdrop: 'dusk', rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
     grain: 0, ducks: 5, balls: 3,
-  },
-  // A beach seen from the sand: the music is a band of sea out past the surf, lifted into
-  // waves coming in, seen from behind, and what they push runs in and breaks on the shore.
-  shore: {
-    ...IMMERSIVE, scene: 'shore', line: 'surf', backdrop: 'daydream', peak: 0.56, rows: 10, spacing: 0.69, speed: 50, span: 2, spread: 2.5, edgeTaper: 0.12,
-    flow: 'rear view', depthScale: 0.64, fadeCurve: 3, gamma: 4.5, gain: 1.55, grain: 0, flamingos: 1, beachballs: 2,
   },
   // A cartoon's bay on a summer's day: the music is its sea, flat blue under white lines of
   // foam, running away between rocks and stacks, with a little boat out on it.
@@ -461,8 +461,6 @@ const PRESET_VALUES = {
     peak: 0.49, rows: 80, spacing: 2, speed: 54, spread: 1.1, fadeCurve: 0.65, alpha: 1, grain: 0, notes: 14,
     lensFocus: 0.75, lensDepth: 0.12, lensSway: 0,
   },
-  // A tower of lit windows, the history climbing its sides.
-  highrise: { ...IMMERSIVE, shape: 'totem', line: 'skyline', filter: 'glowup' },
   // A spreadsheet of the spectrum's figures, with the ridge as an area chart floating over it.
   vlookup: {
     ...IMMERSIVE, line: 'area', tint: 'series', backdrop: 'spreadsheet', filter: 'plotarea',
@@ -559,12 +557,6 @@ const PRESET_VALUES = {
     speed: 16, rows: 99, lineWidth: 0.75, spread: 2.9, smooth: 0.11, grain: 0.04, noise: 0.085, span: 0.93,
     edgeTaper: 0.29, axisCurve: 0.62, trench: 0.03, depthScale: 0.38, fadeCurve: 1.05, alpha: 0.75, fov: 71,
   },
-  // A spiky pipe laid towards the camera, seen on a radar tube through a body-worn camera.
-  sub: {
-    ...CLOSEUP, shape: 'plumbing', tint: 'onetwo', filter: 'scope', filter2: 'bodycam', peak: 0.64, speed: 49,
-    rows: 40, rising: true, flow: 'towards live', lineWidth: 4.45, spread: 1.1, smooth: 0.21, grain: 0.04,
-    noise: 0.005, span: 0.94, axisCurve: 0.83, trench: 0.1, spacing: 0.3, alpha: 0.91, fov: 73, tilt: 28,
-  },
   // A hallway of cut card in the mist, through a rainy window onto an arcade monitor.
   cathode: {
     ...IMMERSIVE, shape: 'hallway', line: 'papercut', tint: 'prism', backdrop: 'smokies', filter: 'windowpane',
@@ -577,13 +569,6 @@ const PRESET_VALUES = {
     line: 'glass', tint: 'recede', backdrop: 'stargazer', filter: 'vortex', filter2: 'haze', peak: 0.24,
     speed: 13, rows: 91, lineWidth: 1.75, spread: 1.4, smooth: 0.23, grain: 0.13, noise: 0.065, span: 0.81,
     axisCurve: 1, depthScale: 0.72, fadeCurve: 1.95, alpha: 0.68, fov: 63, tilt: 23,
-  },
-  // A column of neon in falling code, drawn in radar phosphor on an old television.
-  tower: {
-    ...CLOSEUP, shape: 'totem', line: 'neon', tint: 'p7', backdrop: 'glyphfall', filter: 'telly',
-    filter2: 'tubes', peak: 0.56, speed: 33, rows: 62, rising: true, spread: 1.1, smooth: 0.06, grain: 0.18,
-    noise: 0.005, span: 0.99, edgeTaper: 0.3, spacing: 0.37, depthScale: 0.42, fadeCurve: 0.35, alpha: 0.83,
-    tilt: 12,
   },
   // Veils of light between two ridges, carved by the light of a studio's strip lights.
   bold: {
@@ -664,12 +649,6 @@ const PRESET_VALUES = {
     smooth: 0.18, grain: 0.04, span: 0.8, edgeTaper: 0.32, axisCurve: 0.76, spacing: 0.39, depthScale: 1.02,
     fadeCurve: 1, alpha: 0.83, fov: 46, tilt: 19,
   },
-  // Lightning laid along a wandering path among the stars, on a vector monitor.
-  woims: {
-    ...CLOSEUP, shape: 'meander', line: 'zap', tint: 'oilslick', backdrop: 'stargazer', filter: 'vector',
-    peak: 0.46, speed: 45, rising: true, lineWidth: 3.5, smooth: 0.21, span: 0.97, edgeTaper: 0.2,
-    axisCurve: 1.04, trench: 0.5, spacing: 0.19, depthScale: 0.66, fadeCurve: 0.55, alpha: 0.78, fov: 70,
-  },
   // A winding road into a haze, as a hologram in a dimmed room.
   obi: {
     ...IMMERSIVE, shape: 'joyride', tint: 'haze', filter: 'holo', peak: 0.64, rows: 52, lineWidth: 1.6,
@@ -692,7 +671,7 @@ const PRESET_VALUES = {
   // An emblem of chrome thorns, each a stretch of the spectrum, over a flyer's hairlines, with
   // the shapes it has just been hung behind it in outline.
   sigil: {
-    ...IMMERSIVE, shape: 'sigil', backdrop: 'flyer', filter: 'gleam', peak: 0.6, speed: 40, rows: 78, spread: 0, smooth: 0, grain: 0, noise: 0,
+    ...IMMERSIVE, shape: 'sigil', backdrop: 'flyer', peak: 0.6, speed: 40, rows: 78, spread: 0, smooth: 0, grain: 0, noise: 0,
     edgeTaper: 0, axisCurve: 1, attack: 1, decay: 0.16, lineWidth: 1, fov: 34,
   },
   // A page cut into flat plots that share it out by loudness, each with its own band's past in it.
@@ -716,15 +695,15 @@ const PRESET_VALUES = {
   // glass lettering with the spectrum in it for a liquid.
   porpoisus: { ...FLAT_PRINT, shape: 'porpoisus', speed: 40, rows: 100 },
   // Chrome tentacles out of a hub, each a band, with the sound running down them.
-  tendrils: { ...PRINT, shape: 'tendrils', filter: 'gleam', speed: 60, rows: 130, fov: 60 },
+  tendrils: { ...PRINT, shape: 'tendrils', speed: 60, rows: 130, fov: 60 },
   // Every sound a burst of light out of a slit, the loudest stretch of it in red.
-  collisions: { ...PRINT, shape: 'collisions', filter: 'gleam', speed: 80, rows: 170 },
+  collisions: { ...PRINT, shape: 'collisions', speed: 80, rows: 170 },
   // A media player in a skin nobody asked for.
-  skinned: { ...PRINT, shape: 'skinned', filter: 'gleam', speed: 60 },
+  skinned: { ...PRINT, shape: 'skinned', speed: 60 },
   // A sheet of water decals: the spectrogram set in warning labels.
   waterslide: { ...LABELS, shape: 'waterslide', speed: 48 },
   // Painted armour with a shutter for every band, and the heat running away down its seams.
-  nostep: { ...LABELS, shape: 'nostep', filter: 'gleam', speed: 40 },
+  nostep: { ...LABELS, shape: 'nostep', speed: 40 },
   // A wall of stickers, one slapped on at every onset, round the live spectrum die-cut.
   slaps: { ...LABELS, shape: 'slaps', speed: 40 },
   // One stroke of a brush as wide as the picture, with an engineer's measurements over it.
@@ -746,7 +725,7 @@ const PRESET_VALUES = {
   // The plan of a round shelter whose doors shut as loud moments come by.
   bulkhead: { ...FLAT_PRINT, shape: 'bulkhead' },
   // A barbed crest burnt through steel, with the heat of the sound creeping out of it.
-  exosigil: { ...PRINT, shape: 'exosigil', filter: 'gleam', speed: 50 },
+  exosigil: { ...PRINT, shape: 'exosigil', speed: 50 },
   // One painted panel close to: its toothed edge is the spectrum, worn into the paint above it.
   panelgap: { ...LABELS, shape: 'panelgap', speed: 40 },
   // A mouth far too close, its teeth the spectrum and its throat the past.
@@ -754,9 +733,9 @@ const PRESET_VALUES = {
   // The spectrum as one line of looping handwriting, in striped tube.
   loopy: { ...FLAT_PRINT, shape: 'loopy', speed: 60 },
   // The front of a great engine, each blade of its fan as long as its band is loud.
-  hypersurge: { ...PRINT, shape: 'hypersurge', filter: 'gleam', speed: 60, fov: 40 },
+  hypersurge: { ...PRINT, shape: 'hypersurge', speed: 60, fov: 40 },
   // A metal shell that grows at its lip, the live spectrum, and winds its past round its spire.
-  conch: { ...PRINT, shape: 'conch', filter: 'gleam', speed: 60, rows: 150, fov: 40 },
+  conch: { ...PRINT, shape: 'conch', speed: 60, rows: 150, fov: 40 },
   // A wall masked with tape, a strip a band, and sprayed on every beat.
   masking: { ...LABELS, shape: 'masking', speed: 40 },
   // A word in terraces, the spectrum run round its letters like the lines of a map.
@@ -822,10 +801,8 @@ export const PRESET_COLOURS = {
   lido: { palette: 'catppuccin', colours: 'latte green-sapphire' },
   funnies: { palette: 'solarized', colours: 'light blue-magenta' },
   blip: { palette: 'gotham', colours: 'cyan-white' },
-  milkyway: { palette: 'ayu', colours: 'blue-purple' },
   snowday: { palette: 'nord', colours: 'frost' },
   bside: { palette: 'rose-pine', colours: 'moon gold-love' },
-  highrise: { palette: 'tokyo-night', colours: 'teal-blue' },
   vlookup: { palette: 'catppuccin', colours: 'latte blue-pink' },
   p100: { palette: 'greyscale', colours: 'white' },
   harmonics: { palette: 'greyscale', colours: 'white' },
@@ -842,10 +819,8 @@ export const PRESET_COLOURS = {
   ttyworld: { palette: 'gruvbox', colours: 'blue-yellow' },
   bart: { palette: 'everforest', colours: 'green-red' },
   helltube: { palette: 'dracula', colours: 'yellow-red' },
-  sub: { palette: 'solarized', colours: 'light yellow-red' },
   cathode: { palette: 'greyscale', colours: 'white-grey' },
   pulse: { palette: 'everforest', colours: 'aqua-yellow' },
-  tower: { palette: 'ayu', colours: 'mirage yellow-red' },
   bold: { palette: 'greyscale', colours: 'white-grey' },
   moshtext: { palette: 'greyscale', colours: 'white' },
   spacedots: { palette: 'tokyo-night', colours: 'blue-red' },
@@ -858,11 +833,9 @@ export const PRESET_COLOURS = {
   spacecam: { palette: 'everforest', colours: 'blue-purple' },
   tspin: { palette: 'one-dark', colours: 'cyan-green' },
   elevate: { palette: 'catppuccin', colours: 'mocha blue-pink' },
-  woims: { palette: 'dracula', colours: 'cyan-pink' },
   obi: { palette: 'tokyo-night', colours: 'white' },
   flashy: { palette: 'gotham', colours: 'blue-green' },
   bathtime: { palette: 'catppuccin', colours: 'latte mauve-peach' },
-  shore: { palette: 'catppuccin', colours: 'latte blue-pink' },
   lagoon: { palette: 'solarized', colours: 'light blue-green' },
   hokusai: { palette: 'solarized', colours: 'light blue-green' },
   glowtide: { palette: 'tokyo-night', colours: 'teal-blue' },
@@ -961,10 +934,8 @@ export const LAYOUTS = {
   ttyworld: { ...SLEEVE },
   bart: { ...OPEN, view: { position: [-9.02, 5.28, 12.12], target: [-0.29, -0.27, -4.55] } },
   helltube: { ...CLOSE, view: { position: [3.98, 3.91, 5.12], target: [0, 4.5, -9] } },
-  sub: { ...CLOSE, view: { position: [0, 8.02, -0.78], target: [0, 4.8, -8] } },
   cathode: { ...OPEN, view: { position: [0, 4.5, 26.19], target: [0, 4.5, -9] } },
   pulse: { ...SLEEVE, view: { position: [-12.73, 5.13, 9.13], target: [-0.83, 1.57, -13.5] } },
-  tower: { ...CLOSE, view: { position: [-6.49, 2.02, 9.64], target: [-0.32, 3.97, -0.77] } },
   bold: { ...SLEEVE, view: { position: [0, 4.5, 16.19], target: [0, 4.5, -9] } },
   moshtext: { ...CLOSE, view: { position: [1.21, 3.2, 4.81], target: [0.59, 0.66, -3.8] } },
   spacedots: { ...OPEN, view: { position: [-4.6, 2.72, 7.34], target: [2.89, 2.02, -8.41] } },
@@ -977,11 +948,9 @@ export const LAYOUTS = {
   spacecam: { ...CLOSE, view: { position: [5.74, 5.4, 5.92], target: [1.77, 2.8, -5.3] } },
   tspin: { ...SLEEVE, view: { position: [13.75, 13.46, 19.1], target: [-1.54, -2.64, -6.51] } },
   elevate: { ...OPEN, view: { position: [-0.42, 2.27, 18.3], target: [-1.11, 1.4, -6.59] } },
-  woims: { ...CLOSE, view: { position: [-8.09, 9.68, -9.24], target: [2.42, 4.86, -7] } },
   obi: { ...OPEN },
   flashy: { ...OPEN, view: { position: [-1.5, 0.19, 5.2], target: [2, -0.01, -5.22] } },
   bathtime: { sleeve: false, framing: 12.7 },
-  shore: { sleeve: false, framing: 12.7, view: { position: [-0.03, 5.22, 25.52], target: [0, 1.6, -6] } },
   lagoon: { ...OPEN, view: { position: [0, 8.71, 27.23], target: [0, 4.2, -7] } },
   hokusai: { sleeve: false, framing: 12.7 },
   glowtide: { sleeve: false, framing: 12.7 },
@@ -1036,10 +1005,9 @@ export const LIMITABLE = [...Object.keys(LIMITED), 'flow'];
 // what there is: null where it takes anything (no scene, or no list of its own for it, or
 // a setting no scene limits). A filter can always be left off, so its list starts with none;
 // one that needs the ridge's lines on a plain ground (`scene: false`) is taken by no scene,
-// and what is left is in the order the setting offers it in. The flow is always limited:
-// a flow only some scene is laid out for is offered by that scene alone.
+// and what is left is in the order the setting offers it in. The flow is always a list.
 export function allowed(values, name) {
-  if (name === 'flow') return listedAs('scene', values.scene).flows ?? COMMON_FLOWS;
+  if (name === 'flow') return listedAs('scene', values.scene).flows ?? FLOWS;
   if (!Object.hasOwn(LIMITED, name)) return null;
   const scene = listedAs('scene', values.scene);
   const [slot, list] = LIMITED[name];
@@ -1051,6 +1019,48 @@ export function allowed(values, name) {
   }
   const names = scene[list].filter((n) => fits.includes(n));
   return slot === 'filter' ? ['none', ...names.filter((n) => n !== 'none')] : names;
+}
+
+// Where each entry that says it is at `home` in one place belongs, by slot and name: the presets
+// whose own look has it. Worked out when first asked for.
+let homes = null;
+function homesOf(slot, name) {
+  if (!homes) {
+    homes = {};
+    for (const [setting, [from]] of Object.entries(LIMITED)) {
+      const kept = (homes[from] ??= new Map());
+      for (const preset of PRESETS) {
+        const look = defaults(preset);
+        kept.set(look[setting], [...(kept.get(look[setting]) ?? []), look]);
+      }
+    }
+  }
+  return homes[slot].get(name) ?? [];
+}
+
+// Whether `entry` of `slot` suits the look in `values`. One made for a single place (`home`,
+// or a shape that draws in place of the ridge) suits only that place: the scene of a preset
+// that has it, or, for one with no scene, that preset itself. A filter may need a scene or the
+// ridge to work on (`needs`).
+function suits(slot, entry, values) {
+  if (entry.home || entry.ridge === false) {
+    const none = values.scene === LISTED.scene[0].name;
+    return homesOf(slot, entry.name).some((look) => look.scene === values.scene && (!none || look.preset === values.preset));
+  }
+  if (entry.needs === 'scene') return values.scene !== LISTED.scene[0].name;
+  if (entry.needs === 'ridge') return listedAs('shape', values.shape).ridge !== false;
+  return true;
+}
+
+// What the lists show for the setting `name` with the look in `values` on: what is `allowed`,
+// less whatever does not suit the look, and always what is on now. Null for a setting that is
+// never limited. This is only what is offered: a link, a saved look or a message may still ask
+// for anything that is allowed.
+export function offered(values, name) {
+  const list = allowed(values, name);
+  if (!Object.hasOwn(LIMITED, name)) return list;
+  const [slot] = LIMITED[name];
+  return (list ?? BY_NAME.get(name).choices).filter((choice) => choice === values[name] || suits(slot, listedAs(slot, choice), values));
 }
 
 // Whether the setting `name` makes any difference to the look in `values`. An object is
@@ -1068,6 +1078,16 @@ export function inUse(values, name) {
   return true;
 }
 
+// Whether the lists show the setting `name` at all: not where it is out of use, nor a line or a
+// tint for a shape that draws in place of the ridge, nor a backdrop behind one that fills the
+// whole picture (`page`).
+export function shown(values, name) {
+  const { ridge, page } = listedAs('shape', values.shape);
+  if (ridge === false && (name === 'line' || name === 'tint')) return false;
+  if (page && name === 'backdrop') return false;
+  return inUse(values, name);
+}
+
 // A copy of `values` with everything the scene limits moved to the first it takes, where
 // what is on is not among them.
 export function fitted(values) {
@@ -1075,6 +1095,16 @@ export function fitted(values) {
   for (const name of LIMITABLE) {
     const list = allowed(values, name);
     if (list?.length && !list.includes(out[name])) out[name] = list[0];
+  }
+  return out;
+}
+
+// `values` as a change of scene leaves them: fitted to the scene, and with anything that was at
+// home in the one before put back to the plain entry.
+export function resettled(values) {
+  const out = fitted(values);
+  for (const [name, [slot]] of Object.entries(LIMITED)) {
+    if (!suits(slot, listedAs(slot, out[name]), out)) out[name] = allowed(out, name)?.[0] ?? BY_NAME.get(name).default;
   }
   return out;
 }

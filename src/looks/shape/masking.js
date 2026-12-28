@@ -100,6 +100,7 @@ const FOOT_NOTE = { name: 'layer', tall: 0.044, from: 0.16 };
 export default {
   name: 'masking',
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

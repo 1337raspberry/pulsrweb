@@ -95,6 +95,7 @@ function margins(ctx, w, h) {
 export default {
   name: 'chopped',
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

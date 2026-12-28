@@ -62,6 +62,7 @@ function peaked(c, row) {
 
 export default {
   name: 'heath',
+  home: true,
   build: (c) => {
     const range = { ...c, rowAt: (k) => peaked(c, c.rowAt(k)) };
     return sheetSkin(range, (sheet) => (c.scene?.heath ? { colour: c.scene.heath(sheet), curtain: false } : { colour: mix(c.ground, sheet.tint, sheet.fade) }));

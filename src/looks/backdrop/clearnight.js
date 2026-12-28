@@ -23,6 +23,7 @@ const CLEARS = [0.012, 0.09];
 
 export default {
   name: 'clearnight',
+  home: true,
   build: ({ uv, stops, light, resolution, time, pinned }) => {
     const view = createView();
     const p = centred(uv, resolution);

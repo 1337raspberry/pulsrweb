@@ -4,7 +4,7 @@
 import { CylinderGeometry } from 'three/webgpu';
 import { cos, normalize, sin, vec3 } from 'three/tsl';
 import { occluder, squash } from '../lib/shape-kit.js';
-import { farLeading } from '../lib/shape-path.js';
+import { farLeading } from '../lib/shape-far.js';
 
 const RADIUS = 4;
 // The roller's axis runs across the view through this point, turned this far about the

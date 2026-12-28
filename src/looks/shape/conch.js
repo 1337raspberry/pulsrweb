@@ -38,6 +38,7 @@ const TOLD_BAND = 3;
 export default {
   name: 'conch',
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

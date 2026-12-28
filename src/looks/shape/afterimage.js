@@ -53,6 +53,7 @@ const APART = 6;
 export default {
   name: 'afterimage',
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

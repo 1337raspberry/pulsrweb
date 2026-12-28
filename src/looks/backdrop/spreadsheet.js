@@ -30,6 +30,7 @@ function lettersOf(index) {
 
 export default {
   name: 'spreadsheet',
+  home: true,
   build: ({ uv, background, stops, ink, resolution, pixelRatio, ridge }) => {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');

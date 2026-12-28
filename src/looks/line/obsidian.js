@@ -9,6 +9,7 @@ const STEP = 3;
 
 export default {
   name: 'obsidian',
+  home: true,
   build: (c) => sheetSkin(c, (sheet) => ({ colour: c.scene?.dress ? c.scene.dress(sheet) : mix(c.ground, sheet.tint, sheet.fade), curtain: false }), { step: STEP, inside: true }),
   surface: { ...SHEET_SURFACE, step: STEP },
 };

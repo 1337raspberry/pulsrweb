@@ -60,6 +60,7 @@ const DIMMEST = 0.015;
 export default {
   name: 'molars',
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

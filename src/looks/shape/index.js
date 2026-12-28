@@ -7,15 +7,10 @@ import joyride from './joyride.js';
 import rollup from './rollup.js';
 import puddle from './puddle.js';
 import twirl from './twirl.js';
-import marble from './marble.js';
-import totem from './totem.js';
 import canyon from './canyon.js';
 import radar from './radar.js';
-import galaxy from './galaxy.js';
 import barrel from './barrel.js';
 import drum from './drum.js';
-import meander from './meander.js';
-import plumbing from './plumbing.js';
 import mobius from './mobius.js';
 import sandwich from './sandwich.js';
 import bounce from './bounce.js';
@@ -71,7 +66,7 @@ import smallhours from './smallhours.js';
 import spines from './spines.js';
 
 export default [
-  flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing,
+  flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, canyon, radar, barrel, drum,
   mobius, sandwich, bounce, hallway, bundle, traces, beam, sigil, accretion,
   // The flat pictures, laid on the screen in place of the ridge.
   trackwork, reticle, allotment, livery, hazard, dubplate, liquid, kerning, quorum, hexes, reserve, bump, demodisc, porpoisus, tendrils, collisions, skinned, waterslide, nostep, slaps, fleetings, afterimage, stowage, twofaced, sprue, manual, coaster, homepage, bulkhead, exosigil, uplift, flyposted, panelgap, search, molars, loopy, chopped, hypersurge, conch, jumper, masking, contour, smallhours, spines,

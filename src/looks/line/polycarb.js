@@ -16,6 +16,7 @@ const DRAWN = 6;
 
 export default {
   name: 'polycarb',
+  home: true,
   build: (c) => {
     const clear = c.scene?.clear;
     let at = null;

@@ -25,6 +25,7 @@ const BARS = [[0.043, 0.2, 0.09, 0.006], [0.031, 0.05, 0.08, 0.005], [0.064, -0.
 
 export default {
   name: 'fujiyama',
+  home: true,
   build: ({ uv, stops, light, resolution, time, pinned }) => {
     const view = createView();
     const p = centred(uv, resolution);

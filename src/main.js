@@ -12,7 +12,7 @@ import { createPace } from './scene/pace.js';
 import { HistoryRows } from './scene/history-rows.js';
 import { filterContext, lensOf, lightOf, meshValues, ridgeLook, rigLayout } from './scene/look-setup.js';
 import { createRidgeMesh, WIDTH as ROW_WIDTH } from './scene/ridge-mesh.js';
-import { LAYOUTS, OBJECTS, PRESET_COLOURS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse, readLook, writeLook } from './settings.js';
+import { LAYOUTS, OBJECTS, PRESET_COLOURS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse, offered, readLook, resettled, writeLook } from './settings.js';
 import { findPalette, findGradient } from './palettes.js';
 import { LOCKS, ROLLED, ROLLED_WILD, lockedNames, roll, rollView } from './roll.js';
 import { createBank, readBank, writeBank } from './bank.js';
@@ -638,9 +638,10 @@ function set(name, value, kept = NOTHING) {
   if (name in PARAMS || name === 'speed' || name.startsWith('demo')) refill = true;
   if (name === 'shape' || name === 'line' || name === 'tint' || name === 'backdrop' || name === 'scene') staleLook = true;
   if (name === 'filter' || name === 'filter2') staleFilters = true;
-  // Into a scene, whatever it does not take moves to the first it does; leaving one moves nothing.
+  // Into a scene, whatever it does not take moves to the first it does; leaving one, whatever
+  // was made for it goes back to the plain entry.
   if (name === 'scene') {
-    const fit = fitted(values);
+    const fit = resettled(values);
     for (const other of Object.keys(fit)) if (fit[other] !== values[other]) set(other, fit[other]);
   }
   if (name === 'rows' || name === 'spacing' || name === 'tilt' || name === 'preset' || name === 'shape' || name === 'scene') applyLayout();
@@ -1829,7 +1830,7 @@ function run(target, amount) {
 function applyTurned() {
   for (const [name, amount] of turned) {
     const s = SETTING.get(name);
-    const value = valueAt(s, amount, s.choicesFor?.(values.palette));
+    const value = valueAt(s, amount, s.choicesFor?.(values.palette) ?? offered(values, name) ?? undefined);
     if (value !== values[name]) set(name, value);
   }
   turned.clear();
@@ -1840,7 +1841,7 @@ function nudge(name) {
   const s = SETTING.get(name);
   if (s.kind === 'boolean') set(name, !values[name]);
   else if (s.kind === 'choice') {
-    const choices = s.choices ?? s.choicesFor(values.palette);
+    const choices = offered(values, name) ?? s.choices ?? s.choicesFor(values.palette);
     set(name, choices[(choices.indexOf(values[name]) + 1) % choices.length]);
   }
 }

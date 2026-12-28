@@ -69,7 +69,7 @@ const geometryOf = ({ arrays }) => {
 export default {
   name: 'launchbay',
   shapes: ['flat'],
-  lines: ['poolwater', 'quicksilver'],
+  lines: ['poolwater'],
   objects: ['balls', 'ducks'],
   flows: ['away'],
   rules: {

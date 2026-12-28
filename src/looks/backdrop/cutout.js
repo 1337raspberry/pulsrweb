@@ -25,6 +25,7 @@ const MOON = { at: [-0.1, 0.09], wide: 0.02 };
 
 export default {
   name: 'cutout',
+  home: true,
   build: ({ uv, stops, light, resolution, time, pinned }) => {
     const view = createView();
     const p = centred(uv, resolution);

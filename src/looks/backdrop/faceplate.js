@@ -27,6 +27,7 @@ const ROOM = 0.86;
 
 export default {
   name: 'faceplate',
+  home: true,
   build: ({ uv, background, stops, light, resolution, pixelRatio }) => {
     const { at, off } = onTube(uv, resolution);
     // A CSS pixel, as `off` is measured.

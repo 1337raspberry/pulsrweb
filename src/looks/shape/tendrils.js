@@ -126,6 +126,7 @@ export default {
     'KEEP LOOSE CLOTHING, LONG HAIR AND SMALL ORNAMENTS CLEAR OF THE SUB WHILE IT IS TURNING.': 'UNCLEAR MENISCUS MUST BE MAINTAINED BEFORE ORBITAL ENTRY',
   },
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

@@ -28,6 +28,7 @@ export const WOODCUT = {
 
 export default {
   name: 'woodcut',
+  home: true,
   build: (c) => inkSkin(c, WOODCUT),
   surface: INK_SURFACE,
 };

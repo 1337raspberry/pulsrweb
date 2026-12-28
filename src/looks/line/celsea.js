@@ -27,6 +27,7 @@ export const CELSEA = {
 
 export default {
   name: 'celsea',
+  home: true,
   build: (c) => inkSkin(c, CELSEA),
   surface: INK_SURFACE,
 };

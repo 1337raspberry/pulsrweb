@@ -4,7 +4,7 @@
 import { DoubleSide, Mesh, MeshBasicNodeMaterial, PlaneGeometry } from 'three/webgpu';
 import { cos, cross, float, positionGeometry, select, sin, vec3 } from 'three/tsl';
 import { clockRate, musicClock, squash } from '../lib/shape-kit.js';
-import { farLeading } from '../lib/shape-path.js';
+import { farLeading } from '../lib/shape-far.js';
 
 // Radius of the loop the band's middle runs round, its height, and the band's width.
 const LOOP = 6.5;

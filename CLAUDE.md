@@ -34,10 +34,13 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - All motion runs on seconds, not frames (`follow(current, target, dt, tau)`), so it looks the same at any refresh rate.
 - `decode()` in `settings.js` must never throw and returns only known settings with valid values; old names keep working through `RENAMED` and `TO_FILTER`, so never drop an entry from them, or old links break.
 - Panel headings in a list are disabled options, because tweakpane's list goes by index, so a heading has to be an entry of the list.
+- A line, backdrop or filter that only works in the look it was made for says `home: true`, and is offered and rolled only there: the preset that has it, or that preset's scene (`homesOf` in settings.js works out which). A filter that needs a scene or the ridge says so in `needs`.
+- What suits a look is for `offered()`, which the lists, the knobs and the rolls go by, and never for `allowed()`, because `decode()` drops whatever `allowed()` refuses and old links and saved looks would change.
+- `PRESET_GROUPS` is only how the presets are set out: whether one is in a scene is read from its settings, never from its group.
+- A preset taken out of the lists goes in `RETIRED` if what it is made of is still there, so that links to it still open.
 - A new filter goes in one of the four `KINDS` (`src/looks/filter/index.js`), because those are the `groups` both filter lists are set out by.
 - No preset but `spaghettify` drifts (a settings test holds to it), because its bent light shows best from a moving camera, and preset names are `[a-z0-9]{2,12}`, because they travel in links.
-- A look rolled in a scene named in `OWN_STAGING` (roll.js) starts from that scene's own preset and leaves what is in `kept` alone, because there the rows are the scene itself (the shore's sea, the minidisc's relief), and a plain preset's few rows leave it mostly empty.
-- A line that is only a plain sheet without its scene goes in `BARE_WITHOUT_SCENE` (roll.js), because flat rolls otherwise land on the same picture under several names.
+- A look rolled in a scene named in `OWN_STAGING` (roll.js) starts from that scene's own preset and leaves what is in `kept` alone, because there the rows are the scene itself (the minidisc's relief, the cold start's towers), and a plain preset's few rows leave it mostly empty.
 - A scene with walls goes in `WALLED` (roll.js), because a wild roll's long lens stands far back and swings the camera out through them.
 - Adding an entry means: the file, its slot's `index.js`, `node scripts/looks-manifest.mjs`, and its setting's row in the README's control table. `tests/control.test.js` compares each README row word for word with `settingRows()`, so copy the row from its failure message rather than placing the name by hand.
 - Code that does not draw (`settings.js`, `roll.js`, the panel, the desk) reads entry names and facts from the generated `src/looks/manifest.js`, never from an entry, so that it loads without three.js; `tests/manifest.test.js` fails if the manifest is stale or any of those files reaches three.js or an entry.
@@ -45,7 +48,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - Anything a look draws has to be in the `group` it returns, because looks are built and compiled ahead (`makeAhead`, `stage.prepare`) and anything outside the group compiles on first sight and hitches.
 - A look being rehearsed ahead must not disturb what the look that is on shows.
 - An entry that keeps state at module level goes in `PANEL_LEFT_OUT` (roll.js), because the splitclock (`src/splitclock/`) draws several looks at once and two copies would share that state; a roll test finds one that is missing.
-- A shape that draws in place of the ridge says `ridge: false`, and rolls keep out of it (`KEPT_OUT` in roll.js reads that from the manifest), because a rolled line or tint has nothing to draw on there and the roll comes out as the same picture again.
+- A shape that draws in place of the ridge says `ridge: false`, and `page: true` too if it fills the whole picture, because the lists then leave out the line and the tint (and the backdrop), which change nothing there, and rolls keep out of it.
 - What the flat pictures use goes in `src/looks/print/`, not `lib/`, because everything in `lib/` is sent with the page, while `print/` comes only with the first flat picture opened (`vite.config.js`). `src/looks/entries.js` leaves both folders out by name, because it takes every other one for a slot.
 - A look's own wording for a shared label (`src/looks/print/decals.js`) goes in `says` on its entry, because every look with that label draws it from the same place.
 - What a look needs worked out from its settings goes in `src/scene/look-setup.js`, not `main.js`, because the page's own look and the splitclock's panes both use it and must agree.
@@ -94,11 +97,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - The highway's scroll lives in `src/looks/lib/highway-run.js`, not the scene's build, because a scene is built again at every change of look and for a look made ahead; `advance` does nothing when called twice for the same time, and only `restart` starts it again.
 - "No 3D worlds" rolls keep out of the highway (`WHOLE_SCENELESS` in roll.js), though it is `flat: true`, because as the only scene left to them it was most of what they landed in.
 - In an object's build context `light` is the scene's key light, which the highway does not have, so `notes` reads the light/dark switch from `o.shared.light`.
-- The shore's sheet reads the water softened along z over a row's depth (`swellAt`, `SOFTEN`), because its rows slide through the water far faster than a wave and, read sharp, draw a steep wave differently every frame and shake.
-- The shore's water (`lib/shallows.js`) is shallow water as fragment passes into float textures, not compute shaders, so it runs on both backends.
-- State that must outlive a rebuilt scene (the shore's water and grid, the highway's run) is kept at module level and moved on once per `tick.seconds`, whoever asks.
-- `flamingos` are placed by their matrix and lifted in the vertex shader (`o.water.surface`), because the water exists only on the GPU and no ordinary-code surface can hold them; likewise the physics cannot see it, so a ball's rise is added in the vertex shader (`o.water.lift`).
-- A float's shade is drawn with no depth test, because the sheet's calm rows stand a few centimetres over the water and hid a shade laid on it.
+- State that must outlive a rebuilt scene (the highway's run) is kept at module level and moved on once per `tick.seconds`, whoever asks.
 - The lagoon's ridge, the sea round it and its land are all drawn by the line style (`lib/line-ink.js`), so that they match at the join: the scene only sets them out, and a new way of drawing it is a list of settings for `inkwater`.
 - A pattern on a steep wave is laid out by world units and by how far below the crest a point is (`lively.peak` in `sheetSkin`), because anything read off the sheet's slope or its neighbours' heights is stretched into streaks there.
 - The `boat` has no body yet is not `weightless`, for the same reason as the `riders`: it reads the water's height from `surface`, which is only kept current for a thing that is not weightless.
@@ -106,7 +105,6 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - What rays meet (`lib/ridge-rays.js`) is the ridge laid out again from the sheet's levels, so a change to where `sheetSkin` puts its rows or its apron is made in `survey` there too, or reflections part from the ridge.
 - A function used more than once in a ray shader is given `setLayout(taking(...))`, because otherwise it is written out afresh at every use and the look takes seconds to compile.
 - Derivatives (`fwidth`, `dFdx`) in a ray shader are taken before any branch, because inside one they are undefined and leave dark specks.
-- The shore offers only `away` and `rear view` (its `flows`), because its sea is pushed by the rows' history; the rear view is the away layout mirrored by the shore's own `lay`, so whatever in the shore reads where a row lies goes through `mirrored`.
 - `src/scene/meshlets.js` overrides private methods of three's meshlet pipeline as they are in 0.188 (`_isMeshlet`, `_getClusters`, `_hasClusters`, `_drawBatches`, `_ready`) and builds its clusters object by hand, so check each against `MeshletDrawingPipeline.js` on any upgrade of three.
 - A scene asks for meshlets by handing over a light geometry with the full one's clusters (`meshlets.give`), and only those geometries take that way, because three's pipeline would otherwise take every mesh it can and change how the other scenes are drawn.
 - Import the meshlet pipeline and meshoptimizer only inside `meshlets.ask()` or a worker, never at the top of a file the page loads, because they carry wasm that the first load must not grow by.

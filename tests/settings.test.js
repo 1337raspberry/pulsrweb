@@ -1,15 +1,15 @@
 import { expect, test } from 'vitest';
 import {
-  FLOWS, LAYOUTS, OPENING_PALETTE, OPENING_PRESET, PRESETS, PRESET_COLOURS, SETTINGS, SHELVED, UNLISTED, decode, defaults, encode, readLook,
-  allowed, fitted, writeLook,
+  FLOWS, LAYOUTS, OPENING_PALETTE, OPENING_PRESET, PRESETS, PRESET_COLOURS, RETIRED, SETTINGS, SHELVED, UNLISTED, decode, defaults, encode, readLook,
+  allowed, fitted, offered, resettled, shown, writeLook,
 } from '../src/settings.js';
 import { PALETTES, findPalette } from '../src/palettes.js';
 import { SLOTS, findEntry } from '../src/looks/index.js';
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
 
-test('the table has the 84 settings', () => {
-  expect(SETTINGS.length).toBe(84);
+test('the table has the 82 settings', () => {
+  expect(SETTINGS.length).toBe(82);
   expect(byName.peak).toMatchObject({ default: 0.25, min: 0.05, max: 1.5, step: 0.01, label: 'height', group: 'basic' });
   expect(byName.gamma).toMatchObject({ group: 'more', folder: 'music reactivity' });
   expect(byName.lineWidth).toMatchObject({ label: 'line width', group: 'more', folder: 'shape' });
@@ -34,7 +34,8 @@ test('every setting says what it does in one short line', () => {
 test('defaults encode to nothing', () => expect(encode(defaults(), null)).toBe(''));
 
 test('the opening preset has the sleeve’s defaults, and immersive pulsr’s own', () => {
-  expect(PRESETS.slice(0, 3)).toEqual(['division', 'immersive', 'closeup']);
+  expect(PRESETS[0]).toBe('division');
+  expect(PRESETS).toEqual(expect.arrayContaining(['immersive', 'closeup']));
   expect([OPENING_PRESET, OPENING_PALETTE]).toEqual(['division', 'greyscale']);
   expect(defaults()).toMatchObject({
     preset: 'division', palette: 'greyscale', colours: 'white', rows: 80, speed: 12, peak: 0.25, span: 0.7, fadeCurve: 0, tilt: 40,
@@ -68,7 +69,7 @@ test('the closer presets are pulsr’s own from another seat', () => {
   expect(LAYOUTS.sheet).toEqual({ sleeve: false, framing: 15.75, target: [0, 3, -7] });
   expect(decode('preset=trenchrun').values.preset).toBeUndefined();
   expect(defaults().flow).toBe('away');
-  expect(FLOWS).toEqual(['away', 'rear view', 'towards live']);
+  expect(FLOWS).toEqual(['away', 'towards live']);
   // Only the black hole has the camera drift, to show how it bends the sight of its disk.
   for (const preset of PRESETS) expect(defaults(preset).drift, preset).toBe(preset === 'spaghettify');
 });
@@ -161,7 +162,7 @@ test('the presets lit by rays keep every row at full height and carry no grain',
     expect(encode(defaults(preset), null)).toBe(`preset=${preset}`);
   }
   // The pool takes metal as well as water, and nothing else.
-  expect(allowed({ scene: 'natatorium' }, 'line')).toEqual(['poolwater', 'quicksilver']);
+  expect(allowed({ scene: 'natatorium' }, 'line')).toEqual(['poolwater']);
 });
 
 test('the marshmallow preset is the camp on its small world, and its link is its name alone', () => {
@@ -190,7 +191,7 @@ test('the snare preset is the drum with plectrums and a key on it, and its link 
 });
 
 test('a shelved preset is not offered, and a link to it opens the opening preset', () => {
-  expect(SHELVED).toEqual(['milkyway', 'sheet', 'highrise']);
+  expect(SHELVED).toEqual(['sheet']);
   for (const preset of SHELVED) {
     expect(PRESETS, preset).not.toContain(preset);
     expect(decode(`preset=${preset}`).values.preset, preset).toBeUndefined();
@@ -222,20 +223,6 @@ test('a flow is written with pluses and read back', () => {
   expect(decode('flow=towards').values.flow).toBeUndefined();
   expect(decode('flow=towards+blended').values.flow).toBeUndefined();
   expect(encode(defaults('sheet'), null)).toBe('preset=sheet');
-});
-
-test('the rear view is the shore’s alone, and the shore leaves out towards live', () => {
-  expect(allowed({ scene: 'shore' }, 'flow')).toEqual(['away', 'rear view']);
-  expect(allowed({ scene: 'none' }, 'flow')).toEqual(['away', 'towards live']);
-  expect(allowed({ scene: 'hills' }, 'flow')).toEqual(['away', 'towards live']);
-  expect(decode('preset=shore&flow=rear+view').values.flow).toBe('rear view');
-  expect(decode('preset=shore&flow=towards+live').values.flow).toBeUndefined();
-  expect(decode('preset=bliss&flow=rear+view').values.flow).toBeUndefined();
-  expect(decode('flow=rear+view').values.flow).toBeUndefined();
-  // Leaving the shore, or coming to it, a flow it does not take becomes the first it does.
-  expect(fitted({ ...defaults('bliss'), flow: 'rear view' }).flow).toBe('away');
-  expect(fitted({ ...defaults('shore'), flow: 'towards live' }).flow).toBe('away');
-  expect(fitted({ ...defaults('shore'), flow: 'rear view' }).flow).toBe('rear view');
 });
 
 test('colour is apart from the preset', () => {
@@ -429,11 +416,12 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
     } else if (s.choices) inOrder(s.choices);
     else for (const palette of SETTINGS.find((other) => other.name === 'palette').choices) inOrder(s.choicesFor(palette));
   }
-  // The presets are in two groups: the ridge on its own, then the ridge in a scene.
   const { groups, choices } = SETTINGS.find((s) => s.name === 'preset');
-  expect(groups.map((group) => group.label)).toEqual(['2D', '3D']);
-  // Immersive and closeup are presets that are not listed, and still open from a link.
-  expect(UNLISTED).toEqual(['immersive', 'closeup']);
+  expect(groups.map((group) => group.label)).toEqual(['ridges', 'warped ridges', '3D ridges', '3D scenes', 'abstract']);
+  // Immersive and closeup are presets that are not listed, as are the retired ones, and all of
+  // them still open from a link.
+  expect(UNLISTED).toEqual(['immersive', 'closeup', ...RETIRED]);
+  expect(new Set(choices).size).toBe(choices.length);
   expect([...choices, ...UNLISTED].sort()).toEqual([...PRESETS].sort());
   for (const preset of UNLISTED) {
     expect(choices).not.toContain(preset);
@@ -442,15 +430,13 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
   // The opening preset heads the list, where every visit starts.
   expect(choices[0]).toBe('division');
   expect(groups[0].choices[0]).toBe('division');
-  // The 2D presets have no scene, or one that is itself flat.
-  for (const preset of groups[0].choices) expect(['none', 'highway'], preset).toContain(defaults(preset).scene);
-  for (const preset of groups[1].choices) expect(defaults(preset).scene, preset).not.toBe('none');
-  expect(groups[1].choices).toEqual(['bathtime', 'bios', 'bliss', 'clearwater', 'dunes', 'fionnsway', 'glowtide', 'haar', 'hellscape', 'hokusai', 'lacquer', 'lagoon', 'launchbay', 'marshmallow', 'minidisc', 'moon', 'motocross', 'nightswim', 'northpole', 'plaza', 'shore', 'snare', 'vapor', 'vespers']);
+  // The 3D groups are the presets in a scene, and no other group has one.
+  for (const { label, choices: names } of groups) for (const preset of names) expect(defaults(preset).scene !== 'none', preset).toBe(label.startsWith('3D'));
   // The lines are in two groups: for the ridge on its own, then those the scenes take.
   const lines = SETTINGS.find((s) => s.name === 'line');
   expect(lines.groups.map((group) => group.label)).toEqual(['2D', '3D']);
   expect([...lines.choices].sort()).toEqual(SLOTS.line.map((entry) => entry.name).sort());
-  expect(lines.groups[1].choices).toEqual(['celsea', 'clearwater', 'dirt', 'dust', 'glowtide', 'heath', 'lacquer', 'lava', 'mercury', 'monolith', 'obsidian', 'petrol', 'polycarb', 'poolwater', 'quicksilver', 'sand', 'skin', 'snow', 'surf', 'tiles', 'turf', 'woodcut']);
+  expect(lines.groups[1].choices).toEqual(['celsea', 'clearwater', 'dirt', 'dust', 'glowtide', 'heath', 'lacquer', 'lava', 'mercury', 'monolith', 'obsidian', 'petrol', 'polycarb', 'poolwater', 'sand', 'skin', 'snow', 'surf', 'tiles', 'turf', 'woodcut']);
   // A flat scene's lines are with the 2D ones.
   for (const scene of SLOTS.scene) for (const line of scene.lines ?? []) expect(lines.groups[scene.flat ? 0 : 1].choices, scene.name).toContain(line);
   // The two lists of filters are in the filters' four kinds, every filter in one of them.
@@ -504,4 +490,57 @@ test('a link that names a line style that is a shape now opens that shape', () =
   }
   expect(defaults('polygraph').shape).toBe('traces');
   expect(defaults('polygraph').line).toBe(defaults('division').line);
+});
+
+test('a list offers what suits the look that is on', () => {
+  const at = (preset, name, change = {}) => offered({ ...defaults(preset), ...change }, name);
+  // A piece made for one preset is offered with that preset, or in its scene, and nowhere else.
+  expect(at('harmonics', 'line')).toContain('wireframe');
+  expect(at('division', 'line')).not.toContain('wireframe');
+  expect(at('harmonics', 'backdrop')).toContain('graticule');
+  expect(at('blip', 'backdrop')).not.toContain('graticule');
+  expect(at('division', 'line', { scene: 'hills' })).toEqual(['turf']);
+  expect(at('bliss', 'line', { scene: 'none', line: 'solid' })).not.toContain('turf');
+  for (const name of ['p100', 'hazard']) expect(at(name, 'filter').includes('teletext'), name).toBe(name === 'p100');
+  // Nor is a shape that draws a whole picture by itself.
+  expect(at('hazard', 'shape')).toContain('hazard');
+  for (const name of ['search', 'sigil', 'beam']) expect(at('hazard', 'shape'), name).not.toContain(name);
+  // What a preset has is offered again after it is changed.
+  for (const preset of PRESETS) for (const name of ['shape', 'line', 'backdrop', 'filter', 'filter2']) {
+    const plain = SETTINGS.find((s) => s.name === name).default;
+    expect(at(preset, name, { [name]: plain }), `${preset} ${name}`).toContain(defaults(preset)[name]);
+  }
+  // What is on is always in its list, and a link may still ask for a piece away from its home.
+  expect(at('division', 'line', { line: 'turf' })).toContain('turf');
+  expect(decode('line=turf&backdrop=graticule').values).toEqual({ line: 'turf', backdrop: 'graticule' });
+  // Nothing limits the tint or the scene.
+  for (const name of ['tint', 'scene', 'palette', 'peak']) expect(at('division', name), name).toBeNull();
+});
+
+test('a list that would change nothing is not shown', () => {
+  const at = (preset) => ['shape', 'line', 'tint', 'backdrop', 'filter'].filter((name) => !shown(defaults(preset), name));
+  expect(at('division')).toEqual([]);
+  expect(at('hazard')).toEqual(['line', 'tint', 'backdrop']);
+  // The sigil and the like stand on a backdrop.
+  expect(at('sigil')).toEqual(['line', 'tint']);
+  expect(at('haar')).toEqual(['backdrop']);
+});
+
+test('a retired preset still opens from a link, and one whose pieces are gone opens the opening preset', () => {
+  for (const preset of RETIRED) {
+    expect(SETTINGS[0].choices, preset).not.toContain(preset);
+    expect(decode(`preset=${preset}`).values.preset, preset).toBe(preset);
+  }
+  for (const preset of ['shore', 'woims', 'tower', 'sub']) expect(decode(`preset=${preset}`).values.preset, preset).toBeUndefined();
+});
+
+test('leaving a scene leaves behind what was made for it, and nothing else', () => {
+  const out = (preset, change) => resettled({ ...defaults(preset), ...change });
+  expect(out('bliss', { scene: 'none' })).toMatchObject({ line: 'solid', backdrop: 'summer' });
+  expect(out('hokusai', { scene: 'none' })).toMatchObject({ line: 'solid', backdrop: 'plain', filter: 'none' });
+  // Metal and lava are for the ridge alone as well.
+  expect(out('bathtime', { scene: 'none' }).line).toBe('mercury');
+  expect(out('bliss', { scene: 'dunes' }).line).toBe('sand');
+  // No preset's own look is changed by it.
+  for (const preset of PRESETS) expect(resettled(defaults(preset)), preset).toEqual(defaults(preset));
 });

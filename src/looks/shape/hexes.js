@@ -36,6 +36,7 @@ const TAKEN_UP = 0.13; // how much of the page's height the panels take, in heig
 export default {
   name: 'hexes',
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

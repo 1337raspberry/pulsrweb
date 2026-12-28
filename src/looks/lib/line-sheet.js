@@ -50,8 +50,6 @@ const ebbOf = (depth, shown, away, ebb) => {
 // - `survey(sheet)`: more tables for the scene's own use, drawn once a frame after the
 //   sheet's levels: a list of `{ table, quad, material, lent }`, `lent` for a table that is
 //   the scene's to keep once this sheet is let go.
-// - `mirrored`: a bool node, true where the scene's `lay` mirrors the rows, which turns the
-//   sheet's faces round, so its normals are turned back.
 //
 // `dress(sheet)` is the finish. It is handed the sheet at a pixel: its `normal` and `world`
 // point (varyings, the normal not yet of length 1), its `height` (the point's level),
@@ -101,7 +99,7 @@ export function sheetSkin(c, dress, { step = 1, brow = null, lively = null, bend
   // The sheet may be put on in another view, for inspecting it (see metal-views.js).
   const view = c.inspect?.sheet ?? 'metal';
   if (view === 'lines') return {};
-  const { apron = 0, ebb = 0, reader = null, keep = null, mirrored = null } = c.scene ?? {};
+  const { apron = 0, ebb = 0, reader = null, keep = null } = c.scene ?? {};
   const last = c.points - 1;
   const A = apron;
   const away = c.u.flow.lessThan(0.5);
@@ -186,7 +184,7 @@ export function sheetSkin(c, dress, { step = 1, brow = null, lively = null, bend
   const further = (step, v) => Array.from({ length: rounded }).reduce((at) => step(at), v);
   const run = point(k, min(i.add(rounded), last)).sub(point(k, max(i.sub(rounded), 0)));
   const across = point(further(prevV, k), i).sub(point(further(nextV, k), i));
-  const crossed = mirrored ? select(mirrored, cross(run, across), cross(across, run)) : cross(across, run);
+  const crossed = cross(across, run);
   // Where two rows stand in one place there is no slope to read: the shape's own up.
   const lifted = place(c.alongAt(i), level.mul(r.rise).add(0.05), r).sub(here);
   const normal = modelWorldMatrix.mul(vec4(select(crossed.length().lessThan(1e-7), lifted, crossed), 0)).xyz.normalize();

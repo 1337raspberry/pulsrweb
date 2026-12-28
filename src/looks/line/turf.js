@@ -10,6 +10,7 @@ const STEP = 3;
 
 export default {
   name: 'turf',
+  home: true,
   build: (c) => flockSkin(c, GRASS, { step: STEP }),
   surface: { ...SHEET_SURFACE, step: STEP },
 };

@@ -1,10 +1,8 @@
 // What a row's line can be made of, in the order the options list them. The first is the default.
 import solid from './solid.js';
-import dashed from './dashed.js';
 import neon from './neon.js';
 import zap from './zap.js';
 import dots from './dots.js';
-import fairy from './fairy.js';
 import yarn from './yarn.js';
 import glass from './glass.js';
 import papercut from './papercut.js';
@@ -20,7 +18,6 @@ import sparks from './sparks.js';
 import area from './area.js';
 import flames from './flames.js';
 import bricks from './bricks.js';
-import clay from './clay.js';
 import drip from './drip.js';
 import mercury from './mercury.js';
 import petrol from './petrol.js';
@@ -39,7 +36,6 @@ import glowtide from './glowtide.js';
 import clearwater from './clearwater.js';
 import wireframe from './wireframe.js';
 import string from './string.js';
-import quicksilver from './quicksilver.js';
 import poolwater from './poolwater.js';
 import lacquer from './lacquer.js';
 import monolith from './monolith.js';
@@ -47,4 +43,4 @@ import obsidian from './obsidian.js';
 import polycarb from './polycarb.js';
 import heath from './heath.js';
 
-export default [solid, dashed, neon, zap, dots, fairy, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, clay, drip, mercury, petrol, turf, sand, tiles, dust, skin, dirt, snow, lava, surf, celsea, woodcut, glowtide, clearwater, wireframe, string, quicksilver, poolwater, lacquer, monolith, obsidian, polycarb, heath];
+export default [solid, neon, zap, dots, yarn, glass, papercut, ribbon, skyline, veils, grid, scope, nib, chrome, sketch, sparks, area, flames, bricks, drip, mercury, petrol, turf, sand, tiles, dust, skin, dirt, snow, lava, surf, celsea, woodcut, glowtide, clearwater, wireframe, string, poolwater, lacquer, monolith, obsidian, polycarb, heath];

@@ -47,6 +47,7 @@ export default {
   name: 'jumper',
   says: { 'NO STEP': 'NO WASH' },
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

@@ -9,7 +9,7 @@
 // of its own.
 import { LISTED } from './looks/manifest.js';
 import { PALETTES, findGradient, findPalette, isLight } from './palettes.js';
-import { FLAT_PRESETS, OBJECTS, SCENE_LINES, SCENE_PRESETS, SETTINGS, allowed, defaults } from './settings.js';
+import { OBJECTS, SCENE_LINES, SETTINGS, allowed, defaults, offered } from './settings.js';
 
 // What a roll sets, in the order to set it: the preset comes before what is changed from
 // it, the scene before what it limits, a palette before its colours, and the objects last.
@@ -50,38 +50,41 @@ export function lockedNames(locked = []) {
 const STAGINGS = ['immersive', 'closeup', 'division'];
 const STAGED = 0.75;
 // A scene whose rows are more than a ridge standing in it starts from a preset of its own
-// in place of one of those three. The shore's rows are its sea, a band of it laid out for
-// the scene's own view; the minidisc's go once round its disc, the cold start's are its whole
-// field of towers, the campsite's the mountains over the edge of its world, and the nave's
-// fill its floor from the preset's own view. In the few rows of a plain preset each of them
-// is mostly empty. Such a roll leaves what is in `kept` as that preset has it, whatever else
+// in place of one of those three. The minidisc's rows go once round its disc, the cold start's
+// are its whole field of towers, the campsite's the mountains over the edge of its world, and
+// the nave's fill its floor from the preset's own view. In the few rows of a plain preset each
+// of them is mostly empty. Such a roll leaves what is in `kept` as that preset has it, whatever else
 // it moves, and the preset's flow, as the scene is laid out for it.
 const LAID_OUT = ['rows', 'spacing', 'span'];
 const OWN_STAGING = {
-  shore: { preset: 'shore', kept: ['rows', 'spacing'] },
   minidisc: { preset: 'minidisc', kept: LAID_OUT },
   coldstart: { preset: 'bios', kept: LAID_OUT },
   campsite: { preset: 'marshmallow', kept: LAID_OUT },
   nave: { preset: 'vespers', kept: LAID_OUT },
 };
 
-// The share of plain rolls that are a 2D preset as it is (any but the three above), and
-// of those that are a 3D one; the rest are put together. Such a roll adds a filter this
+// The share of plain rolls that are a preset with no 3D scene as it is (any but the three
+// above), and of those that are one in a scene; the rest are put together. Such a roll adds a filter this
 // often, where the preset leaves room for one: a first one where it has none, or else a
 // light second one where it has only one.
 const AS_IS = { flat: 0.3, scenic: 0.1 };
-const WHOLE_FLAT = FLAT_PRESETS.filter((name) => !STAGINGS.includes(name));
-// Those of them with no scene at all, for rolls that keep out of the scenes: a 2D preset
-// may still be in a scene that is `flat`.
-const WHOLE_SCENELESS = WHOLE_FLAT.filter((name) => defaults(name).scene === LISTED.scene[0].name);
+const NO_SCENE = LISTED.scene[0].name;
+const sceneOf = (preset) => LISTED.scene.find((entry) => entry.name === defaults(preset).scene);
+const WHOLE = SETTINGS.find((s) => s.name === 'preset').choices.filter((name) => !STAGINGS.includes(name));
+const isFlat = (preset) => sceneOf(preset).name === NO_SCENE || Boolean(sceneOf(preset).flat);
+const WHOLE_FLAT = WHOLE.filter(isFlat);
+const WHOLE_SCENIC = WHOLE.filter((name) => !isFlat(name));
+// Those of the flat ones with no scene at all, for rolls that keep out of the scenes: a scene
+// may itself be `flat`.
+const WHOLE_SCENELESS = WHOLE_FLAT.filter((name) => sceneOf(name).name === NO_SCENE);
 const FILTERED = 0.5;
 
 // The shapes that keep the ridge a plain run of rows or one simple figure, and the share
-// of rolls that take one of them; the rest take one of the stranger shapes. With twice as
-// many usual shapes as strange ones, two rolls in three make every shape about as likely
-// as any other; a smaller share brings the strange ones up more often.
-const USUAL = ['barrel', 'canyon', 'flat', 'galaxy', 'hallway', 'joyride', 'puddle', 'radar', 'rollup', 'sandwich', 'smallworld', 'twirl', 'vinyl', 'wormhole'];
-const USUALLY = 0.67;
+// of rolls that take one of them; the rest take one of the stranger shapes. With three
+// times as many usual shapes as strange ones, three rolls in four make every shape about as
+// likely as any other; a smaller share brings the strange ones up more often.
+const USUAL = ['barrel', 'canyon', 'flat', 'hallway', 'joyride', 'puddle', 'radar', 'rollup', 'sandwich', 'smallworld', 'twirl', 'vinyl', 'wormhole'];
+const USUALLY = 0.76;
 
 // The share of rolls that land in a scene rather than none, and of wild rolls; and how
 // often each object a scene takes is in it, unless its entry gives a `chance` of its own.
@@ -89,27 +92,16 @@ const SCENIC = 0.2;
 const SCENIC_WILD = 0.5;
 const PRESENT = 0.5;
 
-// Entries made for one preset, which need the rest of that preset's look to make sense, or
-// which draw in place of the ridge and so leave the rolled line and tint nothing to do. The
-// filter `gleam` spills only light brighter than white, which next to nothing but the sigil has,
-// so rolled it takes a filter's place and changes nothing.
-const KEPT_OUT = { shape: LISTED.shape.filter((entry) => entry.ridge === false).map((entry) => entry.name), backdrop: ['spreadsheet', 'channels', 'faceplate'], filter: ['plotarea', 'teletext', 'gleam'] };
-// Lines whose finish is all worked out by the scene they were made for. With no scene every
-// one of them is the same plain sheet, so a roll takes them only in a scene.
-export const BARE_WITHOUT_SCENE = ['quicksilver', 'poolwater', 'lacquer', 'obsidian', 'polycarb', 'heath'];
 // Filters that draw by how bright the picture is, light on dark. A scene on a light palette
 // is bright all over, and comes out of them as a blank with the ridge lost in it, so a roll
 // does not put them together.
-export const WASHED_OUT = ['onebit', 'pocket', 'nightsight', 'scope', 'vfd', 'tty', 'typewriter'];
-// Filters a preset is not given when it is rolled as it is: `deepend` fills whatever has no
-// depth with water, and the sillyscope's trace is light laid over the screen, which has none.
-const CLASHES = { sillyscope: ['deepend'] };
+export const WASHED_OUT = ['onebit', 'pocket', 'vfd', 'tty', 'typewriter'];
 // The share of rolls that leave a slot at its first, plain entry. A roll then changes a
 // few things about the picture rather than all of them at once.
 const PLAIN = { tint: 0.25, backdrop: 0.4, filter: 0.5 };
 // The filters light enough to go over another one. A second filter is rolled this often,
 // from these alone, and only over a first.
-export const FINISHES = ['glowup', 'vignette', 'fringe', 'telly', 'tiltshift', 'solarise', 'spot'];
+export const FINISHES = ['glowup', 'vignette', 'fringe', 'telly', 'tiltshift', 'spot'];
 const FINISHED = 0.25;
 // The sliders a roll moves, each to somewhere between these two shares of the value the
 // rolled preset gives it, so a roll stays near what the preset was tuned to. The height
@@ -132,31 +124,35 @@ const pick = (list, random) => list[Math.min(list.length - 1, Math.floor(random(
 // A number from -1 up to 1.
 const either = (random) => random() * 2 - 1;
 
-// The names `slot` is rolled from: its plain first entry, and the others a roll may land
-// on, less any in `left`.
-function entries(slot, left = []) {
-  const [plain, ...others] = LISTED[slot].map((entry) => entry.name).filter((name) => !KEPT_OUT[slot]?.includes(name) && !left.includes(name));
-  return { plain, others };
+// The plain entry of `slot`, its first.
+const plainOf = (slot) => LISTED[slot][0].name;
+
+// The names a roll may land on for the setting `name` of a look: what suits the rest of it, as
+// far as that is known (`base`), less any in `left`. An entry made for one preset, or for one
+// scene, is among them only there.
+function choicesFor(name, base, left = []) {
+  const slot = name === 'filter2' ? 'filter' : name;
+  const plain = plainOf(slot);
+  const list = offered({ ...base, [name]: plain }, name) ?? LISTED[slot].map((entry) => entry.name);
+  // What is on is always offered, and here that is the plain entry, which a scene may not take.
+  const taken = allowed(base, name);
+  return list.filter((each) => !left.includes(each) && (!taken || taken.includes(each)));
 }
 
-// An entry for `slot`. `list` is what the scene takes for it, or null where it takes
-// anything; within a list the plain entry keeps its share, where the list has it. None in
-// `left` is taken, but for a list's first where the list has nothing else.
-function rollSlot(slot, random, wild, list = null, left = []) {
-  const { plain, others } = entries(slot, left);
-  if (list) {
-    const names = [plain, ...others].filter((name) => list.includes(name));
-    if (!names.length) return list[0];
-    const rest = names.filter((name) => name !== plain);
-    if (!wild && slot in PLAIN && names.includes(plain) && rest.length) return random() < PLAIN[slot] ? plain : pick(rest, random);
-    return pick(names, random);
-  }
-  if (!wild && slot === 'shape') {
+// An entry for `slot` of the look so far in `base`. The plain entry keeps its share, where the
+// look can have it. None in `left` is taken, but for the first the scene takes where it takes
+// nothing else.
+function rollSlot(slot, random, wild, base, left = []) {
+  const plain = plainOf(slot);
+  const names = choicesFor(slot, base, left);
+  if (!names.length) return allowed(base, slot)[0];
+  if (!wild && slot === 'shape' && names.length > 1) {
     const usual = random() < USUALLY;
-    return pick([plain, ...others].filter((name) => USUAL.includes(name) === usual), random);
+    return pick(names.filter((name) => USUAL.includes(name) === usual), random);
   }
-  if (!wild && slot in PLAIN) return random() < PLAIN[slot] ? plain : pick(others, random);
-  return pick([plain, ...others], random);
+  const rest = names.filter((name) => name !== plain);
+  if (!wild && slot in PLAIN && names.includes(plain) && rest.length) return random() < PLAIN[slot] ? plain : pick(rest, random);
+  return pick(names, random);
 }
 
 // `value` on one of the slider's own steps and within its range.
@@ -244,15 +240,12 @@ function pickByScene(presets, random) {
 function rollPreset(preset, random, held) {
   const look = { ...defaults(preset), ...held };
   if (random() >= FILTERED || Object.hasOwn(held, 'filter')) return look;
-  const { plain: none, others } = entries('filter');
-  const firsts = allowed({ scene: look.scene }, 'filter');
-  const seconds = allowed({ scene: look.scene }, 'filter2');
-  const left = [...unfit(look.scene, look.palette, look.colours), ...(CLASHES[preset] ?? [])];
+  const none = plainOf('filter');
   if (look.filter === none) {
-    const names = others.filter((name) => !left.includes(name) && (!firsts || firsts.includes(name)));
+    const names = choicesFor('filter', look, [none, ...unfit(look.scene, look.palette, look.colours)]);
     if (names.length) look.filter = pick(names, random);
   } else if (look.filter2 === none) {
-    const names = FINISHES.filter((name) => name !== look.filter && (!seconds || seconds.includes(name)));
+    const names = choicesFor('filter2', look, [look.filter]).filter((name) => FINISHES.includes(name));
     if (names.length) look.filter2 = pick(names, random);
   }
   return look;
@@ -269,7 +262,7 @@ function rollPreset(preset, random, held) {
 export function roll(random = Math.random, wild = false, held = {}, { flat = false } = {}) {
   if (!wild) {
     const kind = random();
-    const list = kind < AS_IS.scenic ? (flat ? [] : SCENE_PRESETS) : kind < AS_IS.scenic + AS_IS.flat ? (flat ? WHOLE_SCENELESS : WHOLE_FLAT) : [];
+    const list = kind < AS_IS.scenic ? (flat ? [] : WHOLE_SCENIC) : kind < AS_IS.scenic + AS_IS.flat ? (flat ? WHOLE_SCENELESS : WHOLE_FLAT) : [];
     const fits = presetsFitting(list, held);
     if (fits.length) return { ...rollPreset(kind < AS_IS.scenic ? pickByScene(fits, random) : pick(fits, random), random, held), whole: true };
   }
@@ -288,21 +281,18 @@ function assemble(random, wild, held, flat) {
   const colours = pick(palette.gradients, random).name;
   const washed = unfit(scene, held.palette ?? palette.name, held.colours ?? colours);
   // Rolls that keep out of the scenes keep out of the lines they take too (SCENE_LINES).
-  const left = { line: flat ? SCENE_LINES : scene === LISTED.scene[0].name ? BARE_WITHOUT_SCENE : [], filter: washed };
-  const [shape, line, tint, backdrop, filter] = ['shape', 'line', 'tint', 'backdrop', 'filter'].map((slot) => (
-    hold(slot, () => rollSlot(slot, random, wild, allowed({ scene }, slot), left[slot]))
-  ));
-  const none = entries('filter').plain;
-  const seconds = allowed({ scene }, 'filter2');
-  const within = (names) => names.filter((name) => !washed.includes(name) && (!seconds || seconds.includes(name)));
+  const left = { line: flat ? SCENE_LINES : [], filter: washed };
+  // The look so far, slot by slot: what suits a later one may go by an earlier.
+  const sofar = { preset, scene };
+  for (const slot of ['shape', 'line', 'tint', 'backdrop', 'filter']) sofar[slot] = hold(slot, () => rollSlot(slot, random, wild, sofar, left[slot]));
+  const { shape, line, tint, backdrop, filter } = sofar;
+  const none = plainOf('filter');
   const filter2 = hold('filter2', () => {
-    if (wild) {
-      // Any filter at all over the first, but not the first again.
-      const { plain, others } = entries('filter');
-      return pick(within([plain, ...others]).filter((name) => name === plain || name !== filter), random);
-    }
+    // Over the first, but not the first again.
+    const over = choicesFor('filter2', sofar, washed).filter((name) => name === none || name !== filter);
+    if (wild) return pick(over, random);
     if (filter === none || random() >= FINISHED) return none;
-    const finishes = within(FINISHES).filter((name) => name !== filter);
+    const finishes = over.filter((name) => FINISHES.includes(name));
     return finishes.length ? pick(finishes, random) : none;
   });
   const slider = (name) => (own?.kept.includes(name) ? base[name] : (wild ? strayed : swung)(name, base[name], random));
@@ -318,14 +308,13 @@ function assemble(random, wild, held, flat) {
 }
 
 // Entries a pane of the splitclock never takes. `bounce` and `chameleon` and `zap` each
-// keep state of their own in their module, as do `meander` and `plumbing` in the path they
-// travel along (laidPath), shared by every copy, so two panels drawing one at once would
-// fight over it. The rest are the lines made as the finishes of scenes' ground, which
+// keep state of their own in their module, shared by every copy, so two panels drawing one
+// at once would fight over it. The rest are the lines made as the finishes of scenes' ground, which
 // rolls that keep out of the scenes leave out too (SCENE_LINES): the heaviest of all to
 // compile, and a panel's look is compiled while the others are drawn, which on some
 // backends holds them still.
 export const PANEL_LEFT_OUT = {
-  shape: ['bounce', 'meander', 'plumbing'],
+  shape: ['bounce'],
   tint: ['chameleon'],
   line: ['zap', ...SCENE_LINES],
 };
@@ -341,7 +330,7 @@ export function rollPanel(random = Math.random, held = {}) {
   look.scene = none;
   for (const name of OBJECTS) look[name] = 0;
   for (const [slot, names] of Object.entries(PANEL_LEFT_OUT)) {
-    if (names.includes(look[slot])) look[slot] = rollSlot(slot, random, false, null, names);
+    if (names.includes(look[slot])) look[slot] = rollSlot(slot, random, false, look, names);
   }
   return look;
 }

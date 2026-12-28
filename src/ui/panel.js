@@ -4,7 +4,7 @@
 // and clear screen: the bank of kept looks, what a random look leaves alone and how often
 // the look changes by itself, and what a controller or a control surface is tied to.
 import { Pane } from 'tweakpane';
-import { SETTINGS, allowed, inUse } from '../settings.js';
+import { SETTINGS, allowed, offered, shown } from '../settings.js';
 import { LOCKS } from '../roll.js';
 import { AUTO_EVERY, AUTO_MODES, AUTO_UNITS } from '../auto.js';
 import { targets } from '../control/targets.js';
@@ -88,45 +88,52 @@ export function createPanel({ values, onChange, onPutBack, onResetView, onCopyLo
   }
 
   // `only`, if given, is the choices to offer in place of the setting's own.
+  // The setting whose own row is being changed, for as long as that takes.
+  let changing = null;
+  function changed(name, value) {
+    changing = name;
+    try { onChange(name, value); } finally { changing = null; }
+  }
   const bind = (parent, s, index, only = null) => bindSetting(parent, model, s, {
-    index, only, onChange, onPutBack, isRefreshing: () => refreshing, explain, pickable,
+    index, only, onChange: changed, onPutBack, isRefreshing: () => refreshing, explain, pickable,
   });
 
   const basics = SETTINGS.filter((s) => s.group === 'basic');
   const bindings = new Map(basics.map((s) => [s.name, bind(pane, s)]));
-  // What a look is put together from, one list per slot. In a scene each list offers only
-  // what the scene takes; `offered` is what each was last built with, null for all of it.
+  // What a look is put together from, one list per slot. Each list offers only what suits the
+  // rest of the look; `built` is what each was last built with, null for all of it.
   const look = pane.addFolder({ title: 'look', expanded: true });
   const parts = SETTINGS.filter((x) => x.group === 'look');
-  const offered = new Map(parts.map((s) => [s.name, allowed(model, s.name)]));
-  const lookBindings = new Map(parts.map((s) => [s.name, bind(look, s, undefined, offered.get(s.name))]));
+  const built = new Map(parts.map((s) => [s.name, offered(model, s.name)]));
+  const lookBindings = new Map(parts.map((s) => [s.name, bind(look, s, undefined, built.get(s.name))]));
   // How many of each thing are in the scene: only those it takes are offered.
   const objectsFolder = look.addFolder({ title: 'objects', expanded: false });
   const objectBindings = new Map(SETTINGS.filter((x) => x.group === 'objects').map((s) => [s.name, bind(objectsFolder, s)]));
   // The flow's row under 'more', which the scene limits as it does the look's lists: where
   // it is, and the choices it was last built with.
   let flowRow = null;
-  // A list whose choices the scene has changed is built again with only those; what is out
-  // of use is greyed, or for objects left out.
+  // A list whose choices have changed with the look is built again with only those; what
+  // makes no difference to the look is left out. A list is never built again in the middle of a
+  // change made in it, which would pull it from under itself: it waits for the next change.
   function showLimits() {
     parts.forEach((s, i) => {
-      const only = allowed(model, s.name);
-      if (String(only) !== String(offered.get(s.name))) {
+      const only = offered(model, s.name);
+      if (s.name !== changing && String(only) !== String(built.get(s.name))) {
         look.remove(lookBindings.get(s.name));
         lookBindings.set(s.name, bind(look, s, i, only));
-        offered.set(s.name, only);
+        built.set(s.name, only);
       }
+      lookBindings.get(s.name).hidden = !shown(model, s.name);
     });
     const flows = allowed(model, 'flow');
-    if (flowRow && String(flows) !== String(flowRow.only)) {
+    if (flowRow && changing !== 'flow' && String(flows) !== String(flowRow.only)) {
       const index = flowRow.folder.children.indexOf(flowRow.binding);
       flowRow.folder.remove(flowRow.binding);
       Object.assign(flowRow, { binding: bind(flowRow.folder, flowRow.s, index, flows), only: flows });
     }
-    lookBindings.get('backdrop').disabled = !inUse(model, 'backdrop');
     let any = false;
     for (const [name, binding] of objectBindings) {
-      binding.hidden = !inUse(model, name);
+      binding.hidden = !shown(model, name);
       any ||= !binding.hidden;
     }
     objectsFolder.hidden = !any;

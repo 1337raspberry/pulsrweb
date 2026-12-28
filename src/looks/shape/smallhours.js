@@ -31,6 +31,7 @@ export default {
   name: 'smallhours',
   // The ridge is not drawn: the room stands in for it.
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

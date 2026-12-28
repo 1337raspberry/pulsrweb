@@ -50,6 +50,7 @@ const follow = (from, to, dt, tau) => from + (to - from) * (1 - Math.exp(-dt / t
 export default {
   name: 'collisions',
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

@@ -25,6 +25,7 @@ export const GLOWTIDE = {
 
 export default {
   name: 'glowtide',
+  home: true,
   build: (c) => inkSkin(c, GLOWTIDE),
   surface: INK_SURFACE,
 };

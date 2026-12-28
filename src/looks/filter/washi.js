@@ -21,6 +21,7 @@ const SHOWS = { all: 0.045, wood: 0.13, fibre: 0.16 };
 
 export default {
   name: 'washi',
+  needs: 'scene',
   build: ({ colour, uv, depth, resolution, pixelRatio, light }) => {
     // Only the first filter is shown the scene itself, whose depth lines up with the picture.
     const first = !colour.isRTTNode && !!depth;

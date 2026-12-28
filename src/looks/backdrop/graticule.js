@@ -92,6 +92,7 @@ const codeOf = (seconds) => {
 
 export default {
   name: 'graticule',
+  home: true,
   build: ({ uv, background, light, resolution, pixelRatio }) => {
     const ink = light.value > 0.5 ? INKS.light : INKS.dark;
     // The palette's background as the canvas wants it; the frame is drawn again if it changes.

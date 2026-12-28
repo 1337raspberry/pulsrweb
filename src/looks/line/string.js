@@ -39,6 +39,7 @@ const INK = 0.55;
 
 export default {
   name: 'string',
+  home: true,
   build: (c) => {
     const live = c.row.live;
     const core = baseHalf(c).mul(select(live, float(LIVE_WIDE), mix(float(FAR_WIDE), float(NEAR_WIDE), c.row.near)));

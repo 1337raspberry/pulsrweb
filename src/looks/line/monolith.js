@@ -10,6 +10,7 @@ const LOOKS = 5;
 
 export default {
   name: 'monolith',
+  home: true,
   build: (c) => {
     if (c.scene?.towers) return { line: false, curtain: false };
     const wide = Math.max(1, Math.floor(c.points / STEPS));

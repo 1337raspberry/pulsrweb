@@ -29,6 +29,7 @@ export const CLEARWATER = {
 
 export default {
   name: 'clearwater',
+  home: true,
   build: (c) => inkSkin(c, CLEARWATER),
   surface: INK_SURFACE,
 };

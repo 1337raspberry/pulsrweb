@@ -144,7 +144,7 @@ describe('flat', () => {
       return { x: 0, z: -1.5, radius: 2 };
     };
     const { surface } = made({}, { ground: 0, rim });
-    expect(asked).toEqual({ rows: 4, spacing: 1, away: true, rear: false, lead: 6.4, apron: 0, width: 16 });
+    expect(asked).toEqual({ rows: 4, spacing: 1, away: true, lead: 6.4, apron: 0, width: 16 });
     expect(surface.reach()).toMatchObject({ left: -2, right: 2 });
     // On it a body is held up; past the edge nothing holds it, level ground or no.
     expect(surface.touch([0, 0.5, -1.5], 1)).not.toBeNull();

@@ -28,6 +28,7 @@ const ALARM = 1.2; // seconds the picture stays turned after a drop
 export default {
   name: 'reserve',
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

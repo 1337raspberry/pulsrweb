@@ -4,6 +4,7 @@ import { liquidSkin, liquidSurface } from '../lib/line-liquid.js';
 
 export default {
   name: 'poolwater',
+  home: true,
   build: (c) => liquidSkin(c, 'water'),
   surface: liquidSurface('water'),
 };

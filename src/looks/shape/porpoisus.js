@@ -62,6 +62,7 @@ export default {
   name: 'porpoisus',
   // The ridge is not drawn: the hoops and the title stand in for it.
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

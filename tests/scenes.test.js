@@ -13,12 +13,11 @@ import { RING_FADE, RING_SPEED } from '../src/scene/ripples.js';
 import { LANDS, landGeometry, offLand } from '../src/looks/lib/lagoon-land.js';
 import { rockAt } from '../src/looks/scene/lagoon.js';
 import { courseAt, trimAt } from '../src/looks/object/boat.js';
-import { seenHalfAt, waterlineAt } from '../src/looks/scene/shore.js';
 
 test('the registries', () => {
   expect(SLOTS.scene[0].name).toBe('none');
-  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'shore', 'lagoon', 'hills', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'highway', 'natatorium', 'plaza', 'lacquer', 'haar', 'coldstart', 'nave', 'minidisc', 'launchbay', 'campsite']);
-  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'riders', 'baubles', 'presents', 'candycanes', 'firs', 'snowmen', 'sleigh', 'skulls', 'spires', 'ribs', 'flamingos', 'beachballs', 'notes', 'sparks', 'orbs', 'boat']);
+  expect(SLOTS.scene.map((e) => e.name)).toEqual(['none', 'sea', 'lagoon', 'hills', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'highway', 'natatorium', 'plaza', 'lacquer', 'haar', 'coldstart', 'nave', 'minidisc', 'launchbay', 'campsite']);
+  expect(OBJECTS).toEqual(['ducks', 'balls', 'cubes', 'torus', 'tubecube', 'cones', 'columns', 'palms', 'islands', 'trees', 'worms', 'teapots', 'prisms', 'busts', 'ships', 'landers', 'plectrums', 'drumkey', 'riders', 'baubles', 'presents', 'candycanes', 'firs', 'snowmen', 'sleigh', 'skulls', 'spires', 'ribs', 'notes', 'sparks', 'orbs', 'boat']);
   // An object is a setting of its own name, so the names must not meet.
   const names = SETTINGS.map((s) => s.name);
   expect(new Set(names).size).toBe(names.length);
@@ -36,7 +35,7 @@ test('what a scene takes', () => {
   // the order the setting offers them in; with no scene those are offered too, and a link
   // to one in a scene gets none.
   const filters = SETTINGS.find((s) => s.name === 'filter').choices;
-  const lines = ['haze', 'plotarea', 'pressrun', 'teletext', 'tubes', 'vector', 'xerox'];
+  const lines = ['haze', 'plotarea', 'pressrun', 'teletext', 'tubes', 'vector'];
   expect(SLOTS.filter.filter((e) => e.scene === false).map((e) => e.name).sort()).toEqual(lines);
   for (const scene of SLOTS.scene.slice(1)) for (const name of ['filter', 'filter2']) {
     expect(allowed({ scene: scene.name }, name), scene.name).toEqual(filters.filter((n) => !lines.includes(n)));
@@ -50,11 +49,11 @@ test('what a scene takes', () => {
   // What a filter asks to be given as the ground of a scene is one of the kinds there are.
   for (const e of SLOTS.filter) expect([undefined, false, 'lit', 'highlights', 'ground'], e.name).toContain(e.scene);
   expect(allowed({ scene: 'sea' }, 'tint')).toBeNull();
-  const sea = fitted({ ...defaults('immersive'), scene: 'sea', shape: 'galaxy', line: 'zap', backdrop: 'studio' });
+  const sea = fitted({ ...defaults('immersive'), scene: 'sea', shape: 'mobius', line: 'zap', backdrop: 'studio' });
   expect([sea.shape, sea.line, sea.backdrop]).toEqual(['flat', 'mercury', 'plain']);
   const kept = fitted({ ...defaults('immersive'), scene: 'sea', line: 'petrol', backdrop: 'dusk' });
   expect([kept.line, kept.backdrop]).toEqual(['petrol', 'dusk']);
-  expect(fitted({ ...defaults(), shape: 'galaxy' }).shape).toBe('galaxy');
+  expect(fitted({ ...defaults(), shape: 'mobius' }).shape).toBe('mobius');
   expect(allowed({ scene: 'hills' }, 'line')).toEqual(['turf']);
   const hills = fitted({ ...defaults('bathtime'), scene: 'hills' });
   expect([hills.shape, hills.line, hills.backdrop]).toEqual(['flat', 'turf', 'dusk']);
@@ -62,13 +61,13 @@ test('what a scene takes', () => {
   const dunes = fitted({ ...defaults('bliss'), scene: 'dunes' });
   expect([dunes.shape, dunes.line, dunes.backdrop]).toEqual(['flat', 'sand', 'summer']);
   expect(allowed({ scene: 'vapor' }, 'line')).toEqual(['tiles']);
-  const vapor = fitted({ ...defaults('immersive'), scene: 'vapor', shape: 'galaxy', line: 'zap', backdrop: 'studio' });
+  const vapor = fitted({ ...defaults('immersive'), scene: 'vapor', shape: 'mobius', line: 'zap', backdrop: 'studio' });
   expect([vapor.shape, vapor.line, vapor.backdrop]).toEqual(['flat', 'tiles', 'retrosun']);
   expect(allowed({ scene: 'moon' }, 'line')).toEqual(['dust']);
-  const moon = fitted({ ...defaults('immersive'), scene: 'moon', shape: 'galaxy', line: 'zap', backdrop: 'studio' });
+  const moon = fitted({ ...defaults('immersive'), scene: 'moon', shape: 'mobius', line: 'zap', backdrop: 'studio' });
   expect([moon.shape, moon.line, moon.backdrop]).toEqual(['flat', 'dust', 'earthrise']);
   expect(allowed({ scene: 'snare' }, 'line')).toEqual(['skin']);
-  const snare = fitted({ ...defaults('immersive'), scene: 'snare', shape: 'galaxy', line: 'zap', backdrop: 'studio' });
+  const snare = fitted({ ...defaults('immersive'), scene: 'snare', shape: 'mobius', line: 'zap', backdrop: 'studio' });
   expect([snare.shape, snare.line, snare.backdrop]).toEqual(['flat', 'skin', 'plain']);
 });
 test('what is in use', () => {
@@ -106,12 +105,12 @@ test('what is in use', () => {
 test('the things in bathtime are in use on the flat ridge, and not on a shape with no faces', () => {
   expect(inUse({ ...defaults('bathtime') }, 'ducks')).toBe(true);
   expect(inUse({ ...defaults('bathtime') }, 'balls')).toBe(true);
-  expect(inUse({ ...defaults('bathtime'), shape: 'galaxy' }, 'ducks')).toBe(false);
+  expect(inUse({ ...defaults('bathtime'), shape: 'mobius' }, 'ducks')).toBe(false);
 });
 test('links', () => {
-  expect(decode('scene=sea&shape=galaxy&line=zap&ducks=5').values).toEqual({ scene: 'sea', ducks: 5 });
+  expect(decode('scene=sea&shape=mobius&line=zap&ducks=5').values).toEqual({ scene: 'sea', ducks: 5 });
   expect(decode('scene=nonsense&ducks=99').values).toEqual({ ducks: 8 });
-  expect(decode('shape=galaxy&ducks=3').values).toEqual({ shape: 'galaxy', ducks: 3 });
+  expect(decode('shape=mobius&ducks=3').values).toEqual({ shape: 'mobius', ducks: 3 });
   expect(encode({ ...defaults(), scene: 'sea', ducks: 5 })).toBe('scene=sea&ducks=5');
 });
 
@@ -508,24 +507,6 @@ test('the hellscape is level along its river, with cliffs beside it, a volcano b
   expect(hell.rules.gravity).toBe(SLOTS.scene.find((e) => e.name === 'hills').rules.gravity);
 });
 
-test('the shore takes its own things, and no other scene does', () => {
-  const shore = SLOTS.scene.find((e) => e.name === 'shore');
-  expect(shore.objects).toEqual(['flamingos', 'beachballs']);
-  // The floats have no weight; the balls are bodies, and need a surface to land on.
-  expect(SLOTS.object.find((e) => e.name === 'flamingos')).toMatchObject({ most: 3, weightless: true });
-  const balls = SLOTS.object.find((e) => e.name === 'beachballs');
-  expect(balls).toMatchObject({ most: 3, needs: 'surface' });
-  expect(balls.weightless).toBeUndefined();
-  for (const name of shore.objects) {
-    expect(inUse({ ...defaults('shore') }, name), name).toBe(true);
-    expect(inUse({ ...defaults('bathtime') }, name), name).toBe(false);
-    for (const scene of SLOTS.scene) if (scene.name !== 'shore') expect(scene.objects ?? [], name).not.toContain(name);
-  }
-  // The preset opens with one float and two balls.
-  expect(defaults('shore').flamingos).toBe(1);
-  expect(defaults('shore').beachballs).toBe(2);
-});
-
 test('the lagoon is one sea in four ways of drawing it, each with a preset', () => {
   const lagoon = SLOTS.scene.find((e) => e.name === 'lagoon');
   expect(lagoon.lines).toEqual(['celsea', 'woodcut', 'glowtide', 'clearwater']);
@@ -577,50 +558,6 @@ test('the lagoon knows how far off its land is, and its land stands where it say
     expect(offLand(LANDS, position.getX(i), position.getZ(i))).toBeLessThan(0.01);
   }
   expect(checked).toBeGreaterThan(100);
-});
-
-test('the shore is a level sea with sand standing out of it, and its rows are a fan', () => {
-  const { rules } = SLOTS.scene.find((e) => e.name === 'shore');
-  // Things bounce on its water as on its sand, and none goes under.
-  expect(rules.liquid).toBe(false);
-  expect(rules.ground).toBe(0);
-  for (const x of [-9, 0, 7]) {
-    expect(rules.land(x, waterlineAt(x) + 3), `sand at ${x}`).toBeGreaterThan(0);
-    expect(rules.land(x, waterlineAt(x) - 3), `sea at ${x}`).toBeLessThan(0);
-  }
-  // The rows are laid as wide as the view at each distance, and a little over; there is
-  // no edge to them.
-  const rim = rules.rim({ rows: 240, spacing: 0.69, away: true, lead: 6.4, apron: 8, width: 20 });
-  expect(rim.radius).toBeUndefined();
-  for (const z of [4, 0, -30, -120]) {
-    expect(rim.lay(10, z)[0] / seenHalfAt(z), `row end at ${z}`).toBeCloseTo(1.12, 6);
-    expect(rim.lay(-10, z)).toEqual([-rim.lay(10, z)[0], z]);
-    const [x, back] = rim.from(...rim.lay(3.7, z));
-    expect(x).toBeCloseTo(3.7, 6);
-    expect(back).toBe(z);
-  }
-  expect(rim.lay(10, -120)[0]).toBeGreaterThan(rim.lay(10, 0)[0] * 3);
-  // Its walls are out of the picture, past its sides where things are drawn back to and
-  // its lower edge on the dry sand, and out at sea.
-  const walls = rules.bounds();
-  expect(walls.maxX).toBeGreaterThan(seenHalfAt(rules.pull().z) + 1);
-  expect(walls.maxX).toBeLessThan(seenHalfAt(rules.pull().z) + 3);
-  expect(walls.maxZ).toBeGreaterThan(15.5);
-  expect(walls.minX).toBe(-walls.maxX);
-  expect(rules.land(0, walls.maxZ)).toBeGreaterThan(0.3);
-  expect(walls.minZ).toBeLessThan(-20);
-  // Things are drawn back to the first of the waves, in the air too.
-  const to = rules.pull();
-  expect(to.x).toBe(0);
-  expect(to.z).toBeGreaterThan(-6);
-  expect(to.z).toBeLessThan(2);
-  expect(to.by).toBeGreaterThan(0);
-  expect(to.by).toBeLessThan(rules.gravity / 3);
-  expect(to.aloft).toBe(true);
-  // Things are dropped on the first of the rows, and taken away from far out at sea.
-  expect(rules.drop.from + rules.drop.depth).toBeLessThan(0.12);
-  expect(rules.strays).toMatchObject({ back: expect.any(Number), side: expect.any(Number), after: expect.any(Number) });
-  expect(rules.strays.back).toBeLessThan(0.3);
 });
 
 test('the highway takes its string and its gems, and nothing that needs ground', () => {

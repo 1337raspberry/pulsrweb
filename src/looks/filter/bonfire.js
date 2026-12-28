@@ -17,6 +17,7 @@ const COOL = [1.7, 0.75];
 
 export default {
   name: 'bonfire',
+  needs: 'ridge',
   build: (context) => {
     const { colour, uv, resolution, background, stops, light, time } = context;
     const standout = standoutOf(background, stops);

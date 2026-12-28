@@ -116,16 +116,16 @@ Numbers can be whole or decimal. Names are sent as text.
 
 | setting | in the options | takes |
 | --- | --- | --- |
-| `preset` | visual preset | division, 3ddvd, 4am, afterimage, allotment, bart, blip, bold, borealis, bside, bulkhead, bump, camino, cathode, chopped, coaster, collisions, conch, contour, demodisc, diorama, dmg, dubplate, elevate, exosigil, fizzy, flashy, fleetings, floob, flyposted, funnies, harmonics, hazard, heatgraph, helltube, hexes, highway, homepage, hypersurge, jumper, kerning, lido, lighthole, lightspeed, liquid, livery, llama, loopy, magma, manual, masking, mirrorhole, molars, moshtext, nosta, nostep, obi, og, openlate, p100, panelgap, polygraph, porpoisus, pulse, quorum, redpill, reserve, reticle, runner, saver, search, sigil, sillyscope, skinned, slaps, smallhours, snowday, spacecam, spacedots, spaghettify, spines, sprue, stowage, struggler, sub, sumi, tendrils, tower, trackwork, tspin, ttyl, ttyworld, twofaced, uplift, vlookup, walldots, waterslide, woims, bathtime, bios, bliss, clearwater, dunes, fionnsway, glowtide, haar, hellscape, hokusai, lacquer, lagoon, launchbay, marshmallow, minidisc, moon, motocross, nightswim, northpole, plaza, shore, snare, vapor, vespers |
+| `preset` | visual preset | division, borealis, diorama, dmg, elevate, funnies, heatgraph, lido, og, openlate, p100, sillyscope, sumi, tspin, vlookup, walldots, bart, blip, bside, camino, cathode, flashy, floob, harmonics, helltube, lighthole, llama, mirrorhole, moshtext, obi, runner, spacecam, struggler, ttyworld, bathtime, bliss, dunes, highway, lacquer, moon, plaza, snare, vapor, bios, clearwater, fionnsway, glowtide, haar, hellscape, hokusai, lagoon, launchbay, marshmallow, minidisc, motocross, nightswim, northpole, vespers, afterimage, allotment, bulkhead, bump, chopped, coaster, collisions, conch, contour, demodisc, dubplate, exosigil, fleetings, flyposted, hazard, hexes, homepage, hypersurge, jumper, kerning, liquid, livery, loopy, manual, masking, molars, nostep, panelgap, polygraph, porpoisus, quorum, reserve, reticle, search, sigil, skinned, slaps, smallhours, spaghettify, spines, sprue, stowage, tendrils, trackwork, twofaced, uplift, waterslide |
 | `palette` | palette | ayu, catppuccin, dracula, everforest, gotham, greyscale, gruvbox, kanagawa, nord, one-dark, print, rose-pine, solarized, tokyo-night |
 | `colours` | colours | a name from the colours list of the palette that is on |
-| `scene` | 3d scene | none, campsite, coldstart, dunes, fionnsway, haar, hellscape, highway, hills, lacquer, lagoon, launchbay, minidisc, moon, motocross, natatorium, nave, northpole, plaza, sea, shore, snare, vapor |
-| `shape` | shape | accretion, afterimage, allotment, barrel, beam, bounce, bulkhead, bump, bundle, canyon, chopped, coaster, collisions, conch, contour, demodisc, drum, dubplate, exosigil, flat, fleetings, flyposted, galaxy, hallway, hazard, hexes, homepage, hypersurge, joyride, jumper, kerning, liquid, livery, loopy, manual, marble, masking, meander, mobius, molars, nostep, panelgap, plumbing, porpoisus, puddle, quorum, radar, reserve, reticle, rollup, sandwich, search, sigil, skinned, slaps, smallhours, smallworld, spines, sprue, stowage, tendrils, totem, traces, trackwork, twirl, twofaced, uplift, vinyl, waterslide, wormhole |
-| `line` | line | area, bricks, chrome, clay, dashed, dots, drip, fairy, flames, glass, grid, neon, nib, papercut, ribbon, scope, sketch, skyline, solid, sparks, string, veils, wireframe, yarn, zap, celsea, clearwater, dirt, dust, glowtide, heath, lacquer, lava, mercury, monolith, obsidian, petrol, polycarb, poolwater, quicksilver, sand, skin, snow, surf, tiles, turf, woodcut |
-| `tint` | tint | none, borealis, chameleon, crest, embers, flashbulb, frets, glitter, haze, oilslick, onetwo, p7, prism, recede, redline, redshift, relief, series, sonar, swell, teletext, thermal, tidelines, wake |
-| `backdrop` | backdrop | aurora, channels, cinders, cityglow, clearnight, cutout, daydream, dusk, earthrise, eclipse, faceplate, flyer, fujiyama, gasgiant, glyphfall, graticule, maze, moons, nebula, pipes, plain, retrosun, ricochet, smokies, spreadsheet, stargazer, studio, summer |
-| `filter` | filter | none, bleed, bonfire, deepend, echo, foil, fringe, gleam, glowup, haze, solarise, spot, tiltshift, tubes, vignette, arcade, blueprint, bodycam, cctv, cel, flurry, fpv, holo, ledwall, mirage, nightsight, onebit, pixelart, plotarea, pocket, pressrun, ps1, scope, stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, washi, windowpane, xerox, braille, teletext, tty, typewriter, fluted, kaleido, mirror, mosh, vortex |
-| `filter2` | second filter | none, bleed, bonfire, deepend, echo, foil, fringe, gleam, glowup, haze, solarise, spot, tiltshift, tubes, vignette, arcade, blueprint, bodycam, cctv, cel, flurry, fpv, holo, ledwall, mirage, nightsight, onebit, pixelart, plotarea, pocket, pressrun, ps1, scope, stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, washi, windowpane, xerox, braille, teletext, tty, typewriter, fluted, kaleido, mirror, mosh, vortex |
+| `scene` | 3d scene | none, campsite, coldstart, dunes, fionnsway, haar, hellscape, highway, hills, lacquer, lagoon, launchbay, minidisc, moon, motocross, natatorium, nave, northpole, plaza, sea, snare, vapor |
+| `shape` | shape | accretion, afterimage, allotment, barrel, beam, bounce, bulkhead, bump, bundle, canyon, chopped, coaster, collisions, conch, contour, demodisc, drum, dubplate, exosigil, flat, fleetings, flyposted, hallway, hazard, hexes, homepage, hypersurge, joyride, jumper, kerning, liquid, livery, loopy, manual, masking, mobius, molars, nostep, panelgap, porpoisus, puddle, quorum, radar, reserve, reticle, rollup, sandwich, search, sigil, skinned, slaps, smallhours, smallworld, spines, sprue, stowage, tendrils, traces, trackwork, twirl, twofaced, uplift, vinyl, waterslide, wormhole |
+| `line` | line | area, bricks, chrome, dots, drip, flames, glass, grid, neon, nib, papercut, ribbon, scope, sketch, skyline, solid, sparks, string, veils, wireframe, yarn, zap, celsea, clearwater, dirt, dust, glowtide, heath, lacquer, lava, mercury, monolith, obsidian, petrol, polycarb, poolwater, sand, skin, snow, surf, tiles, turf, woodcut |
+| `tint` | tint | none, borealis, chameleon, embers, flashbulb, frets, glitter, haze, oilslick, onetwo, p7, prism, recede, redshift, relief, series, sonar, swell, teletext, thermal, wake |
+| `backdrop` | backdrop | aurora, channels, cinders, cityglow, clearnight, cutout, daydream, dusk, earthrise, eclipse, faceplate, flyer, fujiyama, gasgiant, glyphfall, graticule, maze, moons, nebula, pipes, plain, retrosun, smokies, spreadsheet, stargazer, studio, summer |
+| `filter` | filter | none, bleed, bonfire, deepend, echo, foil, fringe, glowup, haze, spot, tiltshift, tubes, vignette, arcade, blueprint, bodycam, cctv, cel, flurry, fpv, holo, ledwall, mirage, onebit, pixelart, plotarea, pocket, pressrun, ps1, stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, washi, windowpane, braille, teletext, tty, typewriter, fluted, kaleido, mirror, mosh, vortex |
+| `filter2` | second filter | none, bleed, bonfire, deepend, echo, foil, fringe, glowup, haze, spot, tiltshift, tubes, vignette, arcade, blueprint, bodycam, cctv, cel, flurry, fpv, holo, ledwall, mirage, onebit, pixelart, plotarea, pocket, pressrun, ps1, stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, washi, windowpane, braille, teletext, tty, typewriter, fluted, kaleido, mirror, mosh, vortex |
 | `ducks` | ducks | 0 to 8 |
 | `balls` | balls | 0 to 6 |
 | `cubes` | cubes | 0 to 6 |
@@ -154,8 +154,6 @@ Numbers can be whole or decimal. Names are sent as text.
 | `skulls` | skulls | 0 to 8 |
 | `spires` | spires | 0 to 10 |
 | `ribs` | ribs | 0 to 2 |
-| `flamingos` | flamingos | 0 to 3 |
-| `beachballs` | beachballs | 0 to 3 |
 | `notes` | notes | 0 to 24 |
 | `sparks` | sparks | 0 to 6 |
 | `orbs` | orbs | 0 to 8 |
@@ -169,7 +167,7 @@ Numbers can be whole or decimal. Names are sent as text.
 | `attack` | attack | 0.05 to 1 |
 | `decay` | decay | 0.05 to 1 |
 | `rising` | rising | 0 or 1 |
-| `flow` | flow | away, rear view, towards live |
+| `flow` | flow | away, towards live |
 | `pause` | pause on silence | 0 or 1 |
 | `sync` | file sound sync | -300 to 300 |
 | `lineWidth` | line width | 0.5 to 6 |
@@ -231,8 +229,6 @@ npm test
 ## Thanks
 
 The liquid metal of the `mercury` and `petrol` lines and the filaments of the `plasma` backdrop follow two days of Adam Chernick's [Codevember 2026](https://github.com/acher249/codevember-2026) (MIT): Melt and Bolt.
-
-The water that runs up the beach of the `shore` scene follows the shallow water solver of Zicore's [swash](https://github.com/Zicore/swash) (MIT), rewritten to run without compute shaders.
 
 The drawn water of the `lagoon` scene (the `celsea`, `woodcut`, `glowtide` and `clearwater` lines) and the clouds and mountain of its skies follow [stylized water](https://github.com/dxu/wobble-fx/tree/main/stylized-water) in dxu's wobble-fx (MIT).
 

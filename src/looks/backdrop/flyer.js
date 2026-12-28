@@ -25,6 +25,7 @@ const GONE = 0.55;
 
 export default {
   name: 'flyer',
+  home: true,
   colour: ({ uv, resolution, pixelRatio, background, stops, light, time, signals, ridge }) => {
     const p = centred(uv, resolution).toVar();
     const off = length(p).toVar();

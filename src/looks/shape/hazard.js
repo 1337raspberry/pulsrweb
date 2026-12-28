@@ -62,6 +62,7 @@ export default {
     'KEEP LOOSE CLOTHING, LONG HAIR AND SMALL ORNAMENTS CLEAR OF THE SUB WHILE IT IS TURNING.': 'PURSUE ALL AVENUES OF RECOMPENSE DELAY FURTHER ACTIONS UNTIL HORIZON. DO NOT RETURN',
   },
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

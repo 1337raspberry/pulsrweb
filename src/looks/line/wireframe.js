@@ -26,6 +26,7 @@ const HOT = 0.22;
 
 export default {
   name: 'wireframe',
+  home: true,
   build: (c) => {
     // Half the tube's width, in device pixels.
     const half = c.resolution.y.mul(RIBBON / 2).mul(c.u.lineWidth.div(2));

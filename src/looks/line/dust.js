@@ -15,6 +15,7 @@ const CAST = { side: SUN_SIDE, reach: 0.5, shadow: browShadow };
 
 export default {
   name: 'dust',
+  home: true,
   build: (c) => flockSkin(c, DUST, { step: STEP, finish: dust, tinted: TINTED, cast: CAST }),
   surface: { ...SHEET_SURFACE, step: STEP },
 };

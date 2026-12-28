@@ -9,10 +9,9 @@
 // layout over in the world; see `faces` in src/looks/shape/flat.js.
 //
 // A scene whose ground is round, as a drum's skin is, says so in its rules' `rim`: handed
-// the ridge's `{ rows, spacing, away, rear, lead, apron, width }` (how many rows are drawn
-// and how far apart, whether they flow away from the camera, whether they are seen from
-// behind, as the rear view flow has them, how far in front of the origin they start when
-// they do not flow away, how many rows of apron lie in front of the live row, and how
+// the ridge's `{ rows, spacing, away, lead, apron, width }` (how many rows are drawn
+// and how far apart, whether they flow away from the camera, how far in front of the origin
+// they start when they do not, how many rows of apron lie in front of the live row, and how
 // wide a row is), it gives `{ x, z, radius }`, the middle of the ground in the world and
 // its radius, beyond which there is nothing to touch. It may also give `lay(x, z)`, where
 // in the world the flat layout's point `x`, `z` is laid, with `from(x, z)`, the other way;
@@ -132,7 +131,7 @@ export function createSurface(ridge) {
     const honoured = !!smoothing?.apron;
     const A = honoured && away ? Math.max(Math.round(apron), 0) : 0;
     const width = faces.length ? Math.hypot(...faces[0].along) : ridge.WIDTH;
-    round = rim ? rim({ rows: shown, spacing, away, rear: u.rear?.value > 0.5, lead: ridge.LEAD, apron: A, width }) : null;
+    round = rim ? rim({ rows: shown, spacing, away, lead: ridge.LEAD, apron: A, width }) : null;
     const E = honoured ? ebb : 0;
     const trench = u.trench.value;
     for (let i = 0; i < points; i++) {

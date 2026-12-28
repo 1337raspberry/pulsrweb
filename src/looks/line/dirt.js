@@ -12,6 +12,7 @@ const TINTED = 0.3;
 
 export default {
   name: 'dirt',
+  home: true,
   build: (c) => flockSkin(c, DIRT, { step: STEP, tinted: TINTED }),
   surface: { ...SHEET_SURFACE, step: STEP },
 };

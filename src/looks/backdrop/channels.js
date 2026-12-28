@@ -54,6 +54,7 @@ const two = (n) => String(n).padStart(2, '0');
 
 export default {
   name: 'channels',
+  home: true,
   build: ({ uv, background, light, resolution, pixelRatio, signals }) => {
     const ink = light.value > 0.5 ? INKS.light : INKS.dark;
 

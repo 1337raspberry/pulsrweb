@@ -61,12 +61,6 @@ export const rampN = (colours, t) => {
 // A fixed colour from a hex string (sRGB, as palettes are written), as a TSL constant.
 export const hex = (text) => color(new Color(text));
 
-// `c` with its colourfulness scaled by `k` (0 grey, 1 as it is), at the same lightness.
-export const withChroma = (c, k) => {
-  const o = toLab(c);
-  return fromLab(vec3(o.x, o.yz.mul(k)));
-};
-
 // `c` with its hue turned by `angle` radians, at the same lightness and colourfulness.
 export const turnHue = (c, angle) => {
   const o = toLab(c);

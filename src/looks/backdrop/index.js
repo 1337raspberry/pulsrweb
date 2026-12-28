@@ -22,7 +22,6 @@ import studio from './studio.js';
 import spreadsheet from './spreadsheet.js';
 import pipes from './pipes.js';
 import maze from './maze.js';
-import ricochet from './ricochet.js';
 // Plasma is not offered for now: the entry is kept in its file but out of the list, so it
 // cannot be chosen or rolled.
 // import plasma from './plasma.js';
@@ -31,4 +30,4 @@ import channels from './channels.js';
 import faceplate from './faceplate.js';
 import flyer from './flyer.js';
 
-export default [plain, dusk, daydream, summer, cutout, fujiyama, clearnight, moons, earthrise, smokies, retrosun, cityglow, glyphfall, aurora, gasgiant, eclipse, stargazer, nebula, cinders, studio, spreadsheet, pipes, maze, ricochet, /* plasma, */ graticule, channels, faceplate, flyer];
+export default [plain, dusk, daydream, summer, cutout, fujiyama, clearnight, moons, earthrise, smokies, retrosun, cityglow, glyphfall, aurora, gasgiant, eclipse, stargazer, nebula, cinders, studio, spreadsheet, pipes, maze, /* plasma, */ graticule, channels, faceplate, flyer];

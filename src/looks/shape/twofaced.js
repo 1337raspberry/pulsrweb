@@ -62,6 +62,7 @@ function fill(ctx, text, x, y, w, h, weight) {
 export default {
   name: 'twofaced',
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

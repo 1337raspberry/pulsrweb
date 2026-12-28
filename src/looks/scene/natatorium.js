@@ -109,7 +109,7 @@ function surfaces() {
 export default {
   name: 'natatorium',
   shapes: ['flat'],
-  lines: ['poolwater', 'quicksilver'],
+  lines: ['poolwater'],
   objects: ['balls', 'ducks'],
   flows: ['away'],
   rules: {

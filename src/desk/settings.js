@@ -5,7 +5,7 @@
 // and paste look sit at the top of the look column. The cover's made-up signal has nothing
 // to do with a show, so its settings are left out.
 import { Pane } from 'tweakpane';
-import { SETTINGS, allowed, inUse } from '../settings.js';
+import { SETTINGS, offered, shown } from '../settings.js';
 import { bindSetting } from '../ui/rows.js';
 
 // How long the copy button shows what happened, in ms.
@@ -97,7 +97,7 @@ function build(link, values) {
     for (const { title, names } of sections) {
       const parent = title ? panes[column].addFolder({ title, expanded: true }) : panes[column];
       if (title) folders.set(title, parent);
-      for (const name of names) rows.set(name, { parent, binding: bind(parent, SETTING.get(name), undefined, allowed(model, name)) });
+      for (const name of names) rows.set(name, { parent, binding: bind(parent, SETTING.get(name), undefined, offered(model, name)) });
     }
   }
   // Builds the row for `name` again in its place, offering `only` (all its own choices if null).
@@ -108,23 +108,23 @@ function build(link, values) {
     rows.set(name, { parent, binding: bind(parent, SETTING.get(name), index, only) });
   }
 
-  // In a scene each look list, and the flow, offers only what the scene takes, as the options do; `offered`
-  // is what each was last built with, null for all of it. What is out of use is greyed, or
-  // for objects left out.
+  // Each look list, and the flow, offers only what suits the rest of the look, as the options
+  // do; `built` is what each was last built with, null for all of it. What makes no difference
+  // to the look is left out.
   const limited = [...PARTS, 'flow'];
-  const offered = new Map(limited.map((name) => [name, allowed(model, name)]));
+  const built = new Map(limited.map((name) => [name, offered(model, name)]));
   function showLimits() {
     for (const name of limited) {
-      const only = allowed(model, name);
-      if (String(only) === String(offered.get(name))) continue;
+      const only = offered(model, name);
+      if (String(only) === String(built.get(name))) continue;
       rebind(name, only);
-      offered.set(name, only);
+      built.set(name, only);
     }
-    rows.get('backdrop').binding.disabled = !inUse(model, 'backdrop');
+    for (const name of PARTS) rows.get(name).binding.hidden = !shown(model, name);
     let any = false;
     for (const name of OBJECTS) {
       const { binding } = rows.get(name);
-      binding.hidden = !inUse(model, name);
+      binding.hidden = !shown(model, name);
       any ||= !binding.hidden;
     }
     folders.get('objects').hidden = !any;

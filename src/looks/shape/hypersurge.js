@@ -47,6 +47,7 @@ const lengthOf = (points) => points.reduce((sum, [r, z], i) => sum + (i ? Math.h
 export default {
   name: 'hypersurge',
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

@@ -153,6 +153,7 @@ function numberOn(ctx, w, h, text) {
 export default {
   name: 'dubplate',
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

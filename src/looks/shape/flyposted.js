@@ -56,6 +56,7 @@ const OWN = { peak: 0.6, lineWidth: 1.25, rows: 78 };
 export default {
   name: 'flyposted',
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

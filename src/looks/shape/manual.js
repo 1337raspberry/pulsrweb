@@ -43,6 +43,7 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v));
 export default {
   name: 'manual',
   ridge: false,
+  page: true,
   layout: FLAT,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {

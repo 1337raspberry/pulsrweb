@@ -4,7 +4,7 @@
 import { CylinderGeometry, Vector3 } from 'three/webgpu';
 import { clamp, cos, float, sin, TWO_PI, vec3 } from 'three/tsl';
 import { clockRate, musicClock, occluder, reach, squash } from '../lib/shape-kit.js';
-import { farLeading } from '../lib/shape-path.js';
+import { farLeading } from '../lib/shape-far.js';
 
 const RADIUS = 3;
 // Peaks are kept to about this length.

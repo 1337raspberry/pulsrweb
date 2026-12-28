@@ -26,6 +26,7 @@ const BRIGHT = [1, 0.5];
 
 export default {
   name: 'deepend',
+  needs: 'ridge',
   build: (context) => {
     const { colour, uv, background, stops, light, camera, ridge, signals, time } = context;
     const swirl = uniform(0.3);

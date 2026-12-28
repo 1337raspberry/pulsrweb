@@ -30,7 +30,7 @@ test('every library the page is built with has its licence in the file', () => {
 // Code that follows someone else's says so at its top, with the licence in brackets.
 test('every file that credits code under a licence is named in the file', () => {
   const credited = sources.filter(([, text]) => /\((?:MIT|BSD|Apache)\b/.test(text)).map(([file]) => file);
-  expect(credited).toContain('src/looks/lib/shallows.js');
+  expect(credited).toContain('src/looks/lib/inkwater.js');
   for (const file of [...credited, 'src/looks/lib/noise-tables.js']) expect(licences, file).toContain(file);
 });
 
