@@ -21,8 +21,8 @@ export const FLAT_PRESETS = [
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway', 'sigil',
   'spaghettify',
   // The flat pictures.
-  'trackwork', 'reticle', 'allotment', 'livery', 'hazard', 'dubplate', 'liquid', 'kerning', 'flyposted', 'chopped',
-  'spines',
+  'trackwork', 'reticle', 'allotment', 'livery', 'hazard', 'dubplate', 'liquid', 'kerning', 'quorum', 'hexes',
+  'reserve', 'bulkhead', 'flyposted', 'chopped', 'spines',
 ];
 export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers', 'minidisc', 'launchbay', 'marshmallow'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -698,6 +698,14 @@ const PRESET_VALUES = {
   livery: { ...FLAT_PRINT, shape: 'livery', speed: 80 },
   // Rings of hazard tape round a counter, bent into relief by what was heard.
   hazard: { ...FLAT_PRINT, shape: 'hazard', speed: 48 },
+  // A council of three benches that votes on the music every few beats.
+  quorum: { ...FLAT_PRINT, shape: 'quorum', filter: 'cel', lineWidth: 1 },
+  // The spectrum taking a map over, a hexagon tile at a time.
+  hexes: { ...FLAT_PRINT, shape: 'hexes', filter: 'cel', lineWidth: 1 },
+  // Long waves that fall into step as the music fills out, over a clock that counts it down.
+  reserve: { ...FLAT_PRINT, shape: 'reserve', filter: 'cel', lineWidth: 1 },
+  // The plan of a round shelter whose doors shut as loud moments come by.
+  bulkhead: { ...FLAT_PRINT, shape: 'bulkhead' },
   // A black hole with the music for the disk round it: the live row leaps out of the rim, and
   // what was heard winds inward, heating as it goes, until it is swallowed. The camera drifts,
   // because how gravity bends the sight of the disk shows best as the view of it changes.
@@ -809,6 +817,10 @@ export const PRESET_COLOURS = {
   allotment: { palette: 'print', colours: 'allotment' },
   livery: { palette: 'print', colours: 'livery' },
   hazard: { palette: 'print', colours: 'hazard' },
+  quorum: { palette: 'print', colours: 'council' },
+  hexes: { palette: 'print', colours: 'council' },
+  reserve: { palette: 'print', colours: 'council' },
+  bulkhead: { palette: 'print', colours: 'shelter' },
   haar: { palette: 'nord', colours: 'frost' },
   spaghettify: { palette: 'kanagawa', colours: 'violet-pink' },
   bios: { palette: 'ayu', colours: 'blue-purple' },
