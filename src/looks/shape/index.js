@@ -30,10 +30,16 @@ import reticle from './reticle.js';
 import allotment from './allotment.js';
 import livery from './livery.js';
 import hazard from './hazard.js';
+import dubplate from './dubplate.js';
+import liquid from './liquid.js';
+import kerning from './kerning.js';
+import flyposted from './flyposted.js';
+import chopped from './chopped.js';
+import spines from './spines.js';
 
 export default [
   flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, marble, totem, canyon, radar, galaxy, barrel, drum, meander, plumbing,
   mobius, sandwich, bounce, hallway, bundle, traces, beam, sigil, accretion,
   // The flat pictures, laid on the screen in place of the ridge.
-  trackwork, reticle, allotment, livery, hazard,
+  trackwork, reticle, allotment, livery, hazard, dubplate, liquid, kerning, flyposted, chopped, spines,
 ];

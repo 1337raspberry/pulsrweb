@@ -21,7 +21,8 @@ export const FLAT_PRESETS = [
   'saver', 'og', 'walldots', 'floob', 'runner', 'spacecam', 'tspin', 'elevate', 'woims', 'obi', 'flashy', 'highway', 'sigil',
   'spaghettify',
   // The flat pictures.
-  'trackwork', 'reticle', 'allotment', 'livery', 'hazard',
+  'trackwork', 'reticle', 'allotment', 'livery', 'hazard', 'dubplate', 'liquid', 'kerning', 'flyposted', 'chopped',
+  'spines',
 ];
 export const SCENE_PRESETS = ['bathtime', 'shore', 'lagoon', 'hokusai', 'glowtide', 'clearwater', 'bliss', 'dunes', 'vapor', 'moon', 'snare', 'motocross', 'northpole', 'hellscape', 'fionnsway', 'nightswim', 'plaza', 'lacquer', 'haar', 'bios', 'vespers', 'minidisc', 'launchbay', 'marshmallow'];
 export const PRESETS = [...FLAT_PRESETS, ...SCENE_PRESETS];
@@ -708,12 +709,31 @@ const PRESET_VALUES = {
   trackwork: { ...PRINTED, shape: 'trackwork', speed: 64, rows: 200, decay: 0.12 },
   // The spectrum folded into a figure of fine lines that opens outwards as it is heard.
   reticle: { ...PRINTED, shape: 'reticle', speed: 44, rows: 64 },
+  // A club-night poster on the printer's bench: bars shot out to their bands' levels, with
+  // what they were a moment ago printed beside them out of register.
+  dubplate: { ...FLAT_PRINT, shape: 'dubplate', speed: 40, rows: 78, axisCurve: 1 },
+  // Poured metal on white: a finger to a band, letting go as drops and ribbons.
+  liquid: { ...FLAT, shape: 'liquid', speed: 44, rows: 64, axisCurve: 1, decay: 0.2 },
+  // One word set across the picture, row on row, its letters as wide as their bands are loud.
+  kerning: { ...FLAT_PRINT, shape: 'kerning', speed: 32, rows: 60, axisCurve: 1 },
+  // A hole torn through years of posters, each edge a past moment, with the live sound behind.
+  flyposted: { ...FLAT_PRINT, shape: 'flyposted', rows: 78, axisCurve: 1, decay: 0.14 },
+  // A drum break on the bench, cut up as it plays.
+  chopped: { ...FLAT_PRINT, shape: 'chopped', rows: 78, axisCurve: 1, decay: 0.12 },
+  // A shelf of records, close up, each shooting out with its band.
+  spines: { ...FLAT_PRINT, shape: 'spines', rows: 78, axisCurve: 1, decay: 0.22 },
 };
 // A preset that is a whole look comes with colours of its own: a palette, and the entry
 // of it to use. Picking the preset picks them; they can be changed afterwards like any other.
 export const PRESET_COLOURS = {
   trackwork: { palette: 'print', colours: 'periwinkle' },
   reticle: { palette: 'print', colours: 'violet-gold' },
+  dubplate: { palette: 'print', colours: 'overprint' },
+  liquid: { palette: 'print', colours: 'poured' },
+  kerning: { palette: 'print', colours: 'acid' },
+  flyposted: { palette: 'print', colours: 'overprint' },
+  chopped: { palette: 'print', colours: 'poster' },
+  spines: { palette: 'print', colours: 'crate' },
   '4am': { palette: 'tokyo-night', colours: 'blue-red' },
   llama: { palette: 'dracula', colours: 'cyan-pink' },
   lightspeed: { palette: 'catppuccin', colours: 'mocha blue-pink' },

@@ -37,6 +37,12 @@ export const LISTED = {
     { name: 'allotment', ridge: false, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
     { name: 'livery', ridge: false, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
     { name: 'hazard', ridge: false, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
+    { name: 'dubplate', ridge: false, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
+    { name: 'liquid', ridge: false, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
+    { name: 'kerning', ridge: false, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
+    { name: 'flyposted', ridge: false, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
+    { name: 'chopped', ridge: false, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
+    { name: 'spines', ridge: false, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
   ],
   line: [
     { name: 'solid' },
