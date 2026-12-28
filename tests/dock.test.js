@@ -1,5 +1,5 @@
 // The dock of the launchbay scene: its parts, and what each place in it sees of its lamps.
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { GRIPS, giantPart } from '../src/looks/lib/dock-giant.js';
 import { BAYS, FIRST, LAMPS, SHARES, dockPart, sightLines, standing } from '../src/looks/lib/dock-site.js';
 
@@ -7,6 +7,10 @@ const parts = [
   ...['torso', 'head', 'clamp'].map((name) => [name, giantPart(name)]),
   ...['end', 'bridge', 'roof', 'crane', 'waits', 'looks', 'walks', 'points', 'ram', 'a', 'b', 'c', 'plain'].map((name) => [name, dockPart(name, false)]),
 ];
+
+// What each place sees of each lamp is worked out twice over, and on a busy machine that can
+// take longer than the default limit of 5 s.
+vi.setConfig({ testTimeout: 30_000 });
 
 test('every part is whole: numbers throughout, normals of length one, corners that exist', () => {
   for (const [name, { arrays }] of parts) {

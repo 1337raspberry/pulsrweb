@@ -72,6 +72,9 @@ describe('the gems', () => {
   it('never puts two gems in one lane of one row, nor more than 2 in a row', () => {
     const gems = make();
     let total = 0;
+    // Hundreds of thousands of looks at a gem, so what is wrong is gathered and expected once.
+    const wrong = [];
+    let seen = 0;
     for (let i = 0; i < 3000; i++) {
       total += 0.25;
       gems.step({ total, long: LONG, count: 24, dt: DT });
@@ -79,14 +82,16 @@ describe('the gems', () => {
       for (const gem of gems.list) {
         const row = rowOf(gem.z, total);
         const lanes = rows.get(row) ?? [];
-        expect(lanes).not.toContain(gem.lane);
+        if (lanes.includes(gem.lane)) wrong.push(`step ${i}: two in lane ${gem.lane} of row ${row}`);
         lanes.push(gem.lane);
         rows.set(row, lanes);
-        expect(lanes.length).toBeLessThanOrEqual(ROW_MOST);
-        expect(gem.lane).toBeGreaterThanOrEqual(0);
-        expect(gem.lane).toBeLessThan(5);
+        if (!(lanes.length <= ROW_MOST)) wrong.push(`step ${i}: ${lanes.length} in row ${row}`);
+        if (!(gem.lane >= 0 && gem.lane < 5)) wrong.push(`step ${i}: a gem in lane ${gem.lane}`);
+        seen += 1;
       }
     }
+    expect(wrong).toEqual([]);
+    expect(seen).toBeGreaterThan(3000);
   });
 
   it('takes a gem off at the strike line and flashes its lane', () => {
