@@ -22,6 +22,9 @@
 //              the most there has been lately; low in a breakdown, rising through a build-up
 //   drop       1 when the bass comes in well over anything it has done for some seconds,
 //              fading over about a second; or when one is set off by hand (see drop())
+//   nearing    how near a drop seems: climbs over some seconds while the bass is missing and
+//              the rest of the music carries on, and falls away as the bass comes back. A
+//              drop is known of only as it lands, so this is a guess, and now and then wrong
 //   silence    1 once nothing has been heard for a moment, 0 as soon as anything is
 //   width      stereo spread: 0 for mono, towards 1 the more the bands are panned apart
 //   clock      seconds that run faster when the music is fuller and stop in silence,
@@ -86,6 +89,23 @@ const DROP_SLOT = 0.25;
 const DROP_SLOTS = 16;
 const DROP_GAP = 8;
 const DROP_HEARD = 2;
+// How near a drop seems. The bass, at its loudest of the last NEARING_SLOTS slots, is missing
+// from the first of MISSING_DB to the second under the loudest it has been, which is forgotten
+// MISSING_FORGET dB a second and is taken as FULL_BASS_DB to begin with, so that an opening
+// with no bass yet counts. It counts in full once it has been missing for WAITED s, a wait
+// that a stray bass note takes RELENTS times as fast as it grew, with the music as busy as BUSY
+// says; a song that has gone on without its bass
+// for longer than PATIENCE s is a quiet passage and not a build-up. The signal climbs with the
+// first of NEARING_TAKES as its time constant and falls with the second, in seconds.
+const NEARING_SLOTS = 3;
+const MISSING_DB = [2.5, 6];
+const MISSING_FORGET = 0.12;
+const FULL_BASS_DB = -10;
+const WAITED = 4;
+const RELENTS = 3;
+const BUSY = [0.5, 0.8];
+const PATIENCE = [22, 34];
+const NEARING_TAKES = [0.7, 0.25];
 // Every level under this is digital silence.
 const QUIET_LEVEL = 0.02;
 const HOT_BINS = 64;
@@ -157,7 +177,7 @@ export function createSignals(bands) {
   const values = {
     level: 0, bass: 0, mid: 0, treble: 0,
     beat: 0, hit: 0, beats: 0, sinceBeat: 99, pings: [99, 99, 99, 99],
-    centroid: 0.5, flux: 0, energy: 0, drop: 0, silence: 1, width: 0, clock: 0,
+    centroid: 0.5, flux: 0, energy: 0, drop: 0, nearing: 0, silence: 1, width: 0, clock: 0,
     hot: HOT_FLOOR, peakAt: 0.5, peakLevel: 0,
   };
 
@@ -212,6 +232,10 @@ export function createSignals(bands) {
   let slotFor = 0;
   let heardFor = 0;
   let sinceDrop = DROP_GAP;
+  // For how near one seems: the loudest the bass has been, in dB, and how long it has been missing.
+  let fullBass = FULL_BASS_DB;
+  let missingFor = 0;
+  let waited = 0;
   // A drop set off by hand, waiting to be one on the next frame.
   let dropped = false;
   let quietFor = 0;
@@ -366,6 +390,7 @@ export function createSignals(bands) {
       sinceDrop = 0;
       dropped = false;
     }
+    followNearing(dt);
 
     if (together > 0) values.width += share(dt, 0.5) * (apart / together - values.width);
 
@@ -374,6 +399,20 @@ export function createSignals(bands) {
     followHot(ridge, dt);
     followPeak(ridge, dt, quiet);
     return values;
+  }
+
+  // How near a drop seems, from what the drop's own part of update() has just worked out.
+  function followNearing(dt) {
+    if (heardFor === 0) fullBass = FULL_BASS_DB;
+    let recent = FLOOR_POWER;
+    for (let i = 0; i < NEARING_SLOTS; i++) recent = Math.max(recent, slots[(slot - i + slots.length) % slots.length]);
+    const bassNow = 10 * Math.log10(recent);
+    fullBass = Math.max(fullBass - MISSING_FORGET * dt, bassNow);
+    const missing = smoothstep(MISSING_DB[0], MISSING_DB[1], fullBass - bassNow);
+    missingFor = missing > 0 && heardFor > 0 ? missingFor + dt : 0;
+    waited = sinceDrop === 0 ? 0 : Math.min(Math.max(waited + (missingFor > 0 ? dt : -RELENTS * dt), 0), WAITED);
+    const near = missing * smoothstep(0, WAITED, waited) * (1 - smoothstep(PATIENCE[0], PATIENCE[1], missingFor)) * smoothstep(BUSY[0], BUSY[1], values.energy);
+    values.nearing += share(dt, near > values.nearing ? NEARING_TAKES[0] : NEARING_TAKES[1]) * (near - values.nearing);
   }
 
   // Fills `before` with the floored levels as they were at time `at`, between the two

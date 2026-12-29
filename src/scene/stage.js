@@ -109,6 +109,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     camera.updateProjectionMatrix();
     resolution.value.set(size.width, size.height);
     pixelRatio.value = size.ratio;
+    rig.turn();
     resized = true;
   }
 
@@ -235,7 +236,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     renderer, scene, camera, controls, backend, resolution, pixelRatio, fit, chains,
     resize, takeResized, setScale, setFixedSize, setBackground, atFullSize, render, hold, showHeld, letGo, isHeld,
     setFilters: view.setFilters, makeFilters: view.makeFilters, putFilters: view.putFilters, dropFilters: view.dropFilters, prepare: view.prepare, stopPreparing: view.stopPreparing, frameFilters: view.frameFilters,
-    setFov: rig.setFov, setDrift: rig.setDrift, isDrifting: rig.isDrifting, setLayout: rig.setLayout, setLead: rig.setLead,
+    setFov: rig.setFov, setDrift: rig.setDrift, isDrifting: rig.isDrifting, setLayout: rig.setLayout, setLead: rig.setLead, setKnock: rig.setKnock,
     getView: rig.getView, setView: rig.setView, roam: rig.roam, resetView: rig.resetView, showCover: rig.showCover, goLive: rig.goLive,
   };
 }

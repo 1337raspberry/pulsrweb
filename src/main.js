@@ -2290,6 +2290,7 @@ function frame(stamp) {
   stepWorld(tick);
   // A shape that travels says where the camera should keep looking.
   stage.setLead(looking[0]?.lead?.() ?? null);
+  stage.setKnock(mesh.knock());
   backdrop.frame(tick);
   stage.frameFilters(tick);
   // The camera's uniforms are written once it has moved for this frame. The

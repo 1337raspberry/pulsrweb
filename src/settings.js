@@ -32,8 +32,8 @@ export const PRESET_GROUPS = [
   { label: '3D ridges', choices: listed(['bathtime', 'bliss', 'dunes', 'highway', 'lacquer', 'moon', 'plaza', 'snare', 'vapor']) },
   // A whole place, with the ridge as part of it.
   { label: '3D scenes', choices: listed([
-    'bios', 'clearwater', 'fionnsway', 'glowtide', 'haar', 'hellscape', 'hokusai', 'lagoon', 'launchbay', 'marshmallow',
-    'minidisc', 'motocross', 'nightswim', 'northpole', 'vespers',
+    'bios', 'clearwater', 'fionnsway', 'glowtide', 'haar', 'hellscape', 'hokusai', 'lagoon', 'launchbay', 'lavalamp',
+    'marshmallow', 'minidisc', 'motocross', 'nightswim', 'northpole', 'vespers',
   ]) },
   // Pictures with the ridge mixed in, hidden or gone.
   { label: 'abstract', choices: listed([
@@ -453,6 +453,12 @@ const PRESET_VALUES = {
   marshmallow: {
     ...IMMERSIVE, scene: 'campsite', line: 'heath', peak: 0.5, rows: 150, spacing: 0.14, speed: 36, span: 1.65, spread: 0, edgeTaper: 0.12, gamma: 2.4, floorCut: 0.5,
     fov: 44, depthScale: 0.8, grain: 0,
+  },
+  // A lava lamp in the corner of a dim room beside a valve amplifier: the wax throws out a horn
+  // for each stretch of the spectrum, and a drop blows the cap off.
+  lavalamp: {
+    ...IMMERSIVE, shape: 'lavalamp', peak: 0.6, speed: 40, rows: 100, spread: 0.5, smooth: 0.1, grain: 0, noise: 0, edgeTaper: 0, gamma: 3, floorCut: 0.5,
+    attack: 1, fov: 38, tilt: 4,
   },
   // A note highway floating in space: five lanes in their five colours, the live row the
   // string across its strike line, and gems riding under the rows towards it.
@@ -893,6 +899,7 @@ export const PRESET_COLOURS = {
   minidisc: { palette: 'dracula', colours: 'cyan-pink' },
   launchbay: { palette: 'gotham', colours: 'cyan-red' },
   marshmallow: { palette: 'gotham', colours: 'green-orange' },
+  lavalamp: { palette: 'dracula', colours: 'purple-orange' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`
 // of the scene's height at the point its front view looks at (`target`, where it has its own).

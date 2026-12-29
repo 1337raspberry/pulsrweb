@@ -182,6 +182,7 @@ export function createView({ renderer, chains, ring, values, pixelRatio: ratioNo
     mesh.frame(ridge, tick);
     // A shape that travels says where the camera should keep looking.
     rig.setLead(look.shape.lead?.() ?? null);
+    rig.setKnock(mesh.knock());
     backdrop.frame(tick);
     chain.frameFilters(tick);
   }

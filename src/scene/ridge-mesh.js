@@ -327,8 +327,9 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
       }
     }
     // Whatever else the line style and the shape draw, each `{ object, frame?, ready?,
-    // setRows?, dispose? }`. `ready(tick)` draws what an extra keeps in pictures of its own,
-    // for those to be compiled while the look is made ready ahead of time.
+    // setRows?, knock?, dispose? }`. `ready(tick)` draws what an extra keeps in pictures of its
+    // own, for those to be compiled while the look is made ready ahead of time. `knock()` says
+    // how far the camera is knocked from its place this frame, 0 to 1 (see rig.js setKnock).
     const extras = [...(stands ? style.extras ?? [] : []), ...inLook(look.shape, () => look.shape.extras?.(c) ?? [])];
     for (const extra of extras) group.add(extra.object);
 
@@ -397,6 +398,11 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
     if (on) for (const extra of on.extras) extra.frame?.(tick, ridge);
   }
 
+  // How far the look that is on knocks the camera from its place this frame, 0 to 1.
+  function knock() {
+    return on?.extras.find((extra) => extra.knock)?.knock() ?? 0;
+  }
+
   // Lets go of the look that is on and of what holds the rows, for a ridge done with for good.
   function dispose() {
     if (on) {
@@ -409,5 +415,5 @@ export function createRidgeMesh({ history, resolution, pixelRatio, fit, shared }
     geometry.dispose();
   }
 
-  return { object, setValues, setLook, makeLook, putLook, frame, dispose };
+  return { object, setValues, setLook, makeLook, putLook, frame, knock, dispose };
 }

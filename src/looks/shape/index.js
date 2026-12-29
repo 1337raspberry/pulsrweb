@@ -64,10 +64,13 @@ import masking from './masking.js';
 import contour from './contour.js';
 import smallhours from './smallhours.js';
 import spines from './spines.js';
+import lavalamp from './lavalamp.js';
 
 export default [
   flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, canyon, radar, barrel, drum,
   mobius, sandwich, bounce, hallway, bundle, traces, beam, sigil, accretion,
+  // A room of its own, with the wax of a lamp in place of the ridge.
+  lavalamp,
   // The flat pictures, laid on the screen in place of the ridge.
   trackwork, reticle, allotment, livery, hazard, dubplate, liquid, kerning, quorum, hexes, reserve, bump, demodisc, porpoisus, tendrils, collisions, skinned, waterslide, nostep, slaps, fleetings, afterimage, stowage, twofaced, sprue, manual, coaster, homepage, bulkhead, exosigil, uplift, flyposted, panelgap, search, molars, loopy, chopped, hypersurge, conch, jumper, masking, contour, smallhours, spines,
 ];

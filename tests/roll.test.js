@@ -336,7 +336,7 @@ test('every value of a wild roll is one the options allow', () => {
 });
 
 test('a wild roll reaches the whole of every slider, yet leaves most near the preset', () => {
-  const looks = manyWild(6000);
+  const looks = manyWild(6000, 2);
   for (const name of ROLLED_WILD) {
     const s = byName[name];
     if (s.kind !== 'number') continue;

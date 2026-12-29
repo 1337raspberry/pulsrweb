@@ -122,6 +122,20 @@ describe('a camera in a picture that changes shape', () => {
     expect(seen().distance).toBeGreaterThan(far * 1.2);
   });
 
+  test('a layout with a front view of its own for an upright picture goes to it and back', async () => {
+    const { rig, frames, reshape, seen } = await rigOn({ ...OPEN, azimuth: 20, upright: { azimuth: 10, framing: 25.4 } });
+    const wide = seen();
+    expect(wide.azimuth).toBeCloseTo(20, 1);
+    reshape(400, 800);
+    frames(120);
+    expect(seen().azimuth).toBeCloseTo(10, 1);
+    expect(seen().distance / wide.distance).toBeCloseTo(2, 1);
+    reshape(1000, 800);
+    frames(120);
+    expect(seen().azimuth).toBeCloseTo(20, 1);
+    expect(rig.turn()).toBe(false);
+  });
+
   // Started afresh, the drift eases in from nothing over seconds, and its sway from side to
   // side is a slow one; reshaped every two seconds it would never get far from straight on.
   for (const [name, layout] of [['an open layout', OPEN], ['the sleeve', SLEEVE]]) {
@@ -138,4 +152,25 @@ describe('a camera in a picture that changes shape', () => {
       expect(most).toBeGreaterThan(4);
     });
   }
+});
+
+describe('a camera knocked from its place', () => {
+  test('is drawn from further back and higher, while its own place and its views stay as they were', async () => {
+    const { rig, camera, frames } = await rigOn({ ...OPEN, knock: { back: 0.5, up: 2, side: 1 } });
+    const at = camera.position.clone();
+    const view = JSON.stringify(rig.getView());
+    rig.setKnock(1);
+    rig.place(performance.now() + 5000);
+    const off = camera.position.clone().sub(at);
+    expect(off.length()).toBeGreaterThan(at.distanceTo(rig.target) * 0.45);
+    expect(off.y - (at.y - rig.target.y) * 0.5).toBeCloseTo(2, 3);
+    // Straight in front the right of the picture is x.
+    expect(off.x - (at.x - rig.target.x) * 0.5).toBeCloseTo(1, 3);
+    rig.release();
+    expect(camera.position.distanceTo(at)).toBeLessThan(1e-6);
+    expect(JSON.stringify(rig.getView())).toBe(view);
+    rig.setKnock(0);
+    frames(1);
+    expect(camera.position.distanceTo(at)).toBeLessThan(1e-6);
+  });
 });

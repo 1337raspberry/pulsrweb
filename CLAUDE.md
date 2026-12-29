@@ -118,6 +118,8 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - A scene that draws meshlets calls `meshlets.hold()` as it is built and what that gives back in its `dispose`, because an unkept multisampled picture lives in tile memory alone, and a pass of more triangles than an Apple GPU has room to sort must put the picture by half way: with no memory behind it the GPU faulted and the page lost it, about one fresh load in thirty at the worst.
 - New meshlets are drawn coarse for their first frames (`NEW_STRAY`), because what is hidden is known only from the frame before and the first frame would draw them all.
 - The `fionnsway` scene raises its crests through `keep` with shares above 1, never below, and `crested` (`fionnsway.js`) and `crestedAt` (`fionnsway-site.js`) must agree, because physics stands on the second and the live row must keep its full height.
+- The lava lamp's outline and where its table and amplifier stand (`lavalamp-sizes.js`) are baked into the goo's paths (`lavalamp-goo.bin`, made with a tool in the maintainer's private repo), so neither changes without the other, or the goo leaves the neck of a lamp that is not there. The times after a drop are not: `bakedAt` (`lavalamp-drop.js`) says how fast the paths are played.
+- The `nearing` signal is only a guess at a drop (right before about half of them, and sometimes wrong), so what it drives must look right when no drop comes.
 
 ## Desktop
 

@@ -203,6 +203,21 @@ test('a drop needs neither a lull nor a kick, only the bass well up, and a stead
   expect(starts(play(fourOnTheFloor(), 60))).toEqual([]);
 });
 
+test('a drop seems near once the bass has been missing for some seconds from music that carries on, and not over a steady beat', () => {
+  const hiss = random(12);
+  // A beat with a bass under it, then eight seconds of the rest of it alone, then all of it.
+  const full = (t) => t < 8 || t >= 16;
+  const hats = (t) => 0.15 * Math.exp(-(t % 0.125) / 0.02) * (hiss() * 2 - 1);
+  const trace = play(analyse(20, mono((t) => (full(t) ? kick(t % 0.5) + 0.2 * Math.sin(2 * Math.PI * 55 * t) : 0) + hats(t) + pad(t))), 60);
+  expect(mean(between(trace, 5, 8), 'nearing')).toBeLessThan(0.1);
+  // It climbs, and is all but there by the time the bass is back.
+  expect(mean(between(trace, 9, 10), 'nearing')).toBeLessThan(mean(between(trace, 12, 13), 'nearing'));
+  expect(mean(between(trace, 15, 16), 'nearing')).toBeGreaterThan(0.7);
+  expect(mean(between(trace, 18, 20), 'nearing')).toBeLessThan(0.1);
+  // A kick on every beat never leaves the bass missing for long enough.
+  expect(Math.max(...between(play(fourOnTheFloor(), 60), 2, 8).map((f) => f.nearing))).toBeLessThan(0.2);
+});
+
 test('hot is the height the loudest 5% of the live row stand above', () => {
   const points = 505;
   const grained = Float32Array.from({ length: points }, (_, j) => j / (points - 1));
