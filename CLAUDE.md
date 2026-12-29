@@ -52,7 +52,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - Anything a look draws has to be in the `group` it returns, because looks are built and compiled ahead (`makeAhead`, `stage.prepare`) and anything outside the group compiles on first sight and hitches.
 - A look being rehearsed ahead must not disturb what the look that is on shows.
 - An entry that keeps state at module level goes in `PANEL_LEFT_OUT` (roll.js), because the splitclock (`src/splitclock/`) draws several looks at once and two copies would share that state; a roll test finds one that is missing.
-- A shape that draws in place of the ridge says `ridge: false`, and `page: true` too if it fills the whole picture, because the lists then leave out the line and the tint (and the backdrop), which change nothing there, and rolls keep out of it.
+- A shape that draws in place of the ridge says `ridge: false`, and `page: true` too if it fills the whole picture, because the lists then leave out the line and the tint (and the backdrop), which change nothing there, and a roll lands on it only by starting from its own preset.
 - What the flat pictures use goes in `src/looks/print/`, not `lib/`, because everything in `lib/` is sent with the page, while `print/` comes only with the first flat picture opened (`vite.config.js`). `src/looks/entries.js` leaves both folders out by name, because it takes every other one for a slot.
 - A look's own wording for a shared label (`src/looks/print/decals.js`) goes in `says` on its entry, because every look with that label draws it from the same place.
 - What a look needs worked out from its settings goes in `src/scene/look-setup.js`, not `main.js`, because the page's own look and the splitclock's panes both use it and must agree.

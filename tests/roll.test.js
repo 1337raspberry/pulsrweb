@@ -12,7 +12,7 @@ import { distanceFor, poseToPosition, roamedPose } from '../src/scene/view-math.
 const STAGED_BY = { minidisc: 'minidisc', coldstart: 'bios', campsite: 'marshmallow', nave: 'vespers' };
 const KEPT = ['rows', 'spacing', 'span'];
 
-// The shapes that draw in place of the ridge, which no roll lands on.
+// The shapes that draw in place of the ridge, which a roll lands on only in their own presets.
 const IN_PLACE = LISTED.shape.filter((entry) => entry.ridge === false).map((entry) => entry.name);
 
 const byName = Object.fromEntries(SETTINGS.map((s) => [s.name, s]));
@@ -76,9 +76,11 @@ test('an entry made for one preset or scene is rolled only there', () => {
     const seen = new Set();
     for (let i = 0; i < 12000; i++) {
       const look = together(random, wild);
-      expect(IN_PLACE).not.toContain(look.shape);
+      if (IN_PLACE.includes(look.shape)) expect([wild, look.shape]).toEqual([true, defaults(look.preset).shape]);
       for (const [setting, entries] of Object.entries(kept)) {
         if (!entries.find((entry) => entry.name === look[setting]).home) continue;
+        // One made for a picture with no scene goes with that picture.
+        if (IN_PLACE.includes(look.shape) && defaults(look.preset)[setting] === look[setting]) continue;
         expect(look.scene, look[setting]).not.toBe('none');
         expect(homesOf(setting, look[setting]).has(look.scene), `${look[setting]} in ${look.scene}`).toBe(true);
         if (setting === 'line') seen.add(look.line);
@@ -356,17 +358,50 @@ test('a wild roll puts any entry in any slot, with no leaning to the plain ones'
   const looks = manyWild(6000);
   const share = (name, value, among = looks) => among.filter((look) => look[name] === value).length / among.length;
   // A scene takes the shapes and skies it lists, so these hold for the rolls with none.
-  const plain = looks.filter((look) => look.scene === 'none');
+  // So do the pictures that draw in place of the ridge, whose slots are mostly their own.
+  const plain = looks.filter((look) => look.scene === 'none' && !IN_PLACE.includes(look.shape));
   expect(share('shape', 'flat', plain)).toBeLessThan(0.15);
   expect(share('filter', 'none', plain)).toBeLessThan(0.1);
   expect(share('backdrop', 'plain', plain)).toBeLessThan(0.12);
   // Two heavy filters at once can come up, as a plain roll never allows.
   expect(looks.some((look) => look.filter !== 'none' && look.filter2 !== 'none' && ![look.filter, look.filter2].some((name) => FINISHES.includes(name)))).toBe(true);
   expect(new Set(looks.map((look) => look.filter2)).size).toBe(byName.filter.choices.filter((choice) => !['plotarea', 'teletext'].includes(choice)).length);
-  expect(share('flow', 'towards live')).toBeGreaterThan(0.28);
-  expect(share('flow', 'towards live')).toBeLessThan(0.39);
+  // A picture in place of the ridge keeps its own flow.
+  const ridged = looks.filter((look) => !IN_PLACE.includes(look.shape));
+  expect(share('flow', 'towards live', ridged)).toBeGreaterThan(0.28);
+  expect(share('flow', 'towards live', ridged)).toBeLessThan(0.39);
   expect(share('rising', true)).toBeGreaterThan(0.45);
   expect(share('rising', true)).toBeLessThan(0.55);
+});
+
+test('some wild rolls land on a picture that draws in place of the ridge, and leave it whole', () => {
+  const pictures = byName.preset.choices.filter((name) => IN_PLACE.includes(defaults(name).shape));
+  for (const flat of [false, true]) {
+    const random = seeded(19);
+    const looks = Array.from({ length: 6000 }, () => roll(random, true, {}, { flat }));
+    const landed = looks.filter((look) => IN_PLACE.includes(look.shape));
+    expect(landed.length / looks.length).toBeGreaterThan(0.14);
+    expect(landed.length / looks.length).toBeLessThan(0.2);
+    expect(new Set(landed.map((look) => look.preset))).toEqual(new Set(pictures));
+    for (const look of landed) {
+      const own = defaults(look.preset);
+      // Its shape, what it hears and the slots that change nothing there stay as the preset has them.
+      const kept = ['shape', 'line', 'tint', 'spread', 'smooth', 'grain', 'noise', 'edgeTaper', 'flow'];
+      if (listedAs('shape', look.shape).page) kept.push('backdrop');
+      for (const name of kept) expect(look[name], `${look.preset} ${name}`).toBe(own[name]);
+      expect(look.scene).toBe('none');
+      expect(fitted({ ...own, ...look })).toMatchObject(look);
+    }
+    // The colours and the filters are rolled like any other look's.
+    expect(new Set(landed.map((look) => look.palette)).size).toBe(PALETTES.length);
+    expect(new Set(landed.map((look) => look.filter)).size).toBeGreaterThan(20);
+  }
+  // None comes up where a held scene or shape is not its own.
+  const random = seeded(20);
+  for (let i = 0; i < 1000; i++) {
+    expect(IN_PLACE).not.toContain(roll(random, true, { scene: 'sea' }).shape);
+    expect(IN_PLACE).not.toContain(defaults(roll(random, true, { shape: 'mobius' }).preset).shape);
+  }
 });
 
 test('a plain roll is as it was beside a wild one', () => {

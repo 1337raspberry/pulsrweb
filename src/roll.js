@@ -6,10 +6,10 @@
 // presets that are a whole look, just as it is, with at most one filter added. A wild roll
 // is always put together, and goes further: any entry in any slot, every slider of the
 // shape, the depth and the camera anywhere in its range, and the camera sent off somewhere
-// of its own.
+// of its own. Now and then it is put together on a picture that draws in place of the ridge.
 import { LISTED } from './looks/manifest.js';
 import { PALETTES, findGradient, findPalette, isLight } from './palettes.js';
-import { OBJECTS, SCENE_LINES, SETTINGS, allowed, defaults, offered } from './settings.js';
+import { OBJECTS, SCENE_LINES, SETTINGS, allowed, defaults, offered, shown } from './settings.js';
 
 // What a roll sets, in the order to set it: the preset comes before what is changed from
 // it, the scene before what it limits, a palette before its colours, and the objects last.
@@ -78,6 +78,14 @@ const WHOLE_SCENIC = WHOLE.filter((name) => !isFlat(name));
 // may itself be `flat`.
 const WHOLE_SCENELESS = WHOLE_FLAT.filter((name) => sceneOf(name).name === NO_SCENE);
 const FILTERED = 0.5;
+
+// The presets whose shape draws in place of the ridge, and the share of wild rolls put together
+// on one of them: about as often as a plain roll lands on one. Such a shape is offered only in
+// its own preset, so a roll has to start from that. It keeps what the picture hears as the preset
+// has it, as these settings blur the levels, roughen them or quieten the ends of the spectrum.
+const IN_PLACE = WHOLE_SCENELESS.filter((name) => LISTED.shape.find((entry) => entry.name === defaults(name).shape).ridge === false);
+const PICTURED = 0.17;
+const HEARD = ['spread', 'smooth', 'grain', 'noise', 'edgeTaper'];
 
 // The shapes that keep the ridge a plain run of rows or one simple figure, and the share
 // of rolls that take one of them; the rest take one of the stranger shapes. With three
@@ -266,14 +274,19 @@ export function roll(random = Math.random, wild = false, held = {}, { flat = fal
     const fits = presetsFitting(list, held);
     if (fits.length) return { ...rollPreset(kind < AS_IS.scenic ? pickByScene(fits, random) : pick(fits, random), random, held), whole: true };
   }
+  if (wild) {
+    const fits = presetsFitting(IN_PLACE, held).filter((preset) => !Object.hasOwn(held, 'shape') || held.shape === defaults(preset).shape);
+    if (fits.length && random() < PICTURED) return assemble(random, wild, held, flat, pick(fits, random));
+  }
   return assemble(random, wild, held, flat);
 }
 
-// A look put together, as `roll` says.
-function assemble(random, wild, held, flat) {
+// A look put together, as `roll` says, on `picture` if given: one of IN_PLACE, which keeps its
+// shape, has no scene, and is left with its own entry in every slot that changes nothing there.
+function assemble(random, wild, held, flat, picture = null) {
   const staging = wild ? pick(STAGINGS, random) : random() < STAGED ? STAGINGS[0] : pick(STAGINGS.slice(1), random);
-  const scene = rollScene(random, wild, held, flat);
-  const own = Object.hasOwn(OWN_STAGING, scene) ? OWN_STAGING[scene] : null;
+  const scene = picture ? NO_SCENE : rollScene(random, wild, held, flat);
+  const own = picture ? { preset: picture, kept: HEARD } : Object.hasOwn(OWN_STAGING, scene) ? OWN_STAGING[scene] : null;
   const preset = own ? own.preset : staging;
   const base = defaults(preset);
   const hold = (name, make) => (Object.hasOwn(held, name) ? held[name] : make());
@@ -284,7 +297,8 @@ function assemble(random, wild, held, flat) {
   const left = { line: flat ? SCENE_LINES : [], filter: washed };
   // The look so far, slot by slot: what suits a later one may go by an earlier.
   const sofar = { preset, scene };
-  for (const slot of ['shape', 'line', 'tint', 'backdrop', 'filter']) sofar[slot] = hold(slot, () => rollSlot(slot, random, wild, sofar, left[slot]));
+  const settled = (slot) => picture && (slot === 'shape' || !shown(base, slot));
+  for (const slot of ['shape', 'line', 'tint', 'backdrop', 'filter']) sofar[slot] = hold(slot, () => (settled(slot) ? base[slot] : rollSlot(slot, random, wild, sofar, left[slot])));
   const { shape, line, tint, backdrop, filter } = sofar;
   const none = plainOf('filter');
   const filter2 = hold('filter2', () => {
