@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import {
-  FLOWS, LAYOUTS, OPENING_PALETTE, OPENING_PRESET, PRESETS, PRESET_COLOURS, RETIRED, SETTINGS, SHELVED, UNLISTED, decode, defaults, encode, readLook,
+  FLOWS, LAYOUTS, NEW, OPENING_PALETTE, OPENING_PRESET, PRESETS, PRESET_COLOURS, PRESET_KINDS, RETIRED, SETTINGS, SHELVED, UNLISTED, decode, defaults, encode, readLook,
   allowed, fitted, offered, resettled, shown, writeLook,
 } from '../src/settings.js';
 import { PALETTES, findPalette } from '../src/palettes.js';
@@ -34,7 +34,7 @@ test('every setting says what it does in one short line', () => {
 test('defaults encode to nothing', () => expect(encode(defaults(), null)).toBe(''));
 
 test('the opening preset has the sleeve’s defaults, and immersive pulsr’s own', () => {
-  expect(PRESETS[0]).toBe('division');
+  expect(PRESETS.find((name) => !NEW.includes(name))).toBe('division');
   expect(PRESETS).toEqual(expect.arrayContaining(['immersive', 'closeup']));
   expect([OPENING_PRESET, OPENING_PALETTE]).toEqual(['division', 'greyscale']);
   expect(defaults()).toMatchObject({
@@ -88,7 +88,7 @@ test('a preset brings colours that exist, and its link is its name alone', () =>
     expect(palette.gradients.map((g) => g.name), preset).toContain(own.colours);
     expect(defaults(preset), preset).toMatchObject({ palette: own.palette, colours: own.colours });
   }
-  for (const preset of PRESETS.slice(1)) {
+  for (const preset of PRESETS.filter((name) => name !== OPENING_PRESET)) {
     expect(encode(defaults(preset), null), preset).toBe(`preset=${preset}`);
     const { values } = decode(`preset=${preset}`);
     expect({ ...defaults(values.preset, values.palette), ...values }, preset).toEqual(defaults(preset));
@@ -412,12 +412,15 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
     if (s.groups) {
       for (const group of s.groups) inOrder(group.choices);
       expect(s.choices.filter((name) => name !== 'none')).toEqual(s.groups.flatMap((group) => group.choices));
-      inOrder(s.choices.slice(0, 2));
+      inOrder(s.choices.filter((name) => !NEW.includes(name)).slice(0, 2));
     } else if (s.choices) inOrder(s.choices);
     else for (const palette of SETTINGS.find((other) => other.name === 'palette').choices) inOrder(s.choicesFor(palette));
   }
   const { groups, choices } = SETTINGS.find((s) => s.name === 'preset');
-  expect(groups.map((group) => group.label)).toEqual(['ridges', 'warped ridges', '3D ridges', '3D scenes', 'abstract']);
+  expect(groups.map((group) => group.label)).toEqual(['NEW', 'ridges', 'warped ridges', '3D ridges', '3D scenes', 'abstract']);
+  // A new preset is shown among the new ones alone, and has a kind to go to after.
+  expect(groups[0].choices).toEqual([...NEW].sort());
+  for (const name of NEW) expect(PRESET_KINDS.filter((kind) => kind.choices.includes(name)), name).toHaveLength(1);
   // Immersive and closeup are presets that are not listed, as are the retired ones, and all of
   // them still open from a link.
   expect(UNLISTED).toEqual(['immersive', 'closeup', ...RETIRED]);
@@ -427,12 +430,11 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
     expect(choices).not.toContain(preset);
     expect(decode(`preset=${preset}`).values.preset).toBe(preset);
   }
-  // The opening preset heads the list, where every visit starts.
-  expect(choices[0]).toBe('division');
-  expect(groups[0].choices[0]).toBe('division');
+  // The opening preset heads the list after the new ones, where every visit starts.
+  expect(groups[1].choices[0]).toBe('division');
   // The 3D groups are the presets in a scene, and no other group has one. The lava lamp's room
   // is with them though its shape draws all of it.
-  for (const { label, choices: names } of groups) for (const preset of names) expect(defaults(preset).scene !== 'none' || preset === 'lavalamp', preset).toBe(label.startsWith('3D'));
+  for (const { label, choices: names } of PRESET_KINDS) for (const preset of names) expect(defaults(preset).scene !== 'none' || preset === 'lavalamp', preset).toBe(label.startsWith('3D'));
   // The lines are in two groups: for the ridge on its own, then those the scenes take.
   const lines = SETTINGS.find((s) => s.name === 'line');
   expect(lines.groups.map((group) => group.label)).toEqual(['2D', '3D']);

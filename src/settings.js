@@ -15,9 +15,12 @@ import { FILTER_KINDS as KINDS, LISTED, listedAs } from './looks/manifest.js';
 const listed = (names) => [...names].sort((a, b) => (b === 'none') - (a === 'none') || a.localeCompare(b, 'en'));
 
 export const OPENING_PRESET = 'division';
-// The presets as they are offered, each group under a heading of its own. The groups are for
+// The presets shown first, under a heading of their own, while they are new. Each is in its own
+// group below as well, which is where it goes once its name is taken out of here.
+export const NEW = ['lavalamp'];
+// Every listed preset by its kind, each kind under a heading of its own. The groups are for
 // the eye alone: whether a preset is in a scene is read from its settings.
-export const PRESET_GROUPS = [
+export const PRESET_KINDS = [
   // The ridge as it is: clean, and easy to read.
   { label: 'ridges', choices: [OPENING_PRESET, ...listed([
     'diorama', 'sumi', 'elevate', 'funnies', 'openlate', 'og', 'p100', 'vlookup', 'sillyscope', 'borealis', 'dmg',
@@ -45,6 +48,13 @@ export const PRESET_GROUPS = [
     'masking', 'contour', 'smallhours', 'spines',
   ]) },
 ];
+// The heading the new ones are under.
+export const NEW_LABEL = 'NEW';
+// The groups as they are offered: the new ones, if there are any, then the rest by kind.
+export const PRESET_GROUPS = [
+  { label: NEW_LABEL, choices: listed(NEW) },
+  ...PRESET_KINDS.map(({ label, choices }) => ({ label, choices: choices.filter((name) => !NEW.includes(name)) })),
+].filter(({ choices }) => choices.length > 0);
 const OFFERED_PRESETS = PRESET_GROUPS.flatMap((group) => group.choices);
 // Presets that were in the list once. Links to them still open, and nothing else offers them.
 export const RETIRED = ['nosta', 'magma', 'redpill', 'ttyl', '4am', 'lightspeed', 'pulse', 'snowday', 'spacedots', 'bold', '3ddvd', 'fizzy', 'saver'];

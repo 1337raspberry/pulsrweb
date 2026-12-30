@@ -3,9 +3,9 @@
 // look on and leaves the sheet open, and the picture of a look that is still being made has
 // a light running round its edge. A look can be kept from here: it goes into the bank's
 // first empty slot, so the number keys, pads and auto mode have it too. The bank's own
-// looks are the first row. The sheet is built the first time it is opened, and each picture
-// is fetched as it comes into sight.
-import { PRESET_GROUPS, SETTINGS, defaults, readLook } from '../settings.js';
+// looks are the first row, under any presets that are new. The sheet is built the first time
+// it is opened, and each picture is fetched as it comes into sight.
+import { NEW_LABEL, PRESET_GROUPS, PRESET_KINDS, SETTINGS, defaults, readLook } from '../settings.js';
 import { findGradient, findPalette } from '../palettes.js';
 
 const PICTURES = `${import.meta.env?.BASE_URL ?? '/'}looks/`;
@@ -16,20 +16,20 @@ const FOUND_BY = ['shape', 'line', 'tint', 'backdrop', 'filter', 'filter2', 'sce
 const PLAIN = new Set(['none', 'plain', 'flat', 'solid']);
 const OBJECTS = SETTINGS.filter((s) => s.group === 'objects').map((s) => s.name);
 const LISTED = new Set(PRESET_GROUPS.flatMap((group) => group.choices));
-// The first section's name: what is in the bank.
+// The name of the section with what is in the bank: the first, but for the new presets.
 const KEPT = 'kept';
 // How far down the sheet, in pixels, a section's heading may be and still be the one in sight.
 const IN_SIGHT = 40;
 // How near two pictures' tops are, in pixels, when they are in the same row.
 const SAME_ROW = 4;
 
-// Everything a search can find the preset `name` by, as one line: its name, its kind, and
-// the pieces and objects it is made of.
+// Everything a search can find the preset `name` by, as one line: its name, its kind, whether it
+// is new, and the pieces and objects it is made of.
 export function wordsOf(name) {
   const values = defaults(name);
-  const kind = PRESET_GROUPS.find((group) => group.choices.includes(name))?.label ?? '';
+  const kinds = new Set([...PRESET_KINDS, ...PRESET_GROUPS].filter((group) => group.choices.includes(name)).map((group) => group.label));
   const parts = FOUND_BY.map((slot) => values[slot]).filter((part) => !PLAIN.has(part));
-  return [name, kind, ...parts, ...OBJECTS.filter((object) => values[object] > 0)].join(' ').toLowerCase();
+  return [name, ...kinds, ...parts, ...OBJECTS.filter((object) => values[object] > 0)].join(' ').toLowerCase();
 }
 
 // Whether a look found by `words` answers to `asked`: every word typed is somewhere in it.
@@ -83,7 +83,9 @@ export function createLooks({ parent = document.body, onPick, onSlot, onKeep, on
     shelf = make('div', { className: 'shelf' });
     shelf.addEventListener('scroll', mark);
     nothing = make('p', { textContent: 'nothing by that name', hidden: true });
-    sections = [KEPT, ...PRESET_GROUPS.map((group) => group.label)].map((label) => {
+    const labels = PRESET_GROUPS.map((group) => group.label);
+    labels.splice(labels[0] === NEW_LABEL ? 1 : 0, 0, KEPT);
+    sections = labels.map((label) => {
       const head = make('h3', { textContent: label });
       const grid = make('div', { className: 'grid' });
       const way = make('button', { textContent: label });
@@ -94,14 +96,15 @@ export function createLooks({ parent = document.body, onPick, onSlot, onKeep, on
       });
       return { label, section, grid, way };
     });
-    PRESET_GROUPS.forEach((group, i) => {
+    for (const group of PRESET_GROUPS) {
+      const { grid } = sectionOf(group.label);
       for (const name of group.choices) {
         const made = card({ name, picture: name, press: () => onPick(name) });
         made.words = wordsOf(name);
         cards.set(name, made);
-        sections[i + 1].grid.append(made.element);
+        grid.append(made.element);
       }
-    });
+    }
     kinds.append(...sections.map(({ way }) => way));
     shelf.append(...sections.map(({ section }) => section), nothing);
     sheet.append(make('header', {}, make('div', { className: 'top' }, find, close), kinds), shelf);
@@ -131,9 +134,11 @@ export function createLooks({ parent = document.body, onPick, onSlot, onKeep, on
     return { element, put, corner };
   }
 
+  const sectionOf = (label) => sections.find((section) => section.label === label);
+
   // The bank's row, made again whenever the bank changes.
   function layKept() {
-    const { grid } = sections[0];
+    const { grid } = sectionOf(KEPT);
     // The slot each preset is kept in as it comes, the lowest where there are several.
     const at = new Map();
     const made = slots.flatMap((kept, i) => {
@@ -174,7 +179,7 @@ export function createLooks({ parent = document.body, onPick, onSlot, onKeep, on
       element.toggleAttribute('data-on', name === on);
       element.toggleAttribute('data-wanted', name === wanted?.preset);
     }
-    for (const element of sections[0].grid.children) {
+    for (const element of sectionOf(KEPT).grid.children) {
       const n = Number(element.dataset.slot);
       element.toggleAttribute('data-on', n > 0 && n === slotOn && element.dataset.preset === on);
       element.toggleAttribute('data-wanted', n > 0 && n === wanted?.slot);
@@ -187,11 +192,11 @@ export function createLooks({ parent = document.body, onPick, onSlot, onKeep, on
     const asked = find.value.trim();
     for (const { element, words } of cards.values()) element.hidden = !answers(words, asked);
     let any = false;
-    sections.forEach(({ section, grid, way }, i) => {
-      const empty = i === 0 ? asked !== '' : [...grid.children].every((element) => element.hidden);
+    for (const { label, section, grid, way } of sections) {
+      const empty = label === KEPT ? asked !== '' : [...grid.children].every((element) => element.hidden);
       section.hidden = way.hidden = empty;
       any ||= !empty;
-    });
+    }
     nothing.hidden = any;
     mark();
   }

@@ -37,6 +37,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - A line, backdrop or filter that only works in the look it was made for says `home: true`, and is offered and rolled only there: the preset that has it, or that preset's scene (`homesOf` in settings.js works out which). A filter that needs a scene or the ridge says so in `needs`.
 - What suits a look is for `offered()`, which the lists, the knobs and the rolls go by, and never for `allowed()`, because `decode()` drops whatever `allowed()` refuses and old links and saved looks would change.
 - `PRESET_GROUPS` is only how the presets are set out: whether one is in a scene is read from its settings, never from its group.
+- A new preset goes in its kind in `PRESET_KINDS` and, to be shown under NEW, in `NEW` as well, because the groups offered are made from the two: taking its name out of `NEW` is all it takes to put it with its kind.
 - A preset taken out of the lists goes in `RETIRED` if what it is made of is still there, so that links to it still open.
 - A new filter goes in one of the four `KINDS` (`src/looks/filter/index.js`), because those are the `groups` both filter lists are set out by.
 - No preset but `spaghettify` drifts (a settings test holds to it), because its bent light shows best from a moving camera, and preset names are `[a-z0-9]{2,12}`, because they travel in links.
