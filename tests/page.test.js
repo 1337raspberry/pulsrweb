@@ -39,3 +39,10 @@ test('the projector page loads nothing of the visualiser', () => {
     for (const path of imports) expect(path, `${name} imports ${path}`).toMatch(/^\.\/[^/]+$/);
   }
 });
+
+// The invite is the server's lasting one. It opens beside the page, which would otherwise stop.
+test('the cover links to the discord, in a tab of its own', () => {
+  const link = page.match(/<a id="discord"[^>]*>/)?.[0];
+  expect(link).toContain('href="https://discord.gg/s86nZtrm8p"');
+  expect(link).toContain('target="_blank" rel="noopener"');
+});

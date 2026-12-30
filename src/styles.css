@@ -91,23 +91,23 @@ body[data-view="live"]:not(.handled) #tips { opacity: 0.55; transition: opacity 
 /* The desktop app, under the ways in: a link in their dress, as wide as two of them. */
 a.way { color: inherit; text-decoration: none; }
 #getapp { width: min(28.5rem, 100%); margin: 0.9rem auto 0; }
-/* And on the cover, a small word of it in the corner, gone once the ridge is on its own. */
-#appnote {
-  position: fixed; top: 20px; right: 24px; font: 300 13px/1.5 var(--sans); color: var(--c1); opacity: 0.7;
-  transition: opacity 0.4s, visibility 0s;
+/* The cover's top right corner: small ways to the rest of pulsr, one under another, gone
+   once anything else is up. */
+#corner {
+  position: fixed; top: 20px; right: 24px; max-width: calc(100vw - 48px); display: flex; flex-direction: column; align-items: flex-end; gap: 9px;
+  font: 300 13px/1.5 var(--sans); color: var(--c1); text-align: right; transition: opacity 0.4s, visibility 0s;
 }
-#appnote:hover, #appnote:focus-visible { opacity: 1; }
-#intro:not([hidden]) ~ #appnote { display: none; }
-body:not([data-view="cover"]) #appnote { opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; }
-/* In the desktop app the same corner holds a box into output mode, with its key. */
-#todesk {
-  position: fixed; top: 20px; right: 24px; padding: 7px 12px; font: 300 13px/1.5 var(--sans); color: var(--c1);
-  background: var(--background); border: 1px solid var(--c1); opacity: 0.7; transition: opacity 0.4s, visibility 0s;
-}
+/* In a window wider than it is tall the title is beside it, so it keeps to the space left there. */
+@media (min-aspect-ratio: 1/1) { #corner { max-width: max(8.5rem, calc((100vw - var(--poster)) / 2 - 44px)); } }
+#corner > * { opacity: 0.7; }
+#corner > :is(:hover, :focus-visible) { opacity: 1; outline: none; }
+body:not([data-view="cover"]) #corner { opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; }
+/* In the desktop app, a box into output mode, with its key. */
+#todesk { padding: 7px 12px; background: var(--background); border: 1px solid var(--c1); }
 #todesk b { font-weight: 400; margin-left: 1ch; opacity: 0.6; }
-#todesk:hover, #todesk:focus-visible { opacity: 1; outline: none; }
-#intro:not([hidden]) ~ #todesk { display: none; }
-body:not([data-view="cover"]) #todesk { opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; }
+#discord { display: flex; align-items: center; gap: 0.6em; color: inherit; text-decoration: none; }
+#discord svg { flex: none; width: 1.35em; height: 1.35em; fill: currentColor; }
+#discord:is(:hover, :focus-visible) .link { background: var(--c1); color: var(--background); }
 
 /* The call to action: a solid block with a sheen passing over it, and on the first one a
    slow pulse of light around it. */
