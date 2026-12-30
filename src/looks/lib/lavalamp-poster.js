@@ -2,12 +2,11 @@
 // tape put on in a hurry, with one corner come loose and curled over. Its paler ink is fluorescent,
 // and an ultraviolet lamp up out of the picture makes it shine by itself, so it stays lit when the
 // room is dark.
-import { BufferAttribute, CanvasTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry } from 'three/webgpu';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { abs, attribute, dot, exp, float, frontFacing, length, max, min, mix, normalize, normalWorld, positionWorld, select, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { CanvasTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry } from 'three/webgpu';
+import { abs, dot, exp, float, frontFacing, length, max, normalWorld, positionWorld, select, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { drawPoster } from './lavalamp-lettering.js';
 import { CORNER } from './lavalamp-sizes.js';
-import { mx_noise_float } from './noise.js';
+import { BLACKLIGHT, VIOLET, tapesOn, ultraviolet } from './lavalamp-tape.js';
 
 // Its middle on the back wall, the length of its sides, and how far it is turned, in radians.
 const AT = [1.34, 3.42];
@@ -25,9 +24,7 @@ const ROLL = 0.175;
 const PIXELS = 1024;
 const LETTERS = [0.905, 0.028, 0.012];
 
-// The tape: how wide it is, and each strip's middle on the sheet (0 its middle, 0.5 an edge), its turn
-// in degrees and its length in world units. None is straight, and one corner took two goes.
-const TAPE = 0.2;
+// The strips of tape (see lavalamp-tape.js). None is straight, and one corner took two goes.
 const STRIPS = [
   { x: -0.485, y: 0.47, turn: 52, long: 0.74 },
   { x: 0.03, y: 0.5, turn: 83, long: 0.5 },
@@ -39,8 +36,6 @@ const STRIPS = [
   // This one has let go of the wall and gone with the corner.
   { x: 0.475, y: -0.475, turn: -42, long: 0.42, loose: true },
 ];
-// Pieces a strip is cut into, along it and across, to follow what it is stuck to.
-const CUTS = [14, 3];
 
 // The inks and the bare paper under them, in linear light. How far they keep their own colour under
 // the lamp's.
@@ -50,12 +45,9 @@ const PAPER = [0.5, 0.48, 0.42];
 const BLACK = 0.011;
 const KEEPS = 0.75;
 
-// The ultraviolet lamp: where it hangs, what the fluorescent ink and the paper turn its light into, the
-// violet of it that can be seen, and how strong each is.
-const BLACKLIGHT = [2.1, 7.4, -1.6];
+// What the fluorescent ink and the paper turn ultraviolet into, and how strong each is.
 const SHINES = [0.31, 1, 0.26];
 const PAPER_SHINES = [0.3, 0.42, 1];
-const VIOLET = [0.2, 0.03, 0.75];
 const SHINE = 2.5;
 const HALO = 0.55;
 // How strongly the wall round the poster is lit by it, and how soon that dies away, in turns of e to
@@ -65,8 +57,7 @@ const SPILL_FADES = 1.5;
 const WASH = 0.05;
 // How the wash dies away along the wall from under the lamp, by the square of the units.
 const WASH_FADES = 0.055;
-// What is left of its glow by day, and how much of the glow comes and goes with the bass.
-const BY_DAY = 0.14;
+// How much of the glow comes and goes with the bass.
 const THROBS = 0.5;
 
 // How far the sheet stands off the wall at `x`, `y` on it: buckled between its tapes. Beyond the sheet
@@ -89,32 +80,6 @@ function sheet() {
   const made = new PlaneGeometry(1, 1, 64, 64);
   const { position } = made.attributes;
   for (let i = 0; i < position.count; i++) position.setXYZ(i, ...rolled(position.getX(i), position.getY(i)));
-  made.computeVertexNormals();
-  return made;
-}
-
-// One strip, laid over the edge of the sheet. Its attribute `reach` is how far a point is from each end.
-function strip({ x, y, turn, long, loose = false }) {
-  const [m, n] = CUTS;
-  const made = new PlaneGeometry(long, TAPE, m, n);
-  const { position } = made.attributes;
-  const reach = new Float32Array(position.count * 2);
-  const [cos, sin] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
-  for (let i = 0; i < position.count; i++) {
-    const [a, b] = [position.getX(i), position.getY(i)];
-    reach.set([a + long / 2, long / 2 - a], i * 2);
-    const [px, py] = [x * SIDE + a * cos - b * sin, y * SIDE + a * sin + b * cos];
-    if (loose) {
-      const [rx, ry, rz] = rolled(px / SIDE, py / SIDE);
-      position.setXYZ(i, rx, ry, rz + 0.004);
-      continue;
-    }
-    // It bridges the step down from the sheet rather than turn a sharp corner there.
-    let high = 0;
-    for (const [dx, dy] of [[0, 0], [0.03, 0], [-0.03, 0], [0, 0.03], [0, -0.03]]) high = Math.max(high, lift(px / SIDE + dx, py / SIDE + dy));
-    position.setXYZ(i, px, py, high + 0.008);
-  }
-  made.setAttribute('reach', new BufferAttribute(reach, 2));
   made.computeVertexNormals();
   return made;
 }
@@ -145,9 +110,8 @@ export function createPoster(c, light) {
   const p = positionWorld;
   const map = picture();
   const glow = uniform(1);
-  // How much ultraviolet falls on a point.
   const from = vec3(...BLACKLIGHT).sub(p);
-  const falls = float(1).div(dot(from, from).mul(0.055).add(0.35)).mul(glow).mul(mix(1, BY_DAY, light.day));
+  const falls = ultraviolet(light, glow);
 
   const paper = light.material(() => {
     // Its back, seen where the corner has rolled over, is bare paper.
@@ -162,26 +126,7 @@ export function createPoster(c, light) {
   paper.side = DoubleSide;
   const hung = new Mesh(sheet(), paper);
 
-  // How a strip lies, in its own length and width: creased across at a slant, with patches of air under
-  // it. Its place in the world makes each different.
-  const ends = attribute('reach', 'vec2');
-  const across = uv().y.sub(0.5).mul(2);
-  const own = p.x.mul(0.8).add(p.y.mul(0.6));
-  const crease = mx_noise_float(vec3(ends.x.mul(7).add(across.mul(0.5)), across.mul(0.35), own.mul(0.5)));
-  const air = smoothstep(0.12, 0.3, mx_noise_float(vec3(ends.x.mul(5), across.mul(0.8), own.add(8))));
-  const clear = light.material(() => ({
-    albedo: vec3(0.62, 0.55, 0.36), normal: normalize(normalWorld.add(vec3(crease.mul(0.35), crease.mul(0.3), 0))), shadows: [], gloss: 0.9, blur: 0.14, keeps: 0.4,
-    plus: vec3(...VIOLET).mul(0.06).add(vec3(...SHINES).mul(0.05)).mul(falls),
-  }));
-  // Air under it is milky, its edges have picked up dirt, its creases show as lines, and its ends are torn.
-  const torn = mx_noise_float(vec3(p.x.mul(31), p.y.mul(31), 7.3)).mul(0.045).add(0.035);
-  const line = smoothstep(0.02, 0.07, abs(crease)).oneMinus();
-  clear.side = DoubleSide;
-  clear.transparent = true;
-  clear.depthWrite = false;
-  clear.opacityNode = air.mul(0.13).add(0.17).add(smoothstep(0.84, 1, abs(across)).mul(0.17)).add(line.mul(0.1)).mul(smoothstep(0, 0.012, min(ends.x, ends.y).sub(torn)));
-  const tapes = new Mesh(mergeGeometries(STRIPS.map(strip)), clear);
-  tapes.renderOrder = 1;
+  const tapes = tapesOn(STRIPS, { size: [SIDE, SIDE], lift, rolled }, light, falls);
   group.add(hung, tapes);
 
   // The sheet keeps light off the wall close round it, most on the side away from the lamp and below.

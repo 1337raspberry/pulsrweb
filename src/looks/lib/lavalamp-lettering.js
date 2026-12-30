@@ -142,7 +142,7 @@ export function outlines() {
 }
 
 // The same run of numbers from 0 to 1 every time, so that the wear never moves.
-function seeded(seed) {
+export function seeded(seed) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -156,26 +156,27 @@ const SPECKS = 1500; // pinholes in the ink
 const NICKS = 420; // flecks of bare paper along the poster's edges
 
 // Wear over a finished poster. Pinholes and weave are painted in the poster's own black, so
-// they show only in the ink; creases and nicks are pale, so they show mostly on the black.
-function wear(context, size, black, paper) {
-  const random = seeded(71);
+// they show only in the ink; creases and nicks are pale, so they show mostly on the black. The poster
+// is `size` by `tall` pixels; `creases` are `[from x, from y, to x, to y, strength]` in shares of it.
+const CREASES = [[0, 0.52, 1, 0.507, 0.16], [0.8, 0, 1, 0.17, 0.2], [0, 0.86, 0.13, 1, 0.18], [0.34, 0, 0.29, 0.4, 0.07]];
+export function wear(context, size, tall, black, paper, { seed = 71, creases = CREASES } = {}) {
+  const random = seeded(seed);
   const between = (a, b) => a + (b - a) * random();
   const dot = (x, y, r, squash = 1) => {
     context.beginPath();
-    context.ellipse(x * size, y * size, r * size, r * size * squash, between(0, 3), 0, 7);
+    context.ellipse(x * size, y * tall, r * size, r * size * squash, between(0, 3), 0, 7);
     context.fill();
   };
 
   // The weave: each thread uneven in strength and broken into runs.
   context.fillStyle = black;
   const pitch = size / WEAVE;
-  for (let i = 0; i < WEAVE; i++) {
-    for (const upright of [true, false]) {
+  for (let i = 0; i < (WEAVE * tall) / size; i++) {
+    for (const upright of i < WEAVE ? [true, false] : [false]) {
       for (let at = 0; at < 1; ) {
         const run = between(0.03, 0.2);
         context.globalAlpha = between(0.05, 0.12);
-        const box = [i * pitch, at * size, pitch * 0.45, run * size];
-        context.fillRect(...(upright ? box : [box[1], box[0], box[3], box[2]]));
+        context.fillRect(...(upright ? [i * pitch, at * tall, pitch * 0.45, run * tall] : [at * size, i * pitch, run * size, pitch * 0.45]));
         at += run;
       }
     }
@@ -187,14 +188,14 @@ function wear(context, size, black, paper) {
   }
 
   // Creases: a pale ridge with a dark line close beside it, wandering a little.
-  for (const [x0, y0, x1, y1, strength] of [[0, 0.52, 1, 0.507, 0.16], [0.8, 0, 1, 0.17, 0.2], [0, 0.86, 0.13, 1, 0.18], [0.34, 0, 0.29, 0.4, 0.07]]) {
+  for (const [x0, y0, x1, y1, strength] of creases) {
     const bends = Array.from({ length: 25 }, () => between(-0.0012, 0.0012));
     for (const [ink, shift, alpha] of [[black, 0.0014, strength * 1.6], [paper, 0, strength]]) {
       context.strokeStyle = ink;
       context.globalAlpha = alpha;
       context.lineWidth = size * 0.0013;
       context.beginPath();
-      bends.forEach((bend, i) => context.lineTo((x0 + ((x1 - x0) * i) / 24 + bend + shift) * size, (y0 + ((y1 - y0) * i) / 24 + bend + shift) * size));
+      bends.forEach((bend, i) => context.lineTo((x0 + ((x1 - x0) * i) / 24 + bend + shift) * size, (y0 + ((y1 - y0) * i) / 24 + bend + shift) * tall));
       context.stroke();
     }
   }
@@ -231,6 +232,6 @@ export function drawPoster(context, size, { purple = '#b850dc', grey = '#b3ba9d'
     context.lineJoin = 'round';
     context.stroke();
   }
-  if (worn) wear(context, size, black, paper);
+  if (worn) wear(context, size, size, black, paper);
   context.restore();
 }

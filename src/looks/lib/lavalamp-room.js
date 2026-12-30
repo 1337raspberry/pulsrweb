@@ -1,5 +1,6 @@
-// The lava lamp's room: two walls meeting behind a sideboard, a poster (lavalamp-poster.js) on one
-// of them, the floor, and the amplifier (lavalamp-amp.js) on the sideboard beside the lamp.
+// The lava lamp's room: two walls meeting behind a sideboard, two posters on one of them
+// (lavalamp-poster.js, lavalamp-star-poster.js), the floor, and the amplifier (lavalamp-amp.js) on the
+// sideboard beside the lamp.
 import { BoxGeometry, Group, LatheGeometry, Mesh, PlaneGeometry, Vector2 } from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -8,6 +9,7 @@ import { ampSolids, createAmp } from './lavalamp-amp.js';
 import { createLight } from './lavalamp-light.js';
 import { createPoster } from './lavalamp-poster.js';
 import { BASE, CORNER, TABLE } from './lavalamp-sizes.js';
+import { createStarPoster } from './lavalamp-star-poster.js';
 import { mx_noise_float } from './noise.js';
 
 // The floor's height, how tall the walls are, how far they and the floor run, and the height
@@ -53,8 +55,8 @@ export function createRoom(c, lamp, state) {
   const { background } = c;
   const tint = background.div(max(background.r.max(background.g).max(background.b), 0.01));
   const paint = mix(vec3(0.3), vec3(0.62, 0.61, 0.59), day).mul(mix(vec3(1), tint, mix(0.45, 0.6, day)));
-  const poster = createPoster(c, light);
-  group.add(poster.group);
+  const posters = [createPoster(c, light), createStarPoster(c, light)];
+  group.add(...posters.map((poster) => poster.group));
   const wall = light.material(() => {
     // Rolled paint: a fine tooth, and a slow unevenness that shows where light grazes.
     const flat = vec2(p.x.add(p.z), p.y);
@@ -62,7 +64,7 @@ export function createRoom(c, lamp, state) {
     // Darker into the corner, close behind the sideboard, and close to the floor.
     const nook = exp(max(abs(p.x.sub(CORNER[0])), p.z.sub(CORNER[1])).mul(-1.1)).mul(0.42);
     const under = smoothstep(-1.2, 0.35, p.y).mul(0.55).add(0.45);
-    return { albedo: paint.mul(tooth.add(1)).mul(poster.shade), normal: normalWorld, open: nook.oneMinus().mul(under), shadows: [...ampSolids, table], caustic: true, gloss: 0, blur: 0.8, plus: poster.wash };
+    return { albedo: paint.mul(tooth.add(1)).mul(posters[0].shade.mul(posters[1].shade)), normal: normalWorld, open: nook.oneMinus().mul(under), shadows: [...ampSolids, table], caustic: true, gloss: 0, blur: 0.8, plus: posters[0].wash.add(posters[1].wash) };
   });
   // The side wall is drawn only from inside the room, so that a camera swung or knocked out
   // through it still looks in. The back wall and the floor run on past the corner, unseen from
@@ -136,11 +138,11 @@ export function createRoom(c, lamp, state) {
     frame(told, ridge) {
       light.flash.value = Math.exp(-told.since * FLASH_FADES);
       amp.frame(told, ridge);
-      poster.frame();
+      for (const poster of posters) poster.frame();
     },
     dispose() {
       amp.dispose();
-      poster.dispose();
+      for (const poster of posters) poster.dispose();
       for (const thing of made) thing.dispose();
     },
   };
