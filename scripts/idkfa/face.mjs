@@ -2,16 +2,12 @@
 // us, with a short dark beard, his hair combed back, and a neck as broad as his head. Everything
 // else is modelled and photographed; he is drawn a pixel at a time, since at this size a single
 // pixel says where someone is looking, and whether he is pleased. He is in black and white, as in
-// an old photograph, so that a cut or a black eye is the only colour on him.
-import { ink } from '../../src/looks/print/idkfa-palette.js';
-import { blank, dot, draw } from './bits.mjs';
+// an old photograph, so that a cut or a black eye is the only colour on him. Nothing is drawn behind
+// him: the bar has a well for him to stand in, whose foot cuts him off at the neck.
+import { blank, draw } from './bits.mjs';
 
 const WIDE = 28;
 const TALL = 30;
-
-// The plain wall behind him, lightest beside his face: without it dark hair would be lost in the
-// bar's dark frame.
-const WALL = { ramp: 'grey', light: 0.42, falls: 0.013, x: 19, y: 12 };
 
 // The colours, by letter: hair and beard from dark to light, skin from light to dark, then the
 // teeth, the lip, the eyes and what he gets in a fight.
@@ -94,9 +90,6 @@ const WEAR = [
 
 function face(wear, look) {
   const sprite = blank(WIDE, TALL);
-  for (let x = 0; x < WIDE; x++) {
-    for (let y = 0; y < TALL; y++) dot(sprite, x, y, ink(WALL.ramp, WALL.light - Math.hypot(x - WALL.x, y - WALL.y) * WALL.falls));
-  }
   const lay = ([x, y, rows]) => draw(sprite, x, y, rows, KEY);
   draw(sprite, 0, 0, HEAD, KEY);
   if (wear >= 3) lay(BRUISE);

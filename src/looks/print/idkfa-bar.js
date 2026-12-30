@@ -27,6 +27,9 @@ const ROOM = 26;
 const ARMS = [2, 3, 4, 5, 6, 7];
 // How far down the bar the numbers stand, in pixels.
 const NUMBERS_AT = 6;
+// The well the face looks out of: how far down the bar it starts and how tall it is, in pixels, its
+// frame of one included, and how light it is inside, 0 to 1. Whatever of him is taller is cut off.
+const FACE_WELL = { top: 3, h: BAR - 5, light: 0.14 };
 // The colours of the three keys.
 const KEYS = ['blue', 'gold', 'red'];
 
@@ -204,14 +207,15 @@ export function createBar({ art, draw }) {
       for (const one of word) at += letter(capitals[one], to, at, y + dy, colour);
     }
   }
-  function lay({ w, h, data }, to, left, top) {
-    for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) if (data[x * h + y] !== CLEAR) set(to, left + x, top + y, data[x * h + y]);
+  // Lays a sprite down, no more than its first `rows` rows.
+  function lay({ w, h, data }, to, left, top, rows = h) {
+    for (let x = 0; x < w; x++) for (let y = 0; y < Math.min(h, rows); y++) if (data[x * h + y] !== CLEAR) set(to, left + x, top + y, data[x * h + y]);
   }
   // The same with its greys turned about, for a light ground.
-  function layTurned({ w, h, data }, to, left, top) {
+  function layTurned({ w, h, data }, to, left, top, rows = h) {
     const { at, size } = RAMP.grey;
     for (let x = 0; x < w; x++) {
-      for (let y = 0; y < h; y++) {
+      for (let y = 0; y < Math.min(h, rows); y++) {
         const colour = data[x * h + y];
         if (colour !== CLEAR) set(to, left + x, top + y, colour >= at && colour < at + size ? turned[colour - at] : colour);
       }
@@ -275,8 +279,7 @@ export function createBar({ art, draw }) {
         well(metal, at + 2, 3, w - 4, 19);
         label(metal, middle, 24, WORDS.arms);
       } else if (name === 'face') {
-        well(metal, at + 3, 1, w - 6, BAR - 2, 'brown', 0.08);
-        rivet(metal, at, 3); rivet(metal, at, BAR - 6); rivet(metal, at + w - 3, 3); rivet(metal, at + w - 3, BAR - 6);
+        well(metal, at + 2, FACE_WELL.top, w - 4, FACE_WELL.h, 'grey', FACE_WELL.light);
       } else if (name === 'keys') {
         for (let i = 0; i < 3; i++) well(metal, at + 3, 3 + i * 9, w - 6, 8, 'grey', 0.06);
       }
@@ -336,7 +339,7 @@ export function createBar({ art, draw }) {
         for (let a = 0; a < 7; a++) for (let b = 0; b < 4; b++) if (a + b) set(still, x + a, y + b, b === 2 ? ink('grey', 0.1) : ink(ramp, 0.75 - b * 0.12 - a * 0.03));
       });
     }
-    if (face) (negative ? layTurned : lay)(face, still, places.face.left + Math.floor((places.face.w - face.w) / 2), BAR - 1 - face.h);
+    if (face) (negative ? layTurned : lay)(face, still, places.face.left + Math.floor((places.face.w - face.w) / 2), FACE_WELL.top + 1, FACE_WELL.h - 2);
   }
 
   // Takes in the sound, `dt` seconds on.
