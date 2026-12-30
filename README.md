@@ -1,6 +1,6 @@
 # pulsr
 
-### its just a dumb free visualiser but it looks very cool imo. this is one of 106 (currently) unique presets:
+### its just a dumb free visualiser but it looks very cool imo. this is one of 107 (currently) unique presets:
 
 <p align="center">
   <img src="docs/screenshots/hero.webp" alt="the spaghettify look, a black hole with the ridge as its disc" width="100%" />
@@ -16,7 +16,7 @@ nothing you play leaves your computer. there's no accounts, no server and no tra
 
 ## the looks
 
-there's 106 presets right now. some are just nice clean lines, some are full 3D scenes, and some of them barely have a line in them at all.
+there's 107 presets right now. some are just nice clean lines, some are full 3D scenes, and some of them barely have a line in them at all.
 
 <p align="center">
   <a href="docs/screenshots/looks.webp"><img src="docs/screenshots/looks.webp" alt="every preset, named" width="100%" /></a>
@@ -153,11 +153,11 @@ Numbers can be whole or decimal. Names are sent as text.
 
 | setting | in the options | takes |
 | --- | --- | --- |
-| `preset` | visual preset | lavalamp, division, borealis, diorama, dmg, elevate, funnies, heatgraph, lido, og, openlate, p100, sillyscope, sumi, tspin, vlookup, walldots, bart, blip, bside, camino, cathode, flashy, floob, harmonics, helltube, lighthole, llama, mirrorhole, moshtext, obi, runner, spacecam, struggler, ttyworld, bathtime, bliss, dunes, highway, lacquer, moon, plaza, snare, vapor, bios, clearwater, fionnsway, glowtide, haar, hellscape, hokusai, lagoon, launchbay, marshmallow, minidisc, motocross, nightswim, northpole, vespers, afterimage, allotment, bulkhead, bump, chopped, coaster, collisions, conch, contour, demodisc, dubplate, exosigil, fleetings, flyposted, hazard, hexes, homepage, hypersurge, jumper, kerning, liquid, livery, loopy, manual, masking, molars, nostep, panelgap, polygraph, porpoisus, quorum, reserve, reticle, search, sigil, skinned, slaps, smallhours, spaghettify, spines, sprue, stowage, tendrils, trackwork, twofaced, uplift, waterslide |
+| `preset` | visual preset | idkfa, lavalamp, division, borealis, diorama, dmg, elevate, funnies, heatgraph, lido, og, openlate, p100, sillyscope, sumi, tspin, vlookup, walldots, bart, blip, bside, camino, cathode, flashy, floob, harmonics, helltube, lighthole, llama, mirrorhole, moshtext, obi, runner, spacecam, struggler, ttyworld, bathtime, bliss, dunes, highway, lacquer, moon, plaza, snare, vapor, bios, clearwater, fionnsway, glowtide, haar, hellscape, hokusai, lagoon, launchbay, marshmallow, minidisc, motocross, nightswim, northpole, vespers, afterimage, allotment, bulkhead, bump, chopped, coaster, collisions, conch, contour, demodisc, dubplate, exosigil, fleetings, flyposted, hazard, hexes, homepage, hypersurge, jumper, kerning, liquid, livery, loopy, manual, masking, molars, nostep, panelgap, polygraph, porpoisus, quorum, reserve, reticle, search, sigil, skinned, slaps, smallhours, spaghettify, spines, sprue, stowage, tendrils, trackwork, twofaced, uplift, waterslide |
 | `palette` | palette | ayu, catppuccin, dracula, everforest, gotham, greyscale, gruvbox, kanagawa, nord, one-dark, print, rose-pine, solarized, tokyo-night |
 | `colours` | colours | a name from the colours list of the palette that is on |
 | `scene` | 3d scene | none, campsite, coldstart, dunes, fionnsway, haar, hellscape, highway, hills, lacquer, lagoon, launchbay, minidisc, moon, motocross, natatorium, nave, northpole, plaza, sea, snare, vapor |
-| `shape` | shape | accretion, afterimage, allotment, barrel, beam, bounce, bulkhead, bump, bundle, canyon, chopped, coaster, collisions, conch, contour, demodisc, drum, dubplate, exosigil, flat, fleetings, flyposted, hallway, hazard, hexes, homepage, hypersurge, joyride, jumper, kerning, lavalamp, liquid, livery, loopy, manual, masking, mobius, molars, nostep, panelgap, porpoisus, puddle, quorum, radar, reserve, reticle, rollup, sandwich, search, sigil, skinned, slaps, smallhours, smallworld, spines, sprue, stowage, tendrils, traces, trackwork, twirl, twofaced, uplift, vinyl, waterslide, wormhole |
+| `shape` | shape | accretion, afterimage, allotment, barrel, beam, bounce, bulkhead, bump, bundle, canyon, chopped, coaster, collisions, conch, contour, demodisc, drum, dubplate, exosigil, flat, fleetings, flyposted, hallway, hazard, hexes, homepage, hypersurge, idkfa, joyride, jumper, kerning, lavalamp, liquid, livery, loopy, manual, masking, mobius, molars, nostep, panelgap, porpoisus, puddle, quorum, radar, reserve, reticle, rollup, sandwich, search, sigil, skinned, slaps, smallhours, smallworld, spines, sprue, stowage, tendrils, traces, trackwork, twirl, twofaced, uplift, vinyl, waterslide, wormhole |
 | `line` | line | area, bricks, chrome, dots, drip, flames, glass, grid, neon, nib, papercut, ribbon, scope, sketch, skyline, solid, sparks, string, veils, wireframe, yarn, zap, celsea, clearwater, dirt, dust, glowtide, heath, lacquer, lava, mercury, monolith, obsidian, petrol, polycarb, poolwater, sand, skin, snow, surf, tiles, turf, woodcut |
 | `tint` | tint | none, borealis, chameleon, embers, flashbulb, frets, glitter, haze, oilslick, onetwo, p7, prism, recede, redshift, relief, series, sonar, swell, teletext, thermal, wake |
 | `backdrop` | backdrop | aurora, channels, cinders, cityglow, clearnight, cutout, daydream, dusk, earthrise, eclipse, faceplate, flyer, fujiyama, gasgiant, glyphfall, graticule, maze, moons, nebula, pipes, plain, retrosun, smokies, spreadsheet, stargazer, studio, summer |

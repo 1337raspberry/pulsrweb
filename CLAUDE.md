@@ -122,6 +122,17 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - The lava lamp's outline and where its table and amplifier stand (`lavalamp-sizes.js`) are baked into the goo's paths (`lavalamp-goo.bin`, made with a tool in the maintainer's private repo), so neither changes without the other, or the goo leaves the neck of a lamp that is not there. The times after a drop are not: `bakedAt` (`lavalamp-drop.js`) says how fast the paths are played.
 - The `nearing` signal is only a guess at a drop (right before about half of them, and sometimes wrong), so what it drives must look right when no drop comes.
 
+## The corridor game
+
+- The `idkfa` shape's game (`src/looks/print/idkfa-*.js`) is drawn by the processor into a small picture of one byte a pixel and only blown up by the graphics card, so none of it may import three.js or touch the page: it runs, and can be drawn, from node and the tests.
+- Its sprites are models in `scripts/idkfa/`, photographed into `idkfa-art.bin` by `node scripts/idkfa/bake.mjs` (about a minute; `--only imp` for one): change the model and bake, because nothing else can write the file.
+- The sprites hold colours by number, so a ramp moved, resized or added in `idkfa-palette.js` needs everything baked again, or every sprite comes out in the wrong colours.
+- What should burn with the music (a lamp, a screen, a flame) is painted in the `bass`, `mid` and `treble` ramps, because the light tables leave those alone and their brightness is set each frame.
+- Two rooms are joined only along the line of the way in, where their edges lie on one another: anything of a room's own that ends on that line has to stop short of the opening, or it leaves a solid wall that the runner goes through (a level test holds to it).
+- A door is moved with `moveCeil`, never by setting its `ceil`, because the pictures on its own walls would ride up with it.
+- Every word the game shows is in `WORDS` (`idkfa-bar.js`), so that the wording is changed in one place.
+- What a run keeps is made in `createShow` and never at module level, because two panes of a splitclock play two games.
+
 ## Desktop
 
 - The desk window (`desk.html`, `src/desk/`) never imports `src/main.js`, the stage or `src/audio/`, because in output mode it has no renderer and no sound of its own.
