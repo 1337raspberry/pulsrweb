@@ -54,6 +54,12 @@ import bleed from './bleed.js';
 import washi from './washi.js';
 import ps1 from './ps1.js';
 import pixelart from './pixelart.js';
+import doily from './doily.js';
+import eddies from './eddies.js';
+import inkblot from './inkblot.js';
+import magnets from './magnets.js';
+import parquet from './parquet.js';
+import stairwell from './stairwell.js';
 
 // The filters in the kinds the options set them out in. A modifier changes the picture's
 // light and colour and leaves it where it is; an overlay shows it as some screen, camera or
@@ -63,7 +69,7 @@ export const KINDS = [
   { label: 'modifiers', entries: [bleed, bonfire, deepend, echo, foil, fringe, glowup, haze, spot, tiltshift, tubes, vignette] },
   { label: 'overlays', entries: [arcade, blueprint, bodycam, cctv, cel, /* cracked, */ flurry, fpv, holo, ledwall, mirage, onebit, pixelart, plotarea, pocket, pressrun, ps1, /* ripple, */ /* slitscan, */ stacker, storm, super8, telly, thermal, tracking, vector, vfd, vhs, washi, windowpane] },
   { label: 'text', entries: [braille, teletext, tty, typewriter] },
-  { label: 'distort', entries: [fluted, kaleido, mirror, mosh, vortex] },
+  { label: 'distort', entries: [doily, eddies, fluted, inkblot, kaleido, magnets, mirror, mosh, parquet, stairwell, vortex] },
 ];
 
 // Every filter: none, which is the default, then each kind's.

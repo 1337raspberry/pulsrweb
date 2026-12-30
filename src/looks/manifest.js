@@ -217,10 +217,16 @@ export const LISTED = {
     { name: 'teletext', home: true, scene: false },
     { name: 'tty' },
     { name: 'typewriter' },
+    { name: 'doily' },
+    { name: 'eddies' },
     { name: 'fluted' },
+    { name: 'inkblot' },
     { name: 'kaleido' },
+    { name: 'magnets' },
     { name: 'mirror' },
     { name: 'mosh' },
+    { name: 'parquet' },
+    { name: 'stairwell' },
     { name: 'vortex' },
   ],
   scene: [
@@ -288,7 +294,7 @@ export const FILTER_KINDS = [
   { label: 'modifiers', names: ['bleed', 'bonfire', 'deepend', 'echo', 'foil', 'fringe', 'glowup', 'haze', 'spot', 'tiltshift', 'tubes', 'vignette'] },
   { label: 'overlays', names: ['arcade', 'blueprint', 'bodycam', 'cctv', 'cel', 'flurry', 'fpv', 'holo', 'ledwall', 'mirage', 'onebit', 'pixelart', 'plotarea', 'pocket', 'pressrun', 'ps1', 'stacker', 'storm', 'super8', 'telly', 'thermal', 'tracking', 'vector', 'vfd', 'vhs', 'washi', 'windowpane'] },
   { label: 'text', names: ['braille', 'teletext', 'tty', 'typewriter'] },
-  { label: 'distort', names: ['fluted', 'kaleido', 'mirror', 'mosh', 'vortex'] },
+  { label: 'distort', names: ['doily', 'eddies', 'fluted', 'inkblot', 'kaleido', 'magnets', 'mirror', 'mosh', 'parquet', 'stairwell', 'vortex'] },
 ];
 
 // What is listed for the entry of `slot` called `name`, or for the slot's first.
