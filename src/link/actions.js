@@ -36,6 +36,7 @@ export const ACTIONS_IN = {
   lock: args(text, flag),
   flat: args(flag),
   wild: args(flag),
+  chill: args(flag),
   auto: args(any),
   startSound: args(text, any),
   startOrStop: args(),

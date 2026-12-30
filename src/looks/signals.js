@@ -21,7 +21,8 @@
 //   energy     slow, over seconds: how much is going on (changes, beats, level) against
 //              the most there has been lately; low in a breakdown, rising through a build-up
 //   drop       1 when the bass comes in well over anything it has done for some seconds,
-//              fading over about a second; or when one is set off by hand (see drop())
+//              fading over about a second; or when one is set off by hand (see drop()), which
+//              is the only way in chill mode (see chill())
 //   nearing    how near a drop seems: climbs over some seconds while the bass is missing and
 //              the rest of the music carries on, and falls away as the bass comes back. A
 //              drop is known of only as it lands, so this is a guess, and now and then wrong
@@ -238,6 +239,8 @@ export function createSignals(bands) {
   let waited = 0;
   // A drop set off by hand, waiting to be one on the next frame.
   let dropped = false;
+  // Chill mode: the music sets off no drop, and none ever seems near.
+  let chilled = false;
   let quietFor = 0;
   let change = 0;
   // The band the peak follower holds, and a band that has been beating it.
@@ -383,7 +386,7 @@ export function createSignals(bands) {
     sinceDrop = Math.min(sinceDrop + dt, 99);
     values.drop *= Math.exp(-dt / 1.2);
     const over = 10 * Math.log10(bassEven / most);
-    const heardOne = over > DROP_DB && bassEven > wholeEven && heardFor >= DROP_HEARD && sinceDrop >= DROP_GAP && dt <= MAX_ONSET_DT;
+    const heardOne = !chilled && over > DROP_DB && bassEven > wholeEven && heardFor >= DROP_HEARD && sinceDrop >= DROP_GAP && dt <= MAX_ONSET_DT;
     // One by hand counts for the gap too, so the music's own, a moment later, is not a second.
     if (dropped || heardOne) {
       values.drop = 1;
@@ -411,7 +414,7 @@ export function createSignals(bands) {
     const missing = smoothstep(MISSING_DB[0], MISSING_DB[1], fullBass - bassNow);
     missingFor = missing > 0 && heardFor > 0 ? missingFor + dt : 0;
     waited = sinceDrop === 0 ? 0 : Math.min(Math.max(waited + (missingFor > 0 ? dt : -RELENTS * dt), 0), WAITED);
-    const near = missing * smoothstep(0, WAITED, waited) * (1 - smoothstep(PATIENCE[0], PATIENCE[1], missingFor)) * smoothstep(BUSY[0], BUSY[1], values.energy);
+    const near = chilled ? 0 : missing * smoothstep(0, WAITED, waited) * (1 - smoothstep(PATIENCE[0], PATIENCE[1], missingFor)) * smoothstep(BUSY[0], BUSY[1], values.energy);
     values.nearing += share(dt, near > values.nearing ? NEARING_TAKES[0] : NEARING_TAKES[1]) * (near - values.nearing);
   }
 
@@ -532,6 +535,11 @@ export function createSignals(bands) {
     dropped = true;
   }
 
+  // Turns chill mode on or off. A drop by hand still comes in it.
+  function chill(on) {
+    chilled = on;
+  }
+
   // Beats come from the sound again.
   function listen() {
     pace = 0;
@@ -546,5 +554,5 @@ export function createSignals(bands) {
   // from the sound.
   const cadence = () => (pace > 0 ? { period: pace, next: tapped ? 0 : Math.max(0, untilNext) } : null);
 
-  return { values, update, bands, tap, drop, listen, tempo, cadence };
+  return { values, update, bands, tap, drop, chill, listen, tempo, cadence };
 }

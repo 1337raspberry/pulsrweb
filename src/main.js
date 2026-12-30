@@ -1344,6 +1344,18 @@ function setFlat(on) {
   dropAhead();
 }
 
+// Chill mode: the music sets off no drops, in the look that is on or in a pane of the splitclock.
+// Kept from one visit to the next.
+let chill = prefs.get('chill', false) === true;
+shared.measured.chill(chill);
+
+function setChill(on) {
+  chill = on;
+  prefs.set('chill', on);
+  shared.measured.chill(on);
+  splitclock?.chill(on);
+}
+
 // What a roll is to leave as it is: names from LOCKS, kept from one visit to the next.
 let locked = prefs.get('locked', []).filter((name) => Object.hasOwn(LOCKS, name));
 
@@ -2525,6 +2537,7 @@ function start() {
     // answers the music as the look that is on does.
     held: () => Object.fromEntries([...lockedNames(locked)].map((name) => [name, values[name]])),
     carried: () => Object.fromEntries([...UNROLLED].map((name) => [name, values[name]])),
+    chilled: () => chill,
   });
   stage.scene.add(mesh.object);
   applyLook();
@@ -2537,7 +2550,7 @@ function start() {
     values, onChange: setByHand, onPresets: toggleLooks, onStepPreset: stepPreset, onPutBack: putBack, onResetView: () => toFront(), onCopyLook: copyLook, onWild: (on) => { wild = on; dropAhead(); },
     lookText, onPasteLook: pasteLook,
     bank: { onLoad: (n) => pick({ slot: n }), onSave: saveSlot, onNew: saveNew, onRemove: removeSlot, onRename: renameSlot, onExport: exportBank, onImport: importBank },
-    rolling: { locked, onLock: setLock, flat, onFlat: setFlat, auto, onAuto: setAuto },
+    rolling: { locked, onLock: setLock, flat, onFlat: setFlat, chill, onChill: setChill, auto, onAuto: setAuto },
     control: {
       heard, desktop: !!desktop, osc,
       ...(TAKES && { onPortrait: () => switchPortrait(), onTake: () => switchTake(), onTakeStart: startTake, onTakeStop: stopTake }),

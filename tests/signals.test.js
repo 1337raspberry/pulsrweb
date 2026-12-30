@@ -37,8 +37,9 @@ function analyse(seconds, voice) {
   return frames;
 }
 
-function play(frames, fps, { heard = () => true, ridge: given = {} } = {}) {
+function play(frames, fps, { heard = () => true, ridge: given = {}, chill = false, byHand = null } = {}) {
   const signals = createSignals(BANDS);
+  signals.chill(chill);
   const ridge = { raw: new Float32Array(2 * BANDS), p: { span: 0.7, axisCurve: 0.75 }, ...given };
   const trace = [];
   let j = 0;
@@ -46,6 +47,7 @@ function play(frames, fps, { heard = () => true, ridge: given = {} } = {}) {
     const t = n / fps;
     while (j + 1 < frames.length && frames[j + 1].at <= t) j++;
     ridge.raw.set(frames[j].levels);
+    if (n === byHand) signals.drop();
     const values = signals.update(ridge, n === 0 ? 0 : 1 / fps, heard(t));
     trace.push({ t, ...values, pings: [...values.pings] });
   }
@@ -300,6 +302,21 @@ test('a drop by hand comes at once, with a kick of its own, whatever is heard an
     step();
     expect(signals.values.drop, `${fps}`).toBe(1);
   }
+});
+
+test('in chill mode the music sets off no drop and none seems near, one by hand still comes, and the rest is heard as ever', () => {
+  const hiss = random(12);
+  const full = (t) => t < 8 || t >= 16;
+  const hats = (t) => 0.15 * Math.exp(-(t % 0.125) / 0.02) * (hiss() * 2 - 1);
+  const frames = analyse(20, mono((t) => (full(t) ? kick(t % 0.5) + 0.2 * Math.sin(2 * Math.PI * 55 * t) : 0) + hats(t) + pad(t)));
+  const starts = (trace) => trace.filter((f, i) => i > 0 && f.drop > trace[i - 1].drop + 0.5).map((f) => Math.round(f.t));
+  const usual = play(frames, 60);
+  expect(starts(usual)).toContain(16);
+  const chilled = play(frames, 60, { chill: true });
+  expect(Math.max(...chilled.map((f) => f.drop))).toBe(0);
+  expect(Math.max(...chilled.map((f) => f.nearing))).toBe(0);
+  expect(chilled.map((f) => f.beats)).toEqual(usual.map((f) => f.beats));
+  expect(starts(play(frames, 60, { chill: true, byHand: 60 * 12 }))).toEqual([12]);
 });
 
 test('a tapped tempo beats at its pace, whatever is heard, until the beat is handed back', () => {

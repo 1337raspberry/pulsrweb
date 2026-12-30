@@ -184,7 +184,7 @@ export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
   // Those that change something the options would show by themselves publish it too.
   function makePanel(args) {
     const rolled = args.rolling;
-    const rolling = { locked: [...rolled.locked], flat: Boolean(rolled.flat), wild: false, auto: { ...rolled.auto } };
+    const rolling = { locked: [...rolled.locked], flat: Boolean(rolled.flat), wild: false, chill: Boolean(rolled.chill), auto: { ...rolled.auto } };
     const showRolling = (change) => {
       Object.assign(rolling, change);
       publish('rolling', rolling);
@@ -215,6 +215,10 @@ export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
       wild(on) {
         showRolling({ wild: on });
         args.onWild(on);
+      },
+      chill(on) {
+        showRolling({ chill: on });
+        rolled.onChill(on);
       },
       auto: (change) => rolled.onAuto(change),
       async midiConnect() {

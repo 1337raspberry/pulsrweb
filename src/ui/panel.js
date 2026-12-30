@@ -166,12 +166,14 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onPutBa
   }
   showLimits();
   // Not part of a look: how far the R key's roll of a random one goes, and whether it
-  // keeps out of the scenes.
-  const rolling = { wild: false, flat: rolled.flat };
+  // keeps out of the scenes; and whether the music sets off drops.
+  const rolling = { wild: false, flat: rolled.flat, chill: rolled.chill };
   const wilder = pane.addBinding(rolling, 'wild', { label: 'even more random' }).on('change', (event) => onWild(event.value));
   explain(wilder.element, 'R rolls every shape, depth and camera slider and moves the camera: all but music reactivity');
   const flatter = pane.addBinding(rolling, 'flat', { label: 'no 3D worlds' }).on('change', (event) => rolled.onFlat(event.value));
   explain(flatter.element, 'random looks and auto mode keep out of the 3D scenes and the lines made for them, the heaviest to draw');
+  const calmer = pane.addBinding(rolling, 'chill', { label: 'chill mode' }).on('change', (event) => rolled.onChill(event.value));
+  explain(calmer.element, 'the music sets off no drops, however hard it hits. the H key still does');
 
   // ---- the bank: the looks kept, by slot ----
   const banked = { slot: 0, name: '' };

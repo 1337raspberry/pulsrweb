@@ -26,8 +26,9 @@ const GUESS = 0.42;
 // `stage` is the page's stage, `ring` its sound ring and `signals` its shared signals, which
 // the director's pace follows. `held()` gives the settings a roll is to leave as they are
 // (the locks, as the page has them), `carried()` the settings every pane takes from the
-// page's own (how the ridge answers the music), and `log(text)` is told what failed.
-export function createSplitclock({ stage, ring, signals, held = () => ({}), carried = () => ({}), log = () => {} }) {
+// page's own (how the ridge answers the music), `chilled()` whether chill mode is on as a pane
+// is made, and `log(text)` is told what failed.
+export function createSplitclock({ stage, ring, signals, held = () => ({}), carried = () => ({}), chilled = () => false, log = () => {} }) {
   const { renderer } = stage;
   const compose = createCompose(renderer);
   const kick = createKick();
@@ -73,6 +74,7 @@ export function createSplitclock({ stage, ring, signals, held = () => ({}), carr
         renderer, chains: stage.chains, ring, values, pixelRatio: ratio, size: guess,
         seen: { width: guess.width / ratio(), height: guess.height / ratio() },
       });
+      view.shared.measured.chill(chilled());
       const made = { view, ready: false };
       spare.push(made);
       try {
@@ -205,5 +207,10 @@ export function createSplitclock({ stage, ring, signals, held = () => ({}), carr
     director?.reroll();
   }
 
-  return { on, off, isOn, frame, drop, redraw, reroll, panes: () => [...shown.values()].map(({ view, box: at }) => ({ values: view.values, box: at })) };
+  // Turns chill mode on or off in every pane, those made ahead too.
+  function chill(on) {
+    for (const { view } of [...shown.values(), ...spare]) view.shared.measured.chill(on);
+  }
+
+  return { on, off, isOn, frame, drop, chill, redraw, reroll, panes: () => [...shown.values()].map(({ view, box: at }) => ({ values: view.values, box: at })) };
 }
