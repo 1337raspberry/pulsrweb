@@ -21,23 +21,27 @@ const BEHIND = 2;
 // ---- enemies: how many, and where ---------------------------------------------------------------
 // Seconds between one enemy and the next, in calm music and in busy, and how much longer that
 // gets as a drop draws near (as a share of itself).
-const EVERY = [3.1, 1.6];
+const EVERY = [13, 8];
 const HELD_BACK = 1.8;
 // The share of them that stand about in the rooms already; the rest arrive as they are wanted.
-const STANDING = 0.6;
+const STANDING = 0.55;
 // How far ahead along the walk they arrive, in units.
 const ARRIVE = [310, 720];
 const ARRIVE_NEAREST = 270;
 // How long the view may be empty of anyone alive before more arrive, in seconds, in calm music and
 // in busy; and the least time from one arrival to the next.
-const BARE = [2.6, 0.2];
+const BARE = [10, 6];
 const ARRIVALS_APART = 0.9;
-// How many wait behind the door to another biome, and how far past it, in units.
-const GREETERS = 3;
+// How many wait behind the door to another biome, and how far past it, in units. They are kept
+// few throughout, because it is the place they are in that plays the music.
+const GREETERS = 1;
 const GREET = [230, 480];
 // The most alive at once, and the most in a crowd.
-const MOST_FOES = 13;
-const MOST_IN_CROWD = 16;
+const MOST_FOES = 5;
+const MOST_IN_CROWD = 7;
+// The most in one group, and how likely a panel is to have somebody behind it.
+const TOGETHER = 2;
+const BEHIND_PANELS = 0.22;
 // How many of a hundred are bulls, how many imps (the rest are soldiers), and how many of any
 // kind can be seen through.
 const BULLS = 10;
@@ -46,10 +50,12 @@ const SEEN_THROUGH = 4;
 // ---- a drop -------------------------------------------------------------------------------------
 // How long the big gun stays, in seconds: at least, at most, and how many come to meet it.
 const SPREE = [6, 10];
-const CROWD = 5;
+const CROWD = 3;
 // More keep coming, up to so many in sight at once, until this long before the last of it.
-const CROWD_KEPT = 4;
+const CROWD_KEPT = 2;
 const CROWD_ENDS = 1.5;
+// The least time from one of them to the next, in seconds.
+const CROWD_APART = 1.3;
 // The big gun's place among the arms on the bar.
 const BIG_GUN = 4;
 // ---- shooting -----------------------------------------------------------------------------------
@@ -101,8 +107,8 @@ const DRAGS = 2.2;
 const HARDER = 1.8;
 // ---- being hit, and getting better --------------------------------------------------------------
 // Seconds from one hit to the next, and what one takes.
-const HIT_EVERY = [5, 11];
-const HURTS = [4, 15];
+const HIT_EVERY = [2, 5];
+const HURTS = [14, 32];
 const LOWEST = 25;
 // Armour takes this many times what a hit takes, before health takes any more than a part of it,
 // and is never quite gone.
@@ -118,7 +124,7 @@ const HIT_FADES = 0.4;
 const GOT_FLASH = 0.18;
 const GOT_FADES = 0.35;
 const REACHES = 24;
-const SAYS_FOR = 2;
+const SAYS_FOR = 1.2;
 // What each thing picked up gives.
 const GOODS = {
   medkit: { health: 25, most: 100, big: true },
@@ -280,10 +286,10 @@ export function createGame({ level, art, random }) {
     known.filled = true;
     const { spots, from, to } = known;
     const clear = spots.filter((spot) => !first || spot.s > from + 260);
-    let wanted = Math.round(((to - from) / 165 / every()) * STANDING + random() * 0.9);
+    let wanted = Math.round(((to - from) / 165 / every()) * STANDING + random() * 0.6);
     // Whoever is behind a panel is over and above, and comes out as it opens.
     const closets = clear.filter((spot) => spot.sort === 'closet');
-    const opens = random() < 0.65;
+    const opens = random() < BEHIND_PANELS;
     for (const spot of closets) {
       if (!opens) break;
       put(spot, { shut: true, awake: true });
@@ -295,7 +301,7 @@ export function createGame({ level, art, random }) {
       const open = others.filter((spot) => !spot.taken);
       if (!open.length) break;
       const lead = oneOf(open);
-      const size = Math.min(wanted, 1 + Math.floor(random() * 4));
+      const size = Math.min(wanted, 1 + Math.floor(random() * TOGETHER));
       open.sort((a, b) => Math.hypot(a.x - lead.x, a.y - lead.y) - Math.hypot(b.x - lead.x, b.y - lead.y));
       for (const spot of open.slice(0, size)) put(spot);
       wanted -= size;
@@ -336,7 +342,7 @@ export function createGame({ level, art, random }) {
     while (wanted > 0 && places.length) {
       const [at] = places.splice(Math.floor(random() * places.length), 1);
       const chances = [
-        ['medkit', game.health < 50 ? 6 : game.health < 70 ? 1.6 : 0.12], ['stim', game.health < 50 ? 2 : 0.5],
+        ['medkit', game.health < 50 ? 6 : game.health < 70 ? 1.6 : 0.12], ['stim', game.health < 50 ? 2 : 0.25],
         ['shells', gun.shells < 20 ? 6 : 1.6], ['shellbox', gun.shells < 15 ? 6 : 0.5], ['vest', game.armour < 40 ? 1.6 : 0],
       ];
       let n = random() * chances.reduce((sum, [, c]) => sum + c, 0);
@@ -453,7 +459,7 @@ export function createGame({ level, art, random }) {
 
   function arrive(many, { crowded = false } = {}) {
     // Enough to be going on with.
-    if (foes.list.reduce((sum, foe) => sum + (foe.alive && foe.sighted && foe.far < 420 ? 1 : 0), 0) >= (crowded ? 6 : 3)) return 0;
+    if (foes.list.reduce((sum, foe) => sum + (foe.alive && foe.sighted && foe.far < 420 ? 1 : 0), 0) >= (crowded ? 3 : 2)) return 0;
     const alive = foes.list.reduce((sum, foe) => sum + (foe.alive ? 1 : 0), 0);
     let left = Math.min(many, (crowded ? MOST_IN_CROWD : MOST_FOES) - alive);
     // As likely as not beside a barrel, if one is in sight.
@@ -896,7 +902,7 @@ export function createGame({ level, art, random }) {
     if (spree > 0) {
       spree += dt;
       const sighted = foes.list.reduce((sum, foe) => sum + (foe.alive && (foe.sighted || foe.state === 'coming') ? 1 : 0), 0);
-      if ((struck || pace.since > 1) && arrivedAgo > 0.6 && spree < SPREE[1] - CROWD_ENDS && sighted < CROWD_KEPT) arrive(CROWD_KEPT - sighted + 1, { crowded: true });
+      if ((struck || pace.since > 1) && arrivedAgo > CROWD_APART && spree < SPREE[1] - CROWD_ENDS && sighted < CROWD_KEPT) arrive(CROWD_KEPT - sighted, { crowded: true });
       const over = spree > SPREE[1] || (spree > SPREE[1] - CROWD_ENDS && !target);
       if (over) {
         spree = 0;
@@ -911,7 +917,7 @@ export function createGame({ level, art, random }) {
     const empty = (BARE[0] + (BARE[1] - BARE[0]) * smooth(0.35, 0.75, heard.energy ?? 0.5)) * (1 + 2 * HELD_BACK * (heard.nearing ?? 0));
     if ((struck || pace.since > 1.2) && arrivedAgo > ARRIVALS_APART && (owed > 2.4 || bare > empty)) {
       // Tried again on the next beat if there was no room; owed falls as they are seen.
-      const came = arrive(Math.max(1, Math.min(4, Math.round(owed + random() * 0.6))));
+      const came = arrive(Math.max(1, Math.min(TOGETHER, Math.round(owed))));
       if (came) owed -= 0.4;
     }
   }

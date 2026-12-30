@@ -8,13 +8,13 @@ import { roomRound, sees, STEP } from './idkfa-sight.js';
 
 const TURN = Math.PI * 2;
 const TIC = 1 / 35;
-// By kind: how many pellets it takes to fell one, how fast it comes on (units a second), how much
-// room it needs and how tall it is (units), how many tics a walking picture lasts, how many the
-// parts of an attack do, and from how far off it attacks (units).
+// By kind: how many pellets it takes to fell one (the big one is all front), how fast it comes on
+// (units a second), how much room it needs and how tall it is (units), how many tics a walking
+// picture lasts, how many the parts of an attack do, and from how far off it attacks (units).
 export const KINDS = {
   soldier: { health: 4, speed: 78, wide: 18, tall: 56, walks: 4, attack: [13, 5, 8], reach: 700, gibs: true },
   imp: { health: 5, speed: 86, wide: 18, tall: 58, walks: 4, attack: [11, 6, 9], reach: 800, gibs: true },
-  bull: { health: 14, speed: 150, wide: 25, tall: 54, walks: 3, attack: [7, 5, 8], reach: 68, gibs: false },
+  bull: { health: 1, speed: 150, wide: 25, tall: 54, walks: 3, attack: [7, 5, 8], reach: 68, gibs: false },
 };
 // How far off they notice the runner, in units, and how long they take to, in tics.
 const NOTICES = 950;
@@ -283,9 +283,7 @@ export function createFoes({ art, random, on }) {
       start(foe, 'fallen', burst && foe.gibs ? 'gib' : 'die');
       return true;
     }
-    // A big one shrugs off most of it.
-    if (foe.kind !== 'bull' || random() < 0.6) start(foe, 'hurt', 'hurt');
-    else wake(foe, { x: foe.x - Math.cos(from), y: foe.y - Math.sin(from) });
+    start(foe, 'hurt', 'hurt');
     return false;
   }
 

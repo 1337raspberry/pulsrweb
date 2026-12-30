@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { WORDS } from '../src/looks/print/idkfa-bar.js';
 import { createRoom, inside, joinRooms, partRooms, placed } from '../src/looks/print/idkfa-build.js';
+import { createFoes } from '../src/looks/print/idkfa-foes.js';
 import { createGame } from '../src/looks/print/idkfa-game.js';
 import { sees } from '../src/looks/print/idkfa-sight.js';
 
@@ -120,8 +121,8 @@ describe('the corridor game', () => {
   it('plays for five minutes, out of the walls and alive', () => {
     const game = play({ seconds: 300, each: sound });
     expect(game.walked).toBeGreaterThan(300 * 110);
-    expect(game.tally.kills).toBeGreaterThan(100);
-    expect(game.tally.hits).toBeGreaterThan(10);
+    expect(game.tally.kills).toBeGreaterThan(50);
+    expect(game.tally.hits).toBeGreaterThan(5);
     expect(game.tally.got).toBeGreaterThan(10);
   });
 
@@ -146,11 +147,11 @@ describe('the corridor game', () => {
     expect(off.filter((s) => s < 0.04).length / off.length).toBeGreaterThan(0.85);
   });
 
-  it('meets an enemy every second or three', () => {
+  it('meets an enemy every few seconds, and no more', () => {
     for (const seed of [4, 5, 6]) {
       const { tally } = play({ seconds: 180, seed });
-      expect(180 / tally.met).toBeGreaterThan(1.1);
-      expect(180 / tally.met).toBeLessThan(3);
+      expect(180 / tally.met).toBeGreaterThan(2);
+      expect(180 / tally.met).toBeLessThan(6);
     }
   });
 
@@ -162,16 +163,24 @@ describe('the corridor game', () => {
     return Math.abs(off - Math.PI * 2 * Math.round(off / (Math.PI * 2))) < 0.86 && sees(eye, eye.z, foe, foe.tall * 0.7);
   });
 
-  it('has somebody alive in the picture most of the time in busy music, less in calm', () => {
+  it('leaves the picture to the place itself most of the time, more so in calm music', () => {
     const shareOf = (energy) => {
       let [seen, all] = [0, 0];
       for (const seed of [11, 12, 13]) play({ seconds: 120, seed, energy, each(game) { all += 1; if (someone(game)) seen += 1; } });
       return seen / all;
     };
     const [busy, calm] = [shareOf(0.8), shareOf(0.4)];
-    expect(busy).toBeGreaterThan(0.6);
-    expect(calm).toBeGreaterThan(0.35);
+    expect(busy).toBeLessThan(0.5);
+    expect(calm).toBeGreaterThan(0.08);
     expect(busy).toBeGreaterThan(calm);
+  });
+
+  it('fells the big one with a single hit', () => {
+    const foes = createFoes({ art: {}, random: chance(1), on: {} });
+    const sector = { floor: 0, ceil: 128, walls: [] };
+    const bull = foes.add('bull', 200, 0, sector, { heading: Math.PI });
+    expect(foes.hit(bull, 1, 0, false)).toBe(true);
+    expect(bull.alive).toBe(false);
   });
 
   it('turns no faster than is good to watch', () => {
