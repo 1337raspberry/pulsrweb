@@ -43,12 +43,13 @@ export function createDraw() {
   let angle = new Float64Array(0);
   // By row: how far off a floor one unit below the eye is there (or a ceiling above it).
   let far = new Float64Array(0);
-  // Each column's walk, for the figures to be cut by: how far each boundary was, and what of
-  // the column was still open past it.
+  // Each column's walk, for the figures to be cut by: each boundary, how far it was, and what of
+  // the column was still open past it (nothing, past a solid wall).
   let counts = new Uint8Array(0);
   let walkedTo = new Float32Array(0);
   let openTop = new Int16Array(0);
   let openFoot = new Int16Array(0);
+  let walls = [];
   // The step of light at each brightness (0 to 63) and distance (in 16ths).
   const shades = new Uint8Array(64 * REACH);
   for (let b = 0; b < 64; b++) {
@@ -78,6 +79,7 @@ export function createDraw() {
     walkedTo = new Float32Array(w * STEPS);
     openTop = new Int16Array(w * STEPS);
     openFoot = new Int16Array(w * STEPS);
+    walls = new Array(w * STEPS).fill(null);
     return true;
   }
 
@@ -135,6 +137,15 @@ export function createDraw() {
     }
   }
 
+  // Keeps boundary number `step` of column `x`, `s` away, with rows `top` to `foot` open past it.
+  function keep(x, step, wall, s, top, foot) {
+    const k = x * STEPS + step;
+    walls[k] = wall;
+    walkedTo[k] = s;
+    openTop[k] = top;
+    openFoot[k] = foot;
+  }
+
   // Draws the level as seen from `eye`: { x, y, z, angle, sector }. `light` is laid over every
   // sector's own (a gun going off), and `maps` are the lighting tables.
   //
@@ -165,9 +176,9 @@ export function createDraw() {
         // The nearest boundary ahead: only those facing the ray can be left through.
         let wall = null;
         let best = Infinity;
-        const { walls } = sector;
-        for (let i = 0; i < walls.length; i++) {
-          const w = walls[i];
+        const round = sector.walls;
+        for (let i = 0; i < round.length; i++) {
+          const w = round[i];
           const under = dx * w.ey - dy * w.ex;
           if (under >= 0) continue;
           if (w.frame !== frame) {
@@ -205,7 +216,10 @@ export function createDraw() {
           flatColumn(x, below + 1, foot, sector.floorTex, eyeZ - sector.floor, dx, dy, ox + sector.shiftX, oy + sector.shiftY, maps, tint, bright);
           foot = below;
         }
-        if (top > foot) break;
+        if (top > foot) {
+          keep(x, steps++, wall, s, top, foot);
+          break;
+        }
 
         // The wall itself, or what shows of it round the way through.
         const e = (s * 0.0625) | 0;
@@ -216,6 +230,7 @@ export function createDraw() {
         if (next === null) {
           wallColumn(x, top, foot, wall.mid, u, sector.ceil + wall.v, s, eyeZ, maps, table);
           top = foot + 1;
+          keep(x, steps++, wall, s, top, foot);
           break;
         }
         if (next.ceil < sector.ceil && !(next.sky && sector.sky)) {
@@ -235,18 +250,22 @@ export function createDraw() {
             foot = edge;
           }
         }
-        const k = x * STEPS + steps;
-        walkedTo[k] = s;
-        openTop[k] = top;
-        openFoot[k] = foot;
-        steps += 1;
+        keep(x, steps++, wall, s, top, foot);
         if (top > foot) break;
         t = s;
         sector = next;
       }
       counts[x] = steps;
       // A ray can slip exactly between two walls at their corner, or go round and round where
-      // several sectors meet at one: what is left of its column takes after the one beside it.
+      // several sectors meet at one: what is left of its column takes after the one beside it, and
+      // so do the figures in it.
+      if (top <= foot && x > 0) {
+        counts[x] = counts[x - 1];
+        for (let i = 0; i < counts[x]; i++) {
+          const k = (x - 1) * STEPS + i;
+          keep(x, i, walls[k], walkedTo[k], openTop[k], openFoot[k]);
+        }
+      }
       for (let y = top, at = top * wide + x; y <= foot; y++, at += wide) picture[at] = x > 0 ? picture[at - 1] : 0;
     }
   }
@@ -256,6 +275,18 @@ export function createDraw() {
   // data }, kept a column at a time, with its foot's middle at (ox, oy). A `bright` one is not
   // darkened (a fireball), and a `fuzz` one only stirs what is behind it.
   const order = [];
+  // Whether `wall` stands before `thing`. A figure is flat and always faces the eye, so its sides
+  // stand out through a wall it is close to: one it is in front of leaves it whole, unless the
+  // whole of that wall is nearer than it is.
+  let asked = 0;
+  function hides(wall, thing, eye, cos, sin) {
+    if (wall.asked === asked) return wall.hides;
+    wall.asked = asked;
+    const { x1, y1, ex, ey } = wall;
+    const start = (x1 - eye.x) * cos + (y1 - eye.y) * sin;
+    wall.hides = (thing.x - x1) * ey - (thing.y - y1) * ex < 0 || Math.max(start, start + ex * cos + ey * sin) < thing.deep;
+    return wall.hides;
+  }
   function figures(eye, things, maps, light = 0) {
     const cos = Math.cos(eye.angle);
     const sin = Math.sin(eye.angle);
@@ -273,6 +304,7 @@ export function createDraw() {
     order.sort((a, b) => b.deep - a.deep);
     for (const thing of order) {
       const { sprite, deep, sector } = thing;
+      asked += 1;
       const size = thing.scale ?? 1;
       const scale = (focal / deep) * size;
       const left = wide / 2 + (thing.across * focal) / deep - (thing.flip ? sprite.w - sprite.ox : sprite.ox) * scale;
@@ -290,6 +322,7 @@ export function createDraw() {
         const at = x * STEPS;
         for (let k = 0; k < counts[x]; k++) {
           if (walkedTo[at + k] >= deep) break;
+          if (!hides(walls[at + k], thing, eye, cos, sin)) continue;
           top = openTop[at + k];
           foot = openFoot[at + k];
         }
