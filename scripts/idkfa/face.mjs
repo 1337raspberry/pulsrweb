@@ -23,8 +23,8 @@ const KEY = {
   r: ['red', 0.52], R: ['red', 0.32], v: ['purple', 0.35], V: ['purple', 0.12], t: ['grey', 0.95], T: ['grey', 0.74],
 };
 
-// All of him but the brows, the eyes and the mouth. The light comes hard from the far side: it
-// catches the edge of the far cheek and leaves the eyes and the hollows in shadow. A crease runs
+// All of him but the brows, the eyes and the mouth. The light comes from high in front: it
+// leaves the eyes, the hollows, the edge of the far cheek and the throat in shadow. A crease runs
 // down from the nose and parts the beard on the cheek from the beard on the chin, which hangs out
 // square below the rest and is as wide as the face.
 const HEAD = [
@@ -39,14 +39,14 @@ const HEAD = [
   '.....HHHHh5432222223322345..',
   '.....hHHh54333333343333445..',
   '.....hHh5444333333343333445.',
-  '....54hh5435666665526666621.',
-  '...435hh4334466665325566621.',
-  '...546hB3322223345322344521.',
-  '...5454D4222223542222344621.',
-  '....54bDE422224653222356621.',
-  '.....4bDED43225bb666bbb5621.',
-  '.....3bDEED426bBBBBBBBBb562.',
-  '.....3bDEFED5bBBBBBBBBBBb52.',
+  '....54hh5435666665526666645.',
+  '...435hh4334466665325566645.',
+  '...546hB3322223345322344456.',
+  '...5454D4222223542222344456.',
+  '....54bDE422224653222345566.',
+  '.....4bDED43225bb666bbb5566.',
+  '.....3bDEED426bBBBBBBBBb566.',
+  '.....3bDEFED5bBBBBBBBBBBb67.',
   '.....3bDEFFEDbBBBBBBBBBb5b..',
   '.....33bDEFFEbDBBBBBBBBDDb..',
   '.....333bDEEEbDEBBBBBBDEEDb.',
@@ -56,8 +56,8 @@ const HEAD = [
   '....333344566bBDEEFFFFEEDDb.',
   '...33333445667kbBDDDDDDDDBb.',
   '..3333333445667kkbbbbbbbbb..',
-  '.2333333334455667713........',
-  '22333333333445566711344445..',
+  '.33333333344556677777.......',
+  '3333333333344556677777766...',
 ];
 
 // The brows and the eyes under them, heavy and straight, and little to be seen under them but
