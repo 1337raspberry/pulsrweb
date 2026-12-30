@@ -4,7 +4,7 @@
 //
 // The metal is painted once for each width of picture. What stands on it is painted again only
 // when it changes, and the scope and the meters every frame.
-import { CLEAR, RAMP, ink } from './idkfa-palette.js';
+import { CLEAR, RAMP, ink, turnedGreys } from './idkfa-palette.js';
 
 // Every word the game shows.
 export const WORDS = {
@@ -25,6 +25,8 @@ const LEAST = 46;
 const ROOM = 26;
 // The guns there are places for.
 const ARMS = [2, 3, 4, 5, 6, 7];
+// How far down the bar the numbers stand, in pixels.
+const NUMBERS_AT = 6;
 // The colours of the three keys.
 const KEYS = ['blue', 'gold', 'red'];
 
@@ -41,19 +43,19 @@ const USUAL = 0.5;
 
 // ---- lettering -------------------------------------------------------------------------------
 
-// The large numerals, in blocks of two pixels by two.
+// The large numerals, eight pixels by thirteen: straight strokes with their corners cut.
 const NUMERALS = {
-  0: '.####. ###### ##..## ##..## ##..## ##..## ###### .####.',
-  1: '..##.. .###.. ####.. ..##.. ..##.. ..##.. ###### ######',
-  2: '#####. ###### ....## .##### #####. ##.... ###### ######',
-  3: '#####. ###### ....## ..###. ..#### ....## ###### #####.',
-  4: '##..## ##..## ##..## ###### ###### ....## ....## ....##',
-  5: '###### ###### ##.... #####. ###### ....## ###### #####.',
-  6: '.##### ###### ##.... #####. ###### ##..## ###### .####.',
-  7: '###### ###### ....## ...##. ..##.. ..##.. ..##.. ..##..',
-  8: '.####. ##..## ##..## .####. ###### ##..## ###### .####.',
-  9: '.####. ###### ##..## ###### .##### ....## ###### #####.',
-  '%': '##...# ##..## ...##. ..##.. .##... ##..## #...## ......',
+  0: '.######. ######## ###..### ###..### ###..### ###..### ###..### ###..### ###..### ###..### ###..### ######## .######.',
+  1: '...###.. ..####.. .#####.. .#####.. ...###.. ...###.. ...###.. ...###.. ...###.. ...###.. ...###.. .####### .#######',
+  2: '#######. ######## .....### .....### .....### .####### ######## ###..... ###..... ###..... ###..... ######## ########',
+  3: '#######. ######## .....### .....### .....### ..#####. ..#####. .....### .....### .....### .....### ######## #######.',
+  4: '###..### ###..### ###..### ###..### ###..### ######## ######## .####### .....### .....### .....### .....### .....###',
+  5: '######## ######## ###..... ###..... ###..... #######. ######## .....### .....### .....### .....### ######## #######.',
+  6: '.####### ######## ###..... ###..... ###..... #######. ######## ###..### ###..### ###..### ###..### ######## .######.',
+  7: '######## ######## .....### .....### ....###. ....###. ...###.. ...###.. ..###... ..###... ..###... ..###... ..###...',
+  8: '.######. ######## ###..### ###..### ###..### .######. ######## ###..### ###..### ###..### ###..### ######## .######.',
+  9: '.######. ######## ###..### ###..### ###..### ###..### ######## .####### .....### .....### .....### ######## #######.',
+  '%': '##....## ##....## .....##. .....##. ....##.. ....##.. ...##... ..##.... ..##.... .##..... .##..... ##....## ##....##',
 };
 // Small capitals, five rows tall, for the labels.
 const CAPITALS = {
@@ -82,32 +84,18 @@ const rowsOf = (glyphs) => Object.fromEntries(Object.entries(glyphs).map(([lette
   return [letter, { wide: Math.max(...all.map((row) => row.length)), on: (x, y) => all[y]?.[x] === '#', tall: all.length }];
 }));
 
-// The numerals worked up to their full size, as sprites: enamel, amber at the top and red at the
-// foot, lit along their upper left edges, with a black line round them.
-const NUMERAL = { w: 14, h: 18 };
+// The numerals as sprites: flat enamel, amber in the upper half and darker below, with one row of
+// light along the top and a hard shadow to the right and below.
+const NUMERAL = { w: 9, h: 14 };
 function numerals() {
   const made = {};
-  for (const [name, { on }] of Object.entries(rowsOf(NUMERALS))) {
-    const block = (x, y) => on(Math.floor(x / 2), Math.floor(y / 2)) && x >= 0 && y >= 0;
-    // Corners are cut, so that the blocks do not show.
-    const full = (x, y) => {
-      if (!block(x, y)) return false;
-      const [sx, sy] = [x & 1 ? 1 : -1, y & 1 ? 1 : -1];
-      return block(x + sx, y) || block(x, y + sy);
-    };
+  for (const [name, { on, tall }] of Object.entries(rowsOf(NUMERALS))) {
     const { w, h } = NUMERAL;
     const data = new Uint8Array(w * h).fill(CLEAR);
-    for (let px = 0; px < w; px++) {
-      for (let py = 0; py < h; py++) {
-        const [x, y] = [px - 1, py - 1];
-        if (full(x, y)) {
-          const lit = (full(x - 1, y) ? 0 : 0.16) + (full(x, y - 1) ? 0 : 0.2) - (full(x + 1, y) ? 0 : 0.18) - (full(x, y + 1) ? 0 : 0.2);
-          data[px * h + py] = ink('fire', 0.68 - y * 0.024 + lit);
-        } else {
-          let beside = false;
-          for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) beside ||= full(x + dx, y + dy);
-          if (beside) data[px * h + py] = ink('grey', 0);
-        }
+    for (let x = 0; x < w; x++) {
+      for (let y = 0; y < h; y++) {
+        if (on(x, y)) data[x * h + y] = ink('fire', y === 0 ? 0.74 : y < tall / 2 ? 0.58 : 0.46);
+        else if (on(x - 1, y - 1) || on(x - 1, y) || on(x, y - 1)) data[x * h + y] = ink('grey', 0);
       }
     }
     made[name] = { w, h, data };
@@ -133,10 +121,12 @@ const blotch = (x, y, cell) => {
 // ---- the bar ---------------------------------------------------------------------------------
 
 // `art` has the faces and `draw` the picture (idkfa-draw.js). Gives `paint({ game, ears,
-// seconds })`: `game` says what to show (health, armour, ammo, face, message, keys, arms),
-// `ears.now` is how loud each band is, 0 to 1, the lowest first, and `seconds` is the time.
+// seconds, negative })`: `game` says what to show (health, armour, ammo, face, message, keys, arms),
+// `ears.now` is how loud each band is, 0 to 1, the lowest first, `seconds` is
+// the time, and `negative` whether it is to be shown on a light ground.
 export function createBar({ art, draw }) {
   const large = numerals();
+  const turned = turnedGreys();
   const capitals = rowsOf(CAPITALS);
   const figures = rowsOf(FIGURES);
   const letters = rowsOf(LETTERS);
@@ -217,12 +207,24 @@ export function createBar({ art, draw }) {
   function lay({ w, h, data }, to, left, top) {
     for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) if (data[x * h + y] !== CLEAR) set(to, left + x, top + y, data[x * h + y]);
   }
-  // A number that ends at `right`.
-  function number(to, value, right, top, percent) {
-    let at = right;
-    if (percent) { at -= NUMERAL.w; lay(large['%'], to, at, top); at += 1; }
-    const all = String(Math.max(0, Math.min(999, Math.round(value))));
-    for (let i = all.length - 1; i >= 0; i--) { at -= NUMERAL.w - 1; lay(large[all[i]], to, at, top); }
+  // The same with its greys turned about, for a light ground.
+  function layTurned({ w, h, data }, to, left, top) {
+    const { at, size } = RAMP.grey;
+    for (let x = 0; x < w; x++) {
+      for (let y = 0; y < h; y++) {
+        const colour = data[x * h + y];
+        if (colour !== CLEAR) set(to, left + x, top + y, colour >= at && colour < at + size ? turned[colour - at] : colour);
+      }
+    }
+  }
+  // A number in the well of the part `name`. It ends where three figures about the middle would,
+  // so that it keeps its place as it grows and shrinks.
+  function number(to, value, name, percent) {
+    const { left, w } = places[name];
+    const all = `${Math.max(0, Math.min(999, Math.round(value)))}${percent ? '%' : ''}`;
+    const most = percent ? 4 : 3;
+    let at = left + Math.ceil((w + most * NUMERAL.w) / 2);
+    for (let i = all.length - 1; i >= 0; i--) { at -= NUMERAL.w; lay(large[all[i]], to, at, NUMBERS_AT); }
   }
 
   // Lays the parts out for this width and paints the metal under them.
@@ -303,20 +305,21 @@ export function createBar({ art, draw }) {
   }
 
   // Paints what stands on the metal, if any of it is not as it was.
-  function fill(game) {
+  // On a light palette the picture is printed as a negative, so the face is turned about first, or
+  // nobody would know him.
+  function fill(game, negative) {
     let arms = 0;
     for (const one of game.arms) arms |= 1 << one;
     const keys = (game.keys[0] ? 1 : 0) | (game.keys[1] ? 2 : 0) | (game.keys[2] ? 4 : 0);
     const [health, armour, ammo] = [Math.round(game.health), Math.round(game.armour), Math.round(game.ammo)];
     // The sprites may come after the game has begun.
     const face = art[game.face];
-    if (shown && shown.drawn === face && shown.health === health && shown.armour === armour && shown.ammo === ammo && shown.face === game.face && shown.arms === arms && shown.keys === keys) return;
-    shown = { health, armour, ammo, face: game.face, drawn: face, arms, keys };
+    if (shown && shown.drawn === face && shown.health === health && shown.armour === armour && shown.ammo === ammo && shown.face === game.face && shown.arms === arms && shown.keys === keys && shown.negative === negative) return;
+    shown = { health, armour, ammo, face: game.face, drawn: face, arms, keys, negative };
     still.set(metal);
-    const right = (name) => places[name].left + places[name].w - 3;
-    number(still, health, right('health'), 4, true);
-    number(still, armour, right('armour'), 4, true);
-    number(still, ammo, right('ammo'), 4, false);
+    number(still, health, 'health', true);
+    number(still, armour, 'armour', true);
+    number(still, ammo, 'ammo', false);
     if (places.arms) {
       ARMS.forEach((one, i) => {
         const [x, y] = [places.arms.left + 5 + (i % 3) * 7, 5 + Math.floor(i / 3) * 8];
@@ -333,7 +336,7 @@ export function createBar({ art, draw }) {
         for (let a = 0; a < 7; a++) for (let b = 0; b < 4; b++) if (a + b) set(still, x + a, y + b, b === 2 ? ink('grey', 0.1) : ink(ramp, 0.75 - b * 0.12 - a * 0.03));
       });
     }
-    if (face) lay(face, still, places.face.left + Math.floor((places.face.w - face.w) / 2), BAR - 1 - face.h);
+    if (face) (negative ? layTurned : lay)(face, still, places.face.left + Math.floor((places.face.w - face.w) / 2), BAR - 1 - face.h);
   }
 
   // Takes in the sound, `dt` seconds on.
@@ -424,11 +427,11 @@ export function createBar({ art, draw }) {
   }
 
   return {
-    paint({ game, ears, seconds }) {
+    paint({ game, ears, seconds, negative = false }) {
       if (draw.wide !== wide) build();
       const dt = last === null ? 0 : Math.max(0, Math.min(0.1, seconds - last));
       last = seconds;
-      fill(game);
+      fill(game, negative);
       listen(ears?.now, dt);
       const { picture } = draw;
       const base = (draw.high - BAR) * wide;

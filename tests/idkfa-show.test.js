@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { readArt } from '../src/looks/print/idkfa-art.js';
-import { BLACK, CLEAR, COLOURS, FIRST_LAMP, LEVELS, RAMP, TINTS, ink, lightMaps, showColours } from '../src/looks/print/idkfa-palette.js';
+import { BLACK, CLEAR, COLOURS, FIRST_LAMP, LEVELS, RAMP, TINTS, ink, lightMaps, showColours, turnedGreys } from '../src/looks/print/idkfa-palette.js';
 import { chance, createShow, sizeFor } from '../src/looks/print/idkfa-show.js';
 
 // What a test that plays the whole game may take, in ms: a second alone, more on a busy machine.
@@ -62,6 +62,14 @@ test('the lamps burn with the music, and a light palette turns the picture over'
   expect(low[at]).toBeGreaterThan(0);
   expect([...high.subarray(BLACK, 3)]).toEqual([0, 0, 0]);
   expect([...turned.subarray(BLACK, 3)]).toEqual([240, 240, 240]);
+});
+
+test('greys turned about for a light ground still run from light to dark', () => {
+  const out = new Uint8Array(1024);
+  showColours(out, { stops: STOPS, lamps: [1, 1, 1], negative: { ground: [240, 240, 240], ink: [20, 20, 40] } });
+  const shown = turnedGreys().map((colour) => out[colour * 4]);
+  for (let i = 1; i < shown.length; i++) expect(shown[i]).toBeLessThanOrEqual(shown[i - 1]);
+  expect(shown[0] - shown.at(-1)).toBeGreaterThan(150);
 });
 
 test('the picture is 200 rows on a wide screen, and a tall one has more rows instead of fewer columns', () => {

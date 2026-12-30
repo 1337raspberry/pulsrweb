@@ -92,7 +92,7 @@ export function createShow({ art, seed }) {
       const { lit, tint } = eye.sector;
       draw.stamp(held, x - held.ox, y - held.oy, { maps, tint, shade: draw.shadeAt(lit + game.light), foot: draw.view });
     }
-    bar.paint({ game, ears, seconds, beat: lamps[0] });
+    bar.paint({ game, ears, seconds, negative: negative !== null });
     showColours(colours, { stops, lamps, flash: game.flash, negative });
     return draw.picture;
   }

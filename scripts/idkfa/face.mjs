@@ -1,121 +1,113 @@
-// The face in the status bar: a welder with a shaven head, a nose broken long ago, a ginger beard
-// and goggles pushed up out of the way. The head is modelled and photographed like everything
-// else; the eyes and the mouth are then drawn on a pixel at a time, since at this size a single
-// pixel says where someone is looking.
-import { ball, egg, joined, limb, melted, noise, photograph, put, ring, tube, worn } from './kit.mjs';
-import { dot, dotAt, draw, rough } from './bits.mjs';
-import { RAMP, ink } from '../../src/looks/print/idkfa-palette.js';
+// The face in the status bar: a man with a very big jaw. He has his chin up and looks off past
+// us, with a short dark beard, his hair combed back, and a neck as broad as his head. Everything
+// else is modelled and photographed; he is drawn a pixel at a time, since at this size a single
+// pixel says where someone is looking, and whether he is pleased. He is in black and white, as in
+// an old photograph, so that a cut or a black eye is the only colour on him.
+import { ink } from '../../src/looks/print/idkfa-palette.js';
+import { blank, dot, draw } from './bits.mjs';
 
-const WIDE = 24;
-const TALL = 29;
-// How far the head turns to look aside, in eighths of a turn.
-const ASIDE = 0.62;
-// How far the goggles have slipped at each state of wear, in radians and units.
-const SLIPPED = [0, -0.05, 0.13, 0.2, 0.3];
+const WIDE = 28;
+const TALL = 30;
 
-const SKIN = { ramp: 'skin', light: 0.44, gain: 0.72, mottle: 0.05 };
-const BEARD = { ramp: 'rust', light: 0.46, gain: 0.8, mottle: 0.3 };
+// The plain wall behind him, lightest beside his face: without it dark hair would be lost in the
+// bar's dark frame.
+const WALL = { ramp: 'grey', light: 0.42, falls: 0.013, x: 19, y: 12 };
 
-// `brows` is [how far in the inner ends come down, how far the whole brow lifts], `jaw` how far
-// the mouth is open, both in units.
-function head({ wear, brows: [frown, lift], jaw = 0, dead = false }) {
-  const brow = (side) => limb([side * 1.4, 18.6 - frown + lift, 8.4], [side * 6.6, 18.9 + frown * 0.55 + lift, 6.5], 1.35, 1.05);
-  const slip = dead ? 0.12 : SLIPPED[wear];
-  const lower = dead ? 7.4 : wear * 0.22;
-  const goggles = (parts) => parts.map((part) => ({ ...part, shape: put(part.shape, [0, 23.2 - lower, 0], [0, 0, slip]) }));
-  // Cuts and bruises, more of them with wear: skin that has gone red or purple at a point.
-  const hurt = (x, y, z) => {
-    const run = noise(x * 0.9 + 4, y * 0.22, 3);
-    if (wear >= 1 && Math.abs(x - 5.4 - (y - 19) * 0.3) < 0.7 && y > 16.5 && y < 21.5) return { ramp: 'red', light: 0.4, gain: 0.4, mottle: 0.12 };
-    if (wear >= 2 && x < -4.5 && y < 13.6 && y > 9.5) return { ramp: 'pink', light: 0.3 };
-    if (wear >= 3 && x > 1.8 && y < 22 && run > 0.12) return { ramp: 'red', light: 0.36, gain: 0.4, mottle: 0.12 };
-    if (wear >= 4 && ((run > 0.1 && y < 24) || noise(x * 0.5, y * 0.4, 9) > 0.22)) return { ramp: 'red', light: 0.32, gain: 0.4, mottle: 0.12 };
-    return null;
-  };
-  return [
-    // The skull, cheeks and brow; then the ears.
-    { shape: melted(1.6, [put(egg(8.4, 9.6, 9), [0, 18.4, -0.5]), put(egg(7.6, 6.5, 7), [0, 11.6, 0.6]), put(ball(2.6), [5, 13, 4.6]), put(ball(2.6), [-5, 13, 4.6]), brow(1), brow(-1)]), ...SKIN, paint: hurt },
-    { shape: joined([put(egg(1.5, 2.6, 1.8), [9.2, 15, -1]), put(egg(1.5, 2.6, 1.8), [-9.2, 15, -1])]), ...SKIN, light: 0.36 },
-    // The nose, bent to one side half way down.
-    { shape: melted(0.8, [limb([0.2, 17.4, 8], [1.1, 14.6, 10.2], 1.05, 1.25), limb([1.1, 14.6, 10.2], [-0.1, 12.6, 10.8], 1.25, 1.7), put(ball(1.1), [1.5, 12.3, 9.4]), put(ball(1.1), [-1.6, 12.3, 9.4])]), ...SKIN, light: 0.52, paint: (x, y) => (wear >= 2 && y < 11.9 && x > -0.4 && x < 2.4 ? { ramp: 'red', light: 0.4, gain: 0.4, mottle: 0.12 } : wear >= 1 && y > 14.2 && y < 15.6 ? { ramp: 'pink', light: 0.45 } : null) },
-    // Eyebrows the colour of the beard.
-    { shape: joined([1, -1].map((side) => limb([side * 1.8, 18.7 - frown + lift, 9.7], [side * 6.2, 19.1 + frown * 0.6 + lift, 7.7], 0.75, 0.5))), ...BEARD, light: 0.36 },
-    // The beard and moustache, which the jaw carries down as it opens.
-    {
-      shape: worn(melted(1.2, [
-        put(egg(7.4, 5.2, 5.6), [0, 6.2 - jaw * 0.7, 3.4]), limb([6.9, 14, 1], [6, 7.5, 3], 1.5, 2.6), limb([-6.9, 14, 1], [-6, 7.5, 3], 1.5, 2.6),
-        limb([0.6, 11, 9], [4.4, 9.4, 7], 1.25, 1.2), limb([-0.6, 11, 9], [-4.4, 9.4, 7], 1.25, 1.2),
-      ]), (x, y, z) => noise(x * 1.1, y * 0.6, z) * 0.45),
-      ...BEARD,
-      paint: (x, y) => ((wear >= 3 || (wear === 2 && y > 8.6)) && Math.abs(x - 0.4 - rough(Math.floor(y)) * 1.2) < 1.1 ? { ramp: 'red', light: 0.3, gain: 0.4, mottle: 0.12 } : null),
-    },
-    // The swollen eye.
-    ...(wear >= 3 && !dead ? [{ shape: put(egg(3.1, 2.3 + (wear - 3) * 0.3, 2.2), [-4.1, 15.4, 6.8]), ramp: 'pink', light: 0.2, gain: 0.5, paint: (x, y) => (y > 15.4 ? { ramp: 'purple', light: 0.12, gain: 0.35 } : null) }] : []),
-    // The goggles on their strap.
-    ...goggles([
-      { shape: put(ring(9.2, 1), [0, 0, -0.4], [0.14, 0, 0]), ramp: 'grey', light: 0.12, gain: 0.4 },
-      { shape: joined([1, -1].map((side) => put(tube(3.3, 1.5, 0.5), [side * 3.7, 0.4, 7.4], [Math.PI / 2 - 0.18, side * 0.32, 0]))), ramp: 'gold', light: 0.2, gain: 0.7, shine: 0.6 },
-      { shape: joined([1, -1].map((side) => put(tube(2.3, 1.75, 0.3), [side * 3.7, 0.4, 7.4], [Math.PI / 2 - 0.18, side * 0.32, 0]))), ramp: 'steel', light: 0.12, gain: 0.4, shine: 1.1 },
-    ]),
-    // The collar of the boiler suit.
-    { shape: joined([limb([-11, 0, 0], [-2.5, -1.4, 6], 3, 2), limb([11, 0, 0], [2.5, -1.4, 6], 3, 2)]), ramp: 'blue', light: 0.14, gain: 0.4 },
-  ];
-}
-
+// The colours, by letter: hair and beard from dark to light, skin from light to dark, then the
+// teeth, the lip, the eyes and what he gets in a fight.
 const KEY = {
-  w: ['grey', 0.97], v: ['grey', 0.74], k: ['grey', 0], r: ['red', 0.3], R: ['red', 0.55], b: ['red', 0.1], s: ['skin', 0.22], d: ['rust', 0.05], t: ['grey', 0.9], T: ['grey', 0.6], p: ['purple', 0], g: ['steel', 0.35],
+  k: ['grey', 0], h: ['grey', 0.07], H: ['grey', 0.19], L: ['grey', 0.33], M: ['grey', 0.5],
+  b: ['grey', 0], B: ['grey', 0.06], D: ['grey', 0.13], E: ['grey', 0.2], F: ['grey', 0.28], G: ['grey', 0.37],
+  1: ['grey', 0.98], 2: ['grey', 0.82], 3: ['grey', 0.68], 4: ['grey', 0.54], 5: ['grey', 0.4], 6: ['grey', 0.26], 7: ['grey', 0.14],
+  W: ['grey', 0.98], w: ['grey', 0.7], K: ['grey', 0], p: ['grey', 0.3],
+  r: ['red', 0.52], R: ['red', 0.32], v: ['purple', 0.35], V: ['purple', 0.12], t: ['grey', 0.95], T: ['grey', 0.74],
 };
 
-// Both eyes as rows of letters, our left one first, and where they go. `shut` is the swollen one.
+// All of him but the brows, the eyes and the mouth. The light comes hard from the far side: it
+// catches the edge of the far cheek and leaves the eyes and the hollows in shadow. A crease runs
+// down from the nose and parts the beard on the cheek from the beard on the chin, which hangs out
+// square below the rest and is as wide as the face.
+const HEAD = [
+  '............................',
+  '..........HLLLLHHHh.........',
+  '.......HLMMLLLMMLLLHHh......',
+  '......LMMLLMMLLLLLLLHHHh....',
+  '.....HMLLMLLHHHLLHHHHHHHh...',
+  '.....LMLLHHHh443333444hhh...',
+  '.....LLHHHh54322222233445h..',
+  '.....HLHHh543222222223345h..',
+  '.....HHHHh5432222223322345..',
+  '.....hHHh54333333343333445..',
+  '.....hHh5444333333343333445.',
+  '....54hh5435666665526666621.',
+  '...435hh4334466665325566621.',
+  '...546hB3322223345322344521.',
+  '...5454D4222223542222344621.',
+  '....54bDE422224653222356621.',
+  '.....4bDED43225bb666bbb5621.',
+  '.....3bDEED426bBBBBBBBBb562.',
+  '.....3bDEFED5bBBBBBBBBBBb52.',
+  '.....3bDEFFEDbBBBBBBBBBb5b..',
+  '.....33bDEFFEbDBBBBBBBBDDb..',
+  '.....333bDEEEbDEBBBBBBDEEDb.',
+  '.....3333bBDEbDEFFFGFFFEEDb.',
+  '.....33334bbBbDEFFGGGFFEEDb.',
+  '....33334466bbDEFFGGGFFEEDb.',
+  '....333344566bBDEEFFFFEEDDb.',
+  '...33333445667kbBDDDDDDDDBb.',
+  '..3333333445667kkbbbbbbbbb..',
+  '.2333333334455667713........',
+  '22333333333445566711344445..',
+];
+
+// The brows and the eyes under them, heavy and straight, and little to be seen under them but
+// where they look. Each is laid over the head at a place of its own: across, down, the rows.
+const BROWS = ['hhHHHhh...hHHhh', '.kkkkkkk..kkkkk'];
 const EYES = {
-  ahead: ['ssss', 'wkkw', 'vkkv'],
-  left: ['ssss', 'kkww', 'kkvv'],
-  right: ['ssss', 'wwkk', 'vvkk'],
-  ouch: ['wwww', 'wkkw', 'wwww'],
-  grin: ['ssss', 'wkkw', 'ssss'],
-  rage: ['ssss', 'wkkw', 'RvvR'],
-  shut: ['pppp', 'kkkk'],
-  dead: ['k..k', '.kk.', 'k..k'],
+  ahead: [11, 9, [...BROWS, '.k6WKk6...kWKk']],
+  left: [11, 9, [...BROWS, '.k6WKk6...kWKk']],
+  right: [11, 9, [...BROWS, '.k66WK6...k6WK']],
+  grin: [11, 9, [...BROWS, '.k6KKKk...kKKk', '..55555....555']],
+  ouch: [11, 8, ['.hHHHh.....hHh.', 'hkkkkkh...hkkkk', '...............', '..WWKW....WKW..', '..5WW5....5W5..']],
+  rage: [11, 9, ['hHh...........h', 'kkkkHh...hHkkkk', '.k6kKKkk.kkKKk.']],
+  dead: [11, 9, ['hhHHHhh...hHHhh', '.kkkkkk....kkkk', '..4kkkk....kkk.']],
 };
+// The mouth, a little higher at the near corner.
 const MOUTHS = {
-  plain: ['dkkkkkd'],
-  grin: ['k.......k', 'kttTttTtk', '.dttTttd.'],
-  gap: ['k.......k', 'kttkktTtk', '.dttkttd.'],
-  ouch: ['.dkkkd.', 'dkbbbkd', 'dkbrbkd', 'dkrrrkd', '.dkkkd.'],
-  rage: ['dtTtTtTd', 'kkkkkkkk', 'dTtTtTtd'],
-  dead: ['.kkkkk.', '..RR...'],
+  ahead: [13, 17, ['bWWWWWWWWWBb', 'bbWWWWWWWb..', '.bbppppppb..']],
+  grin: [13, 17, ['bWWWWWWWWWWb', 'bWWWWWWWWWWb', '.bwWWWWWWwb.', '..bppppppb..']],
+  ouch: [15, 18, ['.bbbbb.', 'bWWWWWb', 'bKKKKKb', 'bKKKKKb', '.bpppb.']],
+  rage: [13, 18, ['bWWwWWwWWwb', 'bKKKKKKKKKb', 'bWwWWwWWwWb', '.bbbbbbbbb.']],
 };
 
-// The colours the goggles' glass comes out in.
-const GLASS = new Set(Array.from({ length: RAMP.steel.size }, (_, i) => RAMP.steel.at + i));
+// What each step of wear adds to him: a graze on the cheek; a nose that has bled and a plaster on
+// the brow; a black eye, and a tooth gone; and at the last a cut on the forehead with his hair
+// come down over it. He goes on smiling.
+const BRUISE = [11, 11, ['vV......', 'VvVVVVv.', '.vvvvv..']];
+const WEAR = [
+  [],
+  [[9, 13, ['..r', '.rR', 'rR.']]],
+  [[19, 15, ['.R', '.r', 'r.', 'r.']], [12, 6, ['tTtT', 'TtTt']]],
+  [[17, 17, ['K']]],
+  [[21, 5, ['.rR', '.r.', 'rR.', 'r..']], [15, 5, ['hHh', '.hh', '..h', '..h']]],
+];
 
 function face(wear, look) {
-  const turn = { left: -ASIDE, right: ASIDE }[look] ?? 0;
-  const brows = { ouch: [-1.1, 1.3], rage: [1.7, -0.5], grin: [0.5, 0.5], dead: [-0.4, 0] }[look] ?? [0.35, 0];
-  const dead = look === 'dead';
-  const sprite = photograph(head({ wear, brows, jaw: { ouch: 2.6, rage: 0.8, grin: 0.4 }[look] ?? 0, dead }), {
-    turn, from: dead ? -0.12 : 0.02, frame: [-WIDE / 2, WIDE / 2, 0, TALL], middle: 14, far: 110, crop: false, grit: 0.05, ink: 0.4, lamp: [-0.5, 0.75, 0.7],
-  });
-  // The features go round with the head, those further out less far.
-  const aside = Math.round(turn * 4.6);
-  const lift = look === 'ouch' ? 0 : 1;
-  if (!dead) {
-    const eye = EYES[look] ?? EYES.ahead;
-    if (wear >= 3) draw(sprite, 6 + aside, 13, EYES.shut, KEY);
-    else draw(sprite, 6 + aside, 11 + lift, eye, KEY);
-    draw(sprite, 14 + aside, 11 + lift, eye, KEY);
+  const sprite = blank(WIDE, TALL);
+  for (let x = 0; x < WIDE; x++) {
+    for (let y = 0; y < TALL; y++) dot(sprite, x, y, ink(WALL.ramp, WALL.light - Math.hypot(x - WALL.x, y - WALL.y) * WALL.falls));
   }
-  const mouth = MOUTHS[look === 'grin' && wear >= 3 ? 'gap' : look] ?? MOUTHS.plain;
-  draw(sprite, Math.round(12 + aside * 1.15 - mouth[0].length / 2), { grin: 19, rage: 19, ouch: 19 }[look] ?? 20, mouth, KEY);
-  // A glint low in each glass of the goggles, which burns with the music's top end.
-  for (let x = 1; x < WIDE - 1; x++) {
-    for (let y = TALL - 2; y > 0; y--) {
-      if (!GLASS.has(dotAt(sprite, x, y)) || y > 15) continue;
-      const [right, below, left, above] = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([dx, dy]) => GLASS.has(dotAt(sprite, x + dx, y + dy)));
-      if (left && above && !right && !below) dot(sprite, x, y, ink('treble', 0.8));
-    }
-  }
-  return sprite;
+  const lay = ([x, y, rows]) => draw(sprite, x, y, rows, KEY);
+  draw(sprite, 0, 0, HEAD, KEY);
+  if (wear >= 3) lay(BRUISE);
+  lay(EYES[look]);
+  lay(MOUTHS[look] ?? MOUTHS.ahead);
+  for (let i = 1; i <= wear; i++) WEAR[i].forEach(lay);
+  if (look !== 'left') return sprite;
+  // He turns right round to look the other way.
+  const turned = blank(WIDE, TALL);
+  for (let x = 0; x < WIDE; x++) turned.data.set(sprite.data.subarray(x * TALL, (x + 1) * TALL), (WIDE - 1 - x) * TALL);
+  return turned;
 }
 
 const LOOKS = ['left', 'ahead', 'right', 'ouch', 'grin', 'rage'];

@@ -124,6 +124,24 @@ export function lightMaps(stops) {
   return maps;
 }
 
+// How much ink a colour `grey` bright (0 to 1) is printed with on a light ground.
+const printed = (grey, red = false) => Math.min(1, grey ** NEGATIVE_CURVE * NEGATIVE_GAIN * (red ? 1.5 : 1));
+
+// For each step of the grey ramp, the grey that comes out on a light ground as that step looks on
+// a dark one, so that a picture made of greys can be kept the right way about.
+export function turnedGreys() {
+  const { at, size } = RAMP.grey;
+  const bright = Array.from({ length: size }, (_, i) => { const [r, g, b] = COLOURS[at + i]; return (r * 0.3 + g * 0.59 + b * 0.11) / 255; });
+  return bright.map((own) => {
+    const off = bright.map((other) => Math.abs(printed(other) - (1 - own)));
+    return at + off.indexOf(Math.min(...off));
+  });
+}
+
+// How bright a lamp burns with no sound at all, as a share of its brightest: enough that a meter
+// still shows how high it stands between one beat and the next.
+const LAMP_RESTS = 0.32;
+
 // Writes the colours as they are to be shown into `out` (256 colours of 4 bytes).
 //   stops      the palette's three colours, for the lamps
 //   lamps      how bright each lamp burns, 0 to 1
@@ -138,7 +156,7 @@ export function showColours(out, { stops, lamps, flash = null, negative = null }
       const burn = lamps[which];
       // A lamp's own light and dark, then how bright it is burning: hot at the top, never out.
       const own = (1 - step / LAMP) ** 1.3;
-      const lit = own * (0.16 + 0.84 * burn);
+      const lit = own * (LAMP_RESTS + (1 - LAMP_RESTS) * burn);
       const white = Math.max(0, own - 0.72) * 2.2 * burn;
       c = stops[which].map((x) => Math.min(255, (x + (255 - x) * white) * lit));
       if (negative) {
@@ -148,7 +166,7 @@ export function showColours(out, { stops, lamps, flash = null, negative = null }
       const grey = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255;
       // Blood and fire are printed in the palette's first colour, everything else in its ink.
       const dark = between(isRed(i) ? stops[0] : negative.ink, [0, 0, 0], isRed(i) ? 0.1 : NEGATIVE_BLACK);
-      c = between(negative.ground, dark, Math.min(1, grey ** NEGATIVE_CURVE * NEGATIVE_GAIN * (isRed(i) ? 1.5 : 1)));
+      c = between(negative.ground, dark, printed(grey, isRed(i)));
     }
     if (flash && flash.share > 0) c = between(c, flash.colour, flash.share);
     out[i * 4] = c[0];
