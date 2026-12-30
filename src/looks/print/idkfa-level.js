@@ -77,7 +77,8 @@ export function createLevel({ textures, random, choose = null }) {
   let turnedAt = 0;
   let played = false;
   const lately = [];
-  const biomesLately = [];
+  // The biomes not yet come to this time round: all are, in any order, before one comes again.
+  let toCome = [...BIOMES];
   const pick = (list) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
 
   function enterBiome(name) {
@@ -85,8 +86,8 @@ export function createLevel({ textures, random, choose = null }) {
     dress = dressFor(biome, textures, random);
     left = SHORTEST + random() * (LONGEST - SHORTEST);
     played = false;
-    biomesLately.push(name);
-    if (biomesLately.length > BIOMES.length - 2) biomesLately.shift();
+    toCome = toCome.filter((other) => other !== name);
+    if (toCome.length === 0) toCome = BIOMES.filter((other) => other !== name);
   }
 
   // The next kind of room: ways and halls take turns, nothing comes back too soon, one built for
@@ -143,7 +144,7 @@ export function createLevel({ textures, random, choose = null }) {
     played ||= Boolean(KINDS[kind].music);
     lately.push(kind);
     if (lately.length > APART) lately.shift();
-    if (last && !choose) enterBiome(pick(BIOMES.filter((name) => name !== biome && !biomesLately.includes(name))));
+    if (last && !choose) enterBiome(pick(toCome));
     return room;
   }
 

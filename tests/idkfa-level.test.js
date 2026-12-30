@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { createRoom, inside, joinRooms, moveCeil, partRooms, placed, sectorAt } from '../src/looks/print/idkfa-build.js';
 import { BIOMES } from '../src/looks/print/idkfa-dress.js';
 import { createLevel } from '../src/looks/print/idkfa-level.js';
+import { playLights } from '../src/looks/print/idkfa-lights.js';
+import { CLEARANCE } from '../src/looks/print/idkfa-mason.js';
 import { KINDS, kindsOf } from '../src/looks/print/idkfa-rooms.js';
+import { sees } from '../src/looks/print/idkfa-sight.js';
 import { createTextures } from '../src/looks/print/idkfa-textures.js';
 
 // What a test that walks a long level may take, in ms: a second alone, more on a busy machine.
@@ -66,7 +69,7 @@ describe('the level', () => {
   it('keeps the walk inside, clear of what is solid, and under a high step', () => {
     everyRoom((room, before, after) => {
       const doors = new Set(room.doors.map((door) => door.sector));
-      const moving = new Set(room.movers.map((mover) => mover.sector));
+      const rising = new Set(room.movers.filter(({ part }) => part !== 'ceil').map(({ sector }) => sector));
       const near = [room, before, after].filter(Boolean).flatMap((each) => each.sectors.flatMap((sector) => sector.walls));
       const solid = near.filter(({ sector, next }) => !next
         || (!sector.room.doors.some((door) => door.sector === next || door.sector === sector) && (next.floor - sector.floor > STEP || next.ceil - Math.max(next.floor, sector.floor) < RUNNER)));
@@ -79,7 +82,7 @@ describe('the level', () => {
           const [x, y] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
           const sector = sectorAt(room.sectors, x, y);
           expect(sector, `${nameOf(room)} at ${x}, ${y}`).not.toBeNull();
-          expect(moving.has(sector), nameOf(room)).toBe(false);
+          expect(rising.has(sector), nameOf(room)).toBe(false);
           if (last) expect(sector.floor - last.floor, nameOf(room)).toBeLessThanOrEqual(STEP);
           // The first room has nothing behind it, and the last nothing after it.
           const [from, to] = [room.walk[0], room.walk.at(-1)];
@@ -104,24 +107,105 @@ describe('the level', () => {
         expect(shut).toBe(sector.floor);
         expect(open - shut, nameOf(room)).toBeGreaterThan(RUNNER);
       }
-      for (const { sector, band, low, high, part } of room.movers) {
+      for (const { sector, band, back, low, high, part } of room.movers) {
+        expect(back).toBeGreaterThanOrEqual(0);
+        expect(back).toBeLessThanOrEqual(1);
         expect(own.has(sector), nameOf(room)).toBe(true);
         expect(band).toBeGreaterThanOrEqual(0);
         expect(band).toBeLessThanOrEqual(1);
-        if (part === 'floor') expect(high, nameOf(room)).toBeGreaterThan(low);
-        else expect(high, nameOf(room)).toBeLessThan(low);
+        // It goes far enough to be seen to.
+        expect(part === 'ceil' ? low - high : high - low, nameOf(room)).toBeGreaterThanOrEqual(24);
       }
       expect(room.spots.length, nameOf(room)).toBeGreaterThan(1);
       expect(room.goodsAt.length, nameOf(room)).toBeGreaterThan(0);
-      const moving = new Set(room.movers.map((mover) => mover.sector));
+      const rising = new Set(room.movers.filter(({ part }) => part !== 'ceil').map(({ sector }) => sector));
       for (const { sector, x, y, sort } of [...room.spots, ...room.goodsAt]) {
         expect(sector, `${nameOf(room)} ${sort} at ${x - room.place.x}, ${y - room.place.y}`).not.toBeNull();
         expect(own.has(sector) && inside(sector, x, y), nameOf(room)).toBe(true);
-        expect(moving.has(sector), `${nameOf(room)} ${sort}`).toBe(false);
+        expect(rising.has(sector), `${nameOf(room)} ${sort}`).toBe(false);
         expect(sector.ceil - sector.floor, `${nameOf(room)} ${sort} at ${x - room.place.x}, ${y - room.place.y}`).toBeGreaterThanOrEqual(RUNNER);
       }
       for (const thing of room.things) expect(thing.sector, `${nameOf(room)} ${thing.kind}`).not.toBeNull();
     });
+  });
+
+  it('brings nothing down on the walk nearer than CLEARANCE', () => {
+    everyRoom((room) => {
+      const lowest = new Map(room.movers.filter(({ part }) => part === 'ceil').map(({ sector, high }) => [sector, high]));
+      for (let i = 1; i < room.walk.length; i++) {
+        const [a, b] = [room.walk[i - 1], room.walk[i]];
+        const strides = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5);
+        for (let j = 0; j < strides; j++) {
+          const t = (j + 0.5) / strides;
+          const sector = sectorAt(room.sectors, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+          if (lowest.has(sector)) expect(lowest.get(sector) - sector.floor, nameOf(room)).toBeGreaterThanOrEqual(CLEARANCE);
+        }
+      }
+    });
+  });
+
+  it('has something that moves in sight all along the walk', () => {
+    // How far off it may be, how far round from the way ahead, in radians, and how near a door is
+    // when it opens (idkfa-game.js); and what share of the walk may be without.
+    const [far, round, opens] = [520, 0.8, 200];
+    for (const { rooms } of RUNS) {
+      let [seen, all] = [0, 0];
+      rooms.forEach((room, i) => {
+        expect(room.movers.length, nameOf(room)).toBeGreaterThan(1);
+        const next = rooms[i + 1];
+        if (!next) return;
+        const walk = [...room.walk, ...next.walk];
+        const near = [room, next];
+        for (let s = 10, k = 1, from = 0; k < room.walk.length; s += 40) {
+          let long = Math.hypot(walk[k][0] - walk[k - 1][0], walk[k][1] - walk[k - 1][1]);
+          while (k < room.walk.length && s > from + long) {
+            from += long;
+            k += 1;
+            if (k < walk.length) long = Math.hypot(walk[k][0] - walk[k - 1][0], walk[k][1] - walk[k - 1][1]);
+          }
+          if (k >= room.walk.length) break;
+          const [[ax, ay], [bx, by]] = [walk[k - 1], walk[k]];
+          const t = (s - from) / long;
+          const [x, y] = [ax + (bx - ax) * t, ay + (by - ay) * t];
+          const sector = sectorAt(room.sectors, x, y);
+          for (const { doors } of near) for (const door of doors) door.sector.ceil = Math.hypot(door.x - x, door.y - y) < opens && !door.closet ? door.open : door.shut;
+          const [dx, dy] = [(bx - ax) / long, (by - ay) / long];
+          const found = near.some(({ movers }) => movers.some(({ sector: moved, part }) => {
+            const [mx, my] = moved.walls.reduce(([p, q], w) => [p + w.x1 / moved.walls.length, q + w.y1 / moved.walls.length], [0, 0]);
+            const away = Math.hypot(mx - x, my - y);
+            if (away > far || away < 20 || ((mx - x) * dx + (my - y) * dy) / away < Math.cos(round)) return false;
+            const at = { x: mx, y: my, z: 0, sector: moved };
+            return sees({ x, y, sector }, sector.floor + 41, at, part === 'ceil' ? moved.ceil - 4 : moved.floor + 4);
+          }));
+          all += 1;
+          if (found) seen += 1;
+        }
+        for (const { doors } of near) for (const door of doors) door.sector.ceil = door.shut;
+      });
+      expect(seen / all).toBeGreaterThan(0.97);
+    }
+  }, PATIENCE);
+
+  it('throws what moves with the sound, and lets it rest without one', () => {
+    const { rooms } = levelOf(3, 6);
+    const play = (level, heard, dt = 1 / 60) => playLights(rooms, { ears: { bands: 32, keeps: 128, was: () => level }, pace: 60, heard: { beat: 0, drop: 0, nearing: 0, silence: 0, ...heard }, dt });
+    const movers = rooms.flatMap((room) => room.movers);
+    const heights = () => movers.map(({ sector, part, low, high }) => ((part === 'ceil' ? sector.ceil : sector.floor) - low) / (high - low));
+    for (let i = 0; i < 90; i++) play(0);
+    for (const height of heights()) expect(height).toBeCloseTo(0, 1);
+    for (let i = 0; i < 8; i++) play(0.9);
+    for (const height of heights()) expect(height).toBeGreaterThan(0.9);
+    // A sound that never lets up holds nothing up: what counts is how it rises and falls.
+    for (let i = 0; i < 60 * 20; i++) play(0.9 - 0.3 * Math.abs(Math.sin(i / 9)));
+    let [least, most] = [1, 0];
+    for (let i = 0; i < 60; i++) {
+      play(0.9 - 0.3 * Math.abs(Math.sin(i / 9)));
+      least = Math.min(least, heights()[0]);
+      most = Math.max(most, heights()[0]);
+    }
+    expect(most - least).toBeGreaterThan(0.6);
+    for (let i = 0; i < 8; i++) play(0.3, { drop: 1 });
+    for (const height of heights()) expect(height).toBeGreaterThan(0.9);
   });
 
   it('leaves no way for a ray to get out of it', () => {
@@ -194,6 +278,13 @@ describe('the level', () => {
       expect(long / 230).toBeGreaterThan(24);
       expect(long / 230).toBeLessThan(48);
       expect(run.some((room) => KINDS[room.kind].music), run.map(nameOf).join()).toBe(true);
+    }
+  });
+
+  it('comes to all five biomes before any comes again', () => {
+    for (const { rooms } of RUNS) {
+      const order = rooms.filter((room, i) => room.biome !== rooms[i - 1]?.biome).map((room) => room.biome);
+      expect(new Set(order.slice(0, BIOMES.length)).size, order.join()).toBe(BIOMES.length);
     }
   });
 

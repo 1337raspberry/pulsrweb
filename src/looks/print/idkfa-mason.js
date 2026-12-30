@@ -19,6 +19,14 @@ const CLOSET = 96;
 const CLOSET_TALL = 88;
 // A bank with the sky over it is never seen into, so it need only be this thick.
 const BANK = 8;
+// Where the middle of the first sign is in a picture of several, in units.
+const SIGN = 18;
+// Nothing that comes down over the walk comes nearer to the floor than this, so that whoever runs
+// under it keeps their head.
+export const CLEARANCE = 88;
+// The least a thing that rises out of the floor stands above it: just more than a step, so that
+// nobody ever walks onto one and is thrown up with it.
+const PROUD = 28;
 // What may stand on either side of a way out, and how often a broad wall has a broader one.
 const BESET = ['lamps', 'lamps', 'panels', 'stands'];
 const WIDER = 0.3;
@@ -73,9 +81,18 @@ export function createMason({ place, dress, random, enter, door = false, lean = 
     return all;
   }
   const keep = (made, look) => { looks.set(made, look); return made; };
+  // Shows the best of `texture` on a front from `a` to `b` that is narrower than it is: the middle
+  // of a picture 64 wide, or in a broader one of signs side by side, one of them or the first two.
+  function narrow(a, b, part, texture) {
+    const wide = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const middle = texture.w > 64 && wide < 40 ? SIGN : 32;
+    if (wide < 64) room.face(a, b, { [part]: texture, u: middle - wide / 2 });
+  }
 
   const mason = {
     dress, enter, lean, doored: door,
+    // What a machine's moving part is made of here.
+    piston: dress.piston ?? dress.trim,
     // Chance.
     chance: (share) => random() < share,
     pick: (list) => list[Math.min(list.length - 1, Math.floor(random() * list.length))],
@@ -105,7 +122,13 @@ export function createMason({ place, dress, random, enter, door = false, lean = 
       const c = [b[0] + out[0], b[1] + out[1]];
       const d = [a[0] + out[0], a[1] + out[1]];
       const made = mason.floor([a, b, c, d], look);
-      if (look.mid) room.face(d, c, { mid: look.mid, centred: true });
+      if (look.mid) {
+        // A lamp lights from its foot up, so it stands on the hollow's own floor, however high that is.
+        const { floor, ceil } = looks.get(made);
+        const lamp = look.mid === dress.strip;
+        room.face(d, c, { mid: look.mid, centred: true, ...(lamp ? { v: look.mid.h - (ceil - floor) } : null) });
+        if (lamp && long < 40 && look.mid.w > 64) room.face(d, c, { u: SIGN - long / 2 });
+      }
       if (look.ends) {
         room.face(a, d, { mid: look.ends, u: 0 });
         room.face(b, c, { mid: look.ends, u: 0 });
@@ -151,9 +174,56 @@ export function createMason({ place, dress, random, enter, door = false, lean = 
       mason.spot(...off(middle, PANEL + 40), 'closet', { door: made });
       return made;
     },
-    mover(sector, band, low, high, part = 'floor') {
-      movers.push({ sector, band, low, high, part });
+
+    // ---- what the music moves ----
+    // Each of these answers one stretch of the sound, `band` (0 the bass, 1 the highest), and hears
+    // it `back` seconds late, so that a row of them passes a sound along.
+
+    // Throws `sector` from `low` to `high`: its floor, its ceiling (`high` is then the lower of the
+    // two), or both together, for a block with the sky over it.
+    mover(sector, band, low, high, part = 'floor', back = 0) {
+      movers.push({ sector, band, low, high, part, back });
       return sector;
+    },
+    // A block that stands in `from` and shoots up out of its floor, `low` to `high` above it.
+    ram(from, shape, { band, back = 0, low = PROUD, high = 104, ...look }) {
+      const under = looks.get(from);
+      const most = under.sky ? high : Math.min(high, under.ceil - under.floor - 4);
+      const made = mason.cut(from, shape, { rise: low, front: mason.piston, floorTex: dress.top, light: 1, answers: 0.85, band, back, ...look });
+      mason.fronts(outlineOf(shape), 'low', look.front ?? mason.piston);
+      return mason.mover(made, band, under.floor + low, under.floor + most, 'floor', back);
+    },
+    // One that hangs in `from` and drops out of its ceiling, to `low` above the floor.
+    hammer(from, shape, { band, back = 0, low = 40, ...look }) {
+      const under = looks.get(from);
+      const made = mason.cut(from, shape, { lift: -8, hang: mason.piston, ceilTex: dress.top, light: 1, answers: 0.85, band, back, ...look });
+      mason.fronts(outlineOf(shape), 'top', look.hang ?? mason.piston);
+      return mason.mover(made, band, under.ceil - 8, under.floor + low, 'ceil', back);
+    },
+    fronts(outline, part, texture) {
+      if (texture === dress.block || texture === mason.piston) outline.forEach((a, i) => narrow(a, outline[(i + 1) % outline.length], part, texture));
+    },
+    // A piece of ceiling right across a way, which comes down on whoever is under it, though never
+    // nearer than CLEARANCE. `sector` is one already laid, its ceiling where it rests.
+    press(sector, band, back = 0, low = CLEARANCE) {
+      const under = looks.get(sector);
+      return mason.mover(sector, band, under.ceil, under.floor + low, 'ceil', back);
+    },
+    // A block or a bank with the sky over it, thrown up whole.
+    heave(sector, band, low, high, back = 0) { return mason.mover(sector, band, low, high, 'both', back); },
+    // The sound itself, set in the wall from `a` to `b`: `count` columns side by side in a hollow
+    // `deep` to the left as one goes (to the right below 0), each with its own stretch of it from
+    // `from` to `to`. They stand on `floor` and rise to `most` of the hollow, or hang and come down.
+    spectrum(a, b, deep, { count = 6, floor = 8, ceil = 112, most = 0.9, from = 0, to = 1, back = 0, hangs = false, front = dress.block, ...look } = {}) {
+      const at = (i) => [a[0] + ((b[0] - a[0]) * i) / count, a[1] + ((b[1] - a[1]) * i) / count];
+      const [rest, thrown] = hangs ? [ceil - 6, ceil - (ceil - floor) * most] : [floor, floor + (ceil - floor) * most];
+      for (let i = 0; i < count; i++) {
+        const band = from + ((to - from) * i) / (count - 1);
+        const heights = hangs ? { floor, ceil: rest, hang: front, ceilTex: dress.top } : { floor: rest, ceil, front, floorTex: dress.top };
+        const made = mason.recess(at(i), at(i + 1), deep, { ...heights, mid: dress.wall2, ends: dress.trim, light: 1, answers: 0.85, band, back, ...look });
+        narrow(at(i), at(i + 1), hangs ? 'top' : 'low', front);
+        mason.mover(made, band, rest, thrown, hangs ? 'ceil' : 'floor', back);
+      }
     },
 
     spot(x, y, sort = 'floor', more = {}) { spots.push({ at: place.at(x, y), sort, more }); },
@@ -166,7 +236,8 @@ export function createMason({ place, dress, random, enter, door = false, lean = 
 
     // The way out, DEEP long, ending in the middle of its far edge at (x, y): 0 straight on, 1 to
     // the left. `beside` is how much wall there is on either side of it, for trim and lamps, and
-    // `z` the height of its floor.
+    // `z` the height of its floor. Its lintel comes down with the music, so that whichever way
+    // someone runs there is something moving ahead of them.
     exit(x, y, turn = 0, { z = 0, wide = 128, tall = 112, beside = 0, wall = dress.wall, lamps = beside >= 80, head = null, outside = false } = {}) {
       if (wide === 128 && !door && beside >= 128 && mason.chance(WIDER)) [wide, beside] = [192, beside - 32];
       const beset = !lamps ? 'none' : outside ? 'stands' : mason.pick(BESET);
@@ -174,17 +245,18 @@ export function createMason({ place, dress, random, enter, door = false, lean = 
       const half = wide / 2;
       const piece = (from, to, look) => mason.floor([at(from, -half), at(to, -half), at(to, half), at(from, half)], { floor: z, ceil: z + tall, wall, ...look });
       const dim = { light: dress.light - 0.1, floorTex: dress.floor2 };
+      const jaw = { ceil: z + tall + 8, hang: mason.piston, band: mason.pick([0.03, 0.12, 0.45]) };
       if (door) {
         const leaf = (DEEP - DOOR) / 2;
         const foot = -DEEP + leaf;
-        piece(-DEEP, foot, { ...dim, wall: dress.trim, light: 0.95, answers: 0.8, band: 0.1 });
+        mason.press(piece(-DEEP, foot, { ...dim, ...jaw, wall: dress.trim, light: 0.95, answers: 0.8 }), jaw.band);
         const shut = piece(foot, foot + DOOR, { ...dim, ceil: z, hang: dress.door, wall: dress.trim, floorTex: dress.floor2 });
         piece(foot + DOOR, 0, { ...dim, wall: dress.trim });
         for (const u of [foot, foot + DOOR]) room.face(at(u, -half), at(u, half), { u: 0 });
         const [dx, dy] = place.at(...at(foot + DOOR / 2, 0));
         doors.push({ sector: shut, shut: z, open: z + tall - LIP, x: dx, y: dy, closet: false });
       } else {
-        piece(-DEEP, -DEEP + JAMB, { ...dim, wall: dress.trim });
+        mason.press(piece(-DEEP, -DEEP + JAMB, { ...dim, ...jaw, wall: dress.trim }), jaw.band);
         piece(-DEEP + JAMB, -JAMB, { ...dim, ceil: z + tall + 16, light: dress.light + 0.1, answers: 0.6 });
         piece(-JAMB, 0, { ...dim, wall: dress.trim });
       }

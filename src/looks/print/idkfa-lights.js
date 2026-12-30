@@ -6,12 +6,12 @@ import { moveCeil } from './idkfa-build.js';
 // How dark a sector that answers in full goes between sounds, as a share of its own light, and
 // how much light a full sound adds to it.
 const RESTS = 0.64;
-const LIFTS = 0.66;
+const LIFTS = 0.6;
 // Every sector answers at least this much, so that nowhere stands still in the music.
-const LEAST_ANSWER = 0.35;
+const LEAST_ANSWER = 0.22;
 // What the beat adds to every light, by how much it answers, and to those that do not at all.
 const BEAT = 0.1;
-const BEAT_ANYWHERE = 0.1;
+const BEAT_ANYWHERE = 0.04;
 // How bright a light can get, and how fast one that has been lit dies down, in seconds.
 const MOST = 1.05;
 const DIES = 0.09;
@@ -23,8 +23,31 @@ const HUSH = 0.18;
 // more than DYES of the way, so that the loud moments come in colour and pass.
 const COLOURED = 0.7;
 const DYES = 0.3;
-// How fast a block falls back after its band, in seconds. It rises at once.
+// How fast a block goes up to its band and falls back after it, in seconds.
+const RISES = 0.02;
 const FALLS = 0.16;
+// Each block goes by how its band stands between the least and the most it has been lately, since
+// in loud music a band seldom falls far. How long that is, in seconds, and the least there may be
+// between the two, so that next to nothing does not throw a block about.
+const LATELY = 3.5;
+const LEAST_RANGE = 0.22;
+// How much of a throw a beat alone gives one that hears the bass, less for those above it.
+const BEATEN = 0.55;
+// One that hears the sound later than this, in seconds, does not go by the beat, which is now.
+const LATE = 0.03;
+// A drop at least this far up throws every block to its full height.
+const THROWS_ALL = 0.6;
+
+// How far `mover` is thrown, 0 to 1, by its band being as loud as `level`.
+function thrown(mover, level, dt) {
+  mover.least ??= level;
+  mover.most ??= level;
+  const fades = Math.exp(-dt / LATELY);
+  const middle = (mover.least + mover.most) / 2;
+  mover.least = Math.min(level, middle + (mover.least - middle) * fades);
+  mover.most = Math.max(level, middle + (mover.most - middle) * fades);
+  return Math.min(1, (level - mover.least) / Math.max(LEAST_RANGE, mover.most - mover.least)) ** 1.4;
+}
 
 // Sets the light of every sector in `rooms`, and the height of every mover.
 //   ears    the sound as bands (print.js createEars): `was(band, back)`, `back` in rows
@@ -40,7 +63,8 @@ export function playLights(rooms, { ears, pace, heard, dt }) {
     return under + (ears.was(i + 1, back) - under) * (at - i);
   };
   const dying = Math.exp(-dt / DIES);
-  const falling = Math.exp(-dt / FALLS);
+  const [rising, falling] = [1 - Math.exp(-dt / RISES), 1 - Math.exp(-dt / FALLS)];
+  const all = Math.min(1, Math.max(0, (heard.drop - THROWS_ALL) / (1 - THROWS_ALL)) * 2);
   const hush = 1 - HUSH * heard.nearing;
   for (const room of rooms) {
     for (const sector of room.sectors) {
@@ -60,11 +84,14 @@ export function playLights(rooms, { ears, pace, heard, dt }) {
       sector.lit = Math.min(MOST, lit);
     }
     for (const mover of room.movers ?? []) {
-      const level = Math.max(0, levelOf(mover.band, mover.back ?? 0)) ** 1.3;
-      mover.at = Math.max(level, (mover.at ?? 0) * falling);
-      const to = mover.low + (mover.high - mover.low) * Math.min(1, mover.at);
-      if (mover.part === 'ceil') moveCeil(mover.sector, to);
-      else mover.sector.floor = to;
+      const back = mover.back ?? 0;
+      let to = Math.max(all, thrown(mover, Math.max(0, levelOf(mover.band, back)), dt));
+      if (back < LATE) to = Math.max(to, heard.beat * BEATEN * (1 - mover.band));
+      mover.at ??= 0;
+      mover.at += (to - mover.at) * (to > mover.at ? rising : falling);
+      const height = mover.low + (mover.high - mover.low) * mover.at;
+      if (mover.part !== 'floor') moveCeil(mover.sector, height);
+      if (mover.part !== 'ceil') mover.sector.floor = height;
     }
   }
 }
