@@ -277,6 +277,7 @@ export const PALETTES = [
       { name: 'masking-park', background: '#17392f', text: '#f2ecd8', stops: ['#f7e6bd', '#ff6233', '#8fe08a'] },
       { name: 'awake', background: '#0a0b1c', text: '#f1edff', stops: ['#2b3dff', '#ff2f86', '#ffc93a'] },
       { name: 'shareware', background: '#0c0a08', text: '#e8dcc4', stops: ['#ff3a1c', '#37e05a', '#35b4ff'] },
+      { name: 'reactor', background: '#010401', text: '#c8ffa8', stops: ['#0c5a08', '#66de18', '#ecffa4'] },
     ],
   },
 ];

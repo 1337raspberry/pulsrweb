@@ -38,8 +38,8 @@ export default defineConfig({
           groups: [
             { name: 'three', test: /node_modules[\\/]three[\\/]build[\\/]/, priority: 2 },
             // The basalt is large and one scene's alone, so it stays with that scene, and so do
-            // the parts of the lava lamp's room with its shape.
-            { name: 'kit', test: /src[\\/]looks[\\/]lib[\\/](?!basalt|fionnsway-site|meshlet-levels|lavalamp)/, priority: 1 },
+            // the parts of the lava lamp's room and of the reactor chamber with their shapes.
+            { name: 'kit', test: /src[\\/]looks[\\/]lib[\\/](?!basalt|fionnsway-site|meshlet-levels|lavalamp|duke)/, priority: 1 },
             // What the flat pictures share is fetched with the first of them to be opened, not
             // with the page, and what only one of them uses stays with that one.
             { name: 'print', test: /src[\\/]looks[\\/]print[\\/]/, minShareCount: 2, includeDependenciesRecursively: false },

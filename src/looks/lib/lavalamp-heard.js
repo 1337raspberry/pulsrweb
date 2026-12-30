@@ -1,6 +1,7 @@
 // How the lava lamp's wax hears the music, in the glass and once it is thrown out of it: how full
 // the live row is, and how long a horn each stretch of it asks for. Plain arithmetic; the
-// numbers to tune it by are in lavalamp-tune.js.
+// numbers to tune it by are in lavalamp-tune.js, and anything else that throws horns out hands in
+// its own (duke-blob.js).
 import { TUNE } from './lavalamp-tune.js';
 
 // A stretch's level is taken against its own loudest of late, which is forgotten in this many
@@ -18,7 +19,7 @@ const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
 // What is kept of the stretch about `at`, 0 to 1 along the spectrum.
 export const createStretch = (at) => ({ at, slow: 0, loudest: LOUDEST_LEAST, strongest: 1 });
 
-export function createHearing() {
+export function createHearing(tune = TUNE) {
   let row = null;
   let first = 0;
   let last = 0;
@@ -36,8 +37,8 @@ export function createHearing() {
     // loud by them; the row itself is not.
     let full = 0;
     for (let j = first; j <= last; j++) full += row[j];
-    full = clamp((full / (last - first + 1) - TUNE.calm) / Math.max(TUNE.wild - TUNE.calm, 1e-3), 0, 1);
-    force = strength * (TUNE.least + (1 - TUNE.least) * full);
+    full = clamp((full / (last - first + 1) - tune.calm) / Math.max(tune.wild - tune.calm, 1e-3), 0, 1);
+    force = strength * (tune.least + (1 - tune.least) * full);
   }
 
   // How long a horn `stretch` asks for, 1 a whole one, `dt` seconds on. It reaches `wide` to
@@ -50,9 +51,9 @@ export function createHearing() {
     const of = level / stretch.loudest;
     const jump = Math.max(of - stretch.slow, 0);
     stretch.strongest = Math.max(jump, stretch.strongest * Math.exp(-dt / STRONGEST_FOR), STRONGEST_LEAST);
-    const rise = jump * stretch.strongest ** -TUNE.evens;
-    stretch.slow += (of - stretch.slow) * (1 - Math.exp(-dt / TUNE.forgets));
-    return force * (TUNE.rise * rise ** 1.15 + TUNE.level * of);
+    const rise = jump * stretch.strongest ** -tune.evens;
+    stretch.slow += (of - stretch.slow) * (1 - Math.exp(-dt / tune.forgets));
+    return force * (tune.rise * rise ** 1.15 + tune.level * of);
   }
   return { listen, asks };
 }

@@ -39,7 +39,7 @@ export function meshValues(of, seen) {
 export function rigLayout(of) {
   const own = layoutOf(of);
   return {
-    depth: (of.rows - 1) * of.spacing, sleeve: own.sleeve, framing: own.framing, target: own.target, orbit: own.orbit, spin: own.spin, sway: own.sway, fits: own.fits, reach: own.reach, azimuth: own.azimuth, nearest: own.nearest, upright: own.upright, knock: own.knock,
+    depth: (of.rows - 1) * of.spacing, sleeve: own.sleeve, framing: own.framing, target: own.target, orbit: own.orbit, spin: own.spin, sway: own.sway, fits: own.fits, reach: own.reach, azimuth: own.azimuth, nearest: own.nearest, furthest: own.furthest, upright: own.upright, knock: own.knock,
     tilt: own.tilt ?? of.tilt, ownTilt: own.tilt !== undefined,
   };
 }

@@ -17,7 +17,7 @@ const listed = (names) => [...names].sort((a, b) => (b === 'none') - (a === 'non
 export const OPENING_PRESET = 'division';
 // The presets shown first, under a heading of their own, while they are new. Each is in its own
 // group below as well, which is where it goes once its name is taken out of here.
-export const NEW = ['idkfa', 'lavalamp'];
+export const NEW = ['duke', 'idkfa', 'lavalamp'];
 // Every listed preset by its kind, each kind under a heading of its own. The groups are for
 // the eye alone: whether a preset is in a scene is read from its settings.
 export const PRESET_KINDS = [
@@ -35,7 +35,7 @@ export const PRESET_KINDS = [
   { label: '3D ridges', choices: listed(['bathtime', 'bliss', 'dunes', 'highway', 'lacquer', 'moon', 'plaza', 'snare', 'vapor']) },
   // A whole place, with the ridge as part of it.
   { label: '3D scenes', choices: listed([
-    'bios', 'clearwater', 'fionnsway', 'glowtide', 'haar', 'hellscape', 'hokusai', 'idkfa', 'lagoon', 'launchbay', 'lavalamp',
+    'bios', 'clearwater', 'duke', 'fionnsway', 'glowtide', 'haar', 'hellscape', 'hokusai', 'idkfa', 'lagoon', 'launchbay', 'lavalamp',
     'marshmallow', 'minidisc', 'motocross', 'nightswim', 'northpole', 'vespers',
   ]) },
   // Pictures with the ridge mixed in, hidden or gone.
@@ -469,6 +469,12 @@ const PRESET_VALUES = {
   lavalamp: {
     ...IMMERSIVE, shape: 'lavalamp', peak: 0.6, speed: 40, rows: 100, spread: 0.5, smooth: 0.1, grain: 0, noise: 0, edgeTaper: 0, gamma: 3, floorCut: 0.5,
     attack: 1, fov: 38, tilt: 4,
+  },
+  // A blob of light hung between two machines in a dark chamber, throwing out a horn for each
+  // stretch of the spectrum, with lightning on the hits; a drop floods the place with light.
+  duke: {
+    ...IMMERSIVE, shape: 'duke', peak: 0.6, speed: 40, rows: 100, spread: 0.5, smooth: 0.1, grain: 0, noise: 0, edgeTaper: 0, gamma: 3, floorCut: 0.5,
+    attack: 1, fov: 42, tilt: 3,
   },
   // A first person shooter in 256 colours that plays itself, its lights, footfalls and shots all in
   // time with the music.
@@ -913,6 +919,7 @@ export const PRESET_COLOURS = {
   launchbay: { palette: 'gotham', colours: 'cyan-red' },
   marshmallow: { palette: 'gotham', colours: 'green-orange' },
   lavalamp: { palette: 'dracula', colours: 'purple-orange' },
+  duke: { palette: 'print', colours: 'reactor' },
   idkfa: { palette: 'print', colours: 'shareware' },
 };
 // How each preset is laid out for the camera: as the sleeve, or open, showing `framing`

@@ -27,8 +27,8 @@ const MIN_TILT = 2;
 const MAX_TILT = 85;
 // The cover's lens, in degrees.
 export const COVER_FOV = 2;
-// How much of the scene's height the camera may show at the target, closest (unless the layout
-// names its own) and furthest.
+// How much of the scene's height the camera may show at the target, closest and furthest, unless
+// the layout names its own.
 const MIN_FRAMING = 5;
 const MAX_FRAMING = 70;
 // The camera's clip planes sit this far either side of the target.
@@ -76,6 +76,8 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
   let openFraming = 12.7;
   // The least of the scene's height the camera may be brought in to show.
   let nearest = MIN_FRAMING;
+  // The most of it the camera may be taken back to show.
+  let furthest = MAX_FRAMING;
   // Whether the layout's shape fills the picture, taking the picture's proportions.
   let fits = false;
   // Whether the front view is the one the layout has for a picture taller than it is wide.
@@ -235,7 +237,8 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
   // left alone (with controls only); `ownTilt` says the tilt is the layout's and may be
   // level or straight down; `azimuth` is how many degrees to one side of straight in front
   // its front view stands; `nearest` is the least of the scene's height it may be brought in
-  // to show, where that is closer than elsewhere; `knock` is how far setKnock() may throw
+  // to show, where that is closer than elsewhere, and `furthest` the most of it, where that is
+  // less than elsewhere; `knock` is how far setKnock() may throw
   // the camera from its place: `{ back, up, side }`, how much further from its target it is
   // drawn from, as a share of its own distance, and how much higher and further to the right both
   // it and what it looks at are, in world units; `upright` is the front view for a picture taller
@@ -247,6 +250,7 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
     const { depth, tilt, ownTilt = false, sleeve: toSleeve = true, framing = openFraming, target: lookAt = OPEN_TARGET, orbit = null, spin = 0, fits: toFits = false, azimuth: aside = 0 } = upright ? { ...layout, ...layout.upright } : layout;
     laid = layout;
     nearest = layout.nearest ?? MIN_FRAMING;
+    furthest = layout.furthest ?? MAX_FRAMING;
     // A shape that fills the picture stands on the floor, so its target rises as it grows taller.
     const next = toSleeve ? [0, SLEEVE_TARGET_Y, -depth / 2] : [lookAt[0], lookAt[1] * (toFits ? shaped().tall : 1), lookAt[2]];
     const rig = JSON.stringify([orbit, spin, ownTilt ? tilt : null, toFits, aside]);
@@ -360,7 +364,7 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
   // to one side, its framing multiplied by `zoom`, looking at a point `pan` from the
   // layout's own. All of it stays within what the camera could be moved to by hand.
   function roam({ turn = 0, zoom = 1, pan = [0, 0, 0] }) {
-    const limits = { azimuth: [bounds.minAzimuth, bounds.maxAzimuth], framing: [nearest, MAX_FRAMING] };
+    const limits = { azimuth: [bounds.minAzimuth, bounds.maxAzimuth], framing: [nearest, furthest] };
     const to = roamedPose(home(), { turn, zoom }, limits);
     if (!script) settle();
     const from = poseNow();
@@ -437,7 +441,7 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
     camera.fov = fov;
     if (controls) {
       controls.minDistance = distanceFor(nearest, fov);
-      controls.maxDistance = distanceFor(MAX_FRAMING, fov);
+      controls.maxDistance = distanceFor(furthest, fov);
     }
 
     // The drift sways around wherever the camera stands when it begins, easing in. Where it

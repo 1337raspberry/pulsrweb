@@ -432,9 +432,9 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
   }
   // The opening preset heads the list after the new ones, where every visit starts.
   expect(groups[1].choices[0]).toBe('division');
-  // The 3D groups are the presets in a scene, and no other group has one. The lava lamp's room
-  // and the corridor game are with them though their shapes draw all of it.
-  for (const { label, choices: names } of PRESET_KINDS) for (const preset of names) expect(defaults(preset).scene !== 'none' || ['idkfa', 'lavalamp'].includes(preset), preset).toBe(label.startsWith('3D'));
+  // The 3D groups are the presets in a scene, and no other group has one. The lava lamp's room,
+  // the reactor chamber and the corridor game are with them though their shapes draw all of it.
+  for (const { label, choices: names } of PRESET_KINDS) for (const preset of names) expect(defaults(preset).scene !== 'none' || ['duke', 'idkfa', 'lavalamp'].includes(preset), preset).toBe(label.startsWith('3D'));
   // The lines are in two groups: for the ridge on its own, then those the scenes take.
   const lines = SETTINGS.find((s) => s.name === 'line');
   expect(lines.groups.map((group) => group.label)).toEqual(['2D', '3D']);

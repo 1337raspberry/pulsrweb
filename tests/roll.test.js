@@ -175,7 +175,8 @@ test('about half the rolls go unfiltered, and fewer keep a plain backdrop or tin
 });
 
 test('every entry that is not kept out turns up', () => {
-  const looks = many(6000);
+  // Many of them, as a backdrop that only one scene takes comes up about once in 5000.
+  const looks = many(20000);
   for (const name of ['shape', 'line', 'tint', 'backdrop', 'filter']) {
     const seen = new Set(looks.map((look) => look[name]));
     // An entry made for a preset with no scene is left to that preset.

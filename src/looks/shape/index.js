@@ -65,13 +65,14 @@ import contour from './contour.js';
 import smallhours from './smallhours.js';
 import spines from './spines.js';
 import lavalamp from './lavalamp.js';
+import duke from './duke.js';
 import idkfa from './idkfa.js';
 
 export default [
   flat, smallworld, wormhole, vinyl, joyride, rollup, puddle, twirl, canyon, radar, barrel, drum,
   mobius, sandwich, bounce, hallway, bundle, traces, beam, sigil, accretion,
   // A room of its own, with the wax of a lamp in place of the ridge.
-  lavalamp,
+  lavalamp, duke,
   // A game that plays itself in a small picture of its own.
   idkfa,
   // The flat pictures, laid on the screen in place of the ridge.
