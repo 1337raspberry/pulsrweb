@@ -28,6 +28,7 @@ export const LISTED = {
     { name: 'sigil', ridge: false, layout: { sleeve: false, azimuth: 9, tilt: 5, framing: 13.9, target: [0, -0.15, 0], orbit: { azimuth: [-60, 60], polar: [45, 125] } } },
     { name: 'accretion', ridge: false, layout: { sleeve: false, tilt: 2.4, azimuth: 0, framing: 16, target: [1.1, 0.75, 0], orbit: { azimuth: 'free', polar: [2, 88] }, sway: { azimuth: 9, polar: 0.4, lifts: 10 } } },
     { name: 'lavalamp', ridge: false, page: true, layout: { sleeve: false, azimuth: 20, framing: 6, nearest: 2.4, target: [-1, 2.4, -0.6], orbit: { azimuth: [-50, 40], polar: [42, 92] }, knock: { back: 0.38, up: 1.25, side: -0.6 }, upright: { azimuth: 13.5, framing: 12, target: [-2.35, 2.7, -0.5], knock: { back: 0.21, up: 0.45, side: 1.15 } } } },
+    { name: 'idkfa', ridge: false, page: true, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
     { name: 'trackwork', ridge: false, page: true, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
     { name: 'reticle', ridge: false, page: true, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },
     { name: 'allotment', ridge: false, page: true, layout: { sleeve: false, tilt: 0, framing: 10, target: [0, 0, 0], orbit: { azimuth: [-30, 30], polar: [66, 114] } } },

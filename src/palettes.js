@@ -276,6 +276,7 @@ export const PALETTES = [
       { name: 'masking-white', background: '#f4f2ec', text: '#1c1b22', stops: ['#ff4b1f', '#1238ff', '#ffa9cf'] },
       { name: 'masking-park', background: '#17392f', text: '#f2ecd8', stops: ['#f7e6bd', '#ff6233', '#8fe08a'] },
       { name: 'awake', background: '#0a0b1c', text: '#f1edff', stops: ['#2b3dff', '#ff2f86', '#ffc93a'] },
+      { name: 'shareware', background: '#0c0a08', text: '#e8dcc4', stops: ['#ff3a1c', '#37e05a', '#35b4ff'] },
     ],
   },
 ];
