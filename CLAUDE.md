@@ -122,6 +122,8 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - New meshlets are drawn coarse for their first frames (`NEW_STRAY`), because what is hidden is known only from the frame before and the first frame would draw them all.
 - The `fionnsway` scene raises its crests through `keep` with shares above 1, never below, and `crested` (`fionnsway.js`) and `crestedAt` (`fionnsway-site.js`) must agree, because physics stands on the second and the live row must keep its full height.
 - The lava lamp's outline and where its table and amplifier stand (`lavalamp-sizes.js`) are baked into the goo's paths (`lavalamp-goo.bin`, made with a tool in the maintainer's private repo), so neither changes without the other, or the goo leaves the neck of a lamp that is not there. The times after a drop are not: `bakedAt` (`lavalamp-drop.js`) says how fast the paths are played.
+- `indigo` lays its projection flat in the vertex stage (`flatly` in `indigo-boxes.js`), because pulsr's camera is a perspective one and a cube seen from its corner has to look the same size near and far; so whatever is drawn in that look goes through `flatly` too, or it slides against the rest.
+- In `indigo` a tile or a side that shows the live sound goes to its full height on the frame it is heard and is eased only on the way down (`createHeard`), because eased up it lags the music.
 - The `nearing` signal is only a guess at a drop (right before about half of them, and sometimes wrong), so what it drives must look right when no drop comes.
 
 ## The corridor game

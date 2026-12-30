@@ -66,6 +66,7 @@ import smallhours from './smallhours.js';
 import spines from './spines.js';
 import lavalamp from './lavalamp.js';
 import duke from './duke.js';
+import indigo from './indigo.js';
 import idkfa from './idkfa.js';
 
 export default [
@@ -73,6 +74,8 @@ export default [
   mobius, sandwich, bounce, hallway, bundle, traces, beam, sigil, accretion,
   // A room of its own, with the wax of a lamp in place of the ridge.
   lavalamp, duke,
+  // A cube that rolls over a bigger one.
+  indigo,
   // A game that plays itself in a small picture of its own.
   idkfa,
   // The flat pictures, laid on the screen in place of the ridge.
