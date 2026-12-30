@@ -62,6 +62,9 @@ export function flesh() {
   return s.grit(0.03, 467, 0.012).done();
 }
 
+// The bare coils, for something to be set in: a sheet, and a relief still to be lit.
+export const fleshwall = () => fleshGround(751, 0.36);
+
 export function fleshribs() {
   const { s, r } = fleshGround(481, 0.33);
   const bone = createRelief(128, 128);
@@ -150,7 +153,8 @@ const SIGNS = [
   [[bar(0, 1, 9), bar(11, 12, 9)], [bar(0, 1, 15), bar(11, 12, 15)], [bar(0, 1, 2), bar(11, 12, 2)], []],
 ];
 
-export function runes() {
+// Signs cut in stone, which glow from inside, or with `burning` false are only cut.
+export function runes(burning = true) {
   const s = createSheet(128, 128, 'grey', 0.36);
   masonry(s, [[0, 0, 64, 12], [64, 0, 64, 12], [0, 12, 64, 104], [64, 12, 64, 104], [0, 116, 128, 12]], 521, { up: 4, light: 0.24, differ: 0.07 });
   const lit = new Float32Array(128 * 128);
@@ -177,13 +181,14 @@ export function runes() {
   });
   s.all((k, x, y) => {
     if (lit[k]) {
+      if (!burning) { s.tone[k] = 0.05; return; }
       s.ramp[k] = rampOf('bass');
       s.tone[k] = lit[s.at(x, y - 1)] && lit[s.at(x - 1, y)] ? 0.95 : 0.7;
       return;
     }
     const near = off[k];
     if (near < 1.5 && (lit[s.at(x + 1, y)] || lit[s.at(x, y + 1)])) s.tone[k] = 0.04;
-    else if (near < 4.3) {
+    else if (near < 4.3 && burning) {
       if (chance(x, y, 528) < 1.15 - near * 0.24) s.ramp[k] = rampOf('red');
       s.tone[k] -= s.ramp[k] === rampOf('red') ? 0.14 : 0.04;
     }

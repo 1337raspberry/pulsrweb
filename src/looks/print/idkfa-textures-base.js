@@ -187,26 +187,30 @@ export function vent() {
   return s.grit(0.028, 62).done();
 }
 
+// A tube up the wall behind a cage, as two pictures of the same wall: `dark` with the tube out, and
+// `lit` with all of it burning and its light on the plates either side.
 export function lightstrip() {
   const s = createSheet(64, 128, 'grey', 0.36);
   s.vary(cloud(64, 128, 3, 5, 71, 3), 0.05);
-  for (const y of [0, 64]) s.bevel(0, y, 20, 64, 2, 0.14).bevel(44, y, 20, 64, 2, 0.14);
-  // The lamp's own light on the plates either side of it.
-  s.all((k, x) => { const d = Math.abs(x - 31.5); if (d > 9) s.tone[k] += 0.16 * Math.exp(-(d - 9) / 7); });
-  s.box(20, 0, 24, 128, 'grey', 0.2).bevel(20, 0, 24, 128, 2, 0.16);
-  s.box(25, 3, 14, 122, 'grey', 0.07);
-  const tube = [0.45, 0.72, 0.9, 1, 1, 1, 0.92, 0.76, 0.5, 0.3];
-  for (const y of [6, 68]) {
-    tube.forEach((v, i) => s.box(27 + i, y, 1, 54, 'mid', v));
-    s.box(27, y, 10, 2, 'mid', 0.45).box(27, y + 52, 10, 2, 'mid', 0.4);
-    // A cage over the lamp.
-    for (const j of [16, 35]) s.box(24, y + j, 16, 2, 'grey', 0.4).shade(24, y + j, 16, 1, 0.22).shade(24, y + j + 1, 16, 1, -0.16);
-  }
-  s.box(24, 60, 16, 8, 'grey', 0.38).bevel(24, 60, 16, 8, 1, 0.2).bolt(27, 63, 2).bolt(35, 63, 2);
+  for (const y of [0, 64]) s.bevel(0, y, 15, 64, 2, 0.14).bevel(49, y, 15, 64, 2, 0.14);
+  s.box(15, 0, 34, 128, 'grey', 0.2).bevel(15, 0, 34, 128, 2, 0.16);
+  s.box(19, 3, 26, 122, 'grey', 0.05);
   for (const y of [4, 68]) for (const x of [4, 57]) s.bolt(x, y, 2);
-  s.run(5, 71, 30, 2, 'rust', 0.08, 1).run(58, 7, 36, 2, 'rust', 0.08, 2).run(10, 63, 20, 3, 'brown', 0.06, 4);
-  s.grime(34, 0.12, cloud(64, 128, 6, 3, 74, 2), 'brown', 6);
-  return s.grit(0.025, 72).done();
+  s.run(5, 71, 30, 2, 'rust', 0.08, 1).run(58, 7, 36, 2, 'rust', 0.08, 2);
+  s.grime(34, 0.12, cloud(64, 128, 6, 3, 74, 2), 'brown', 6).grit(0.025, 72);
+  // The tube's glass, dark but for the shine down one side of it.
+  const glass = [0.04, 0.08, 0.14, 0.32, 0.34, 0.16, 0.1, 0.08, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.08, 0.12, 0.16, 0.1, 0.06, 0.02];
+  glass.forEach((v, i) => s.box(22 + i, 5, 1, 118, 'steel', v));
+  // The cage's hoops, which the light goes by as it climbs.
+  const hoops = () => {
+    for (let y = 14; y < 120; y += 20) s.box(18, y, 28, 3, 'grey', 0.4).shade(18, y, 28, 1, 0.24).shade(18, y + 2, 28, 1, -0.2);
+  };
+  hoops();
+  const dark = s.done();
+  for (let i = 0; i < 20; i++) s.box(22 + i, 5, 1, 118, 'mid', 0.3 + 0.48 * Math.exp(-(((i - 8) / 6.5) ** 2)));
+  s.all((k, x) => { const d = Math.abs(x - 31.5); if (d > 12) s.tone[k] += 0.2 * Math.exp(-(d - 12) / 7); });
+  hoops();
+  return { dark, lit: s.done() };
 }
 
 export function doortech() {

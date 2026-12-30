@@ -10,6 +10,9 @@ import * as crypt from './idkfa-textures-crypt.js';
 import * as flat from './idkfa-textures-flats.js';
 import * as flow from './idkfa-textures-flow.js';
 import * as live from './idkfa-textures-live.js';
+import { createBounce } from './idkfa-textures-bounce.js';
+import * as panel from './idkfa-textures-panels.js';
+import * as piston from './idkfa-textures-pistons.js';
 import * as pit from './idkfa-textures-pit.js';
 import * as sky from './idkfa-textures-skies.js';
 import * as works from './idkfa-textures-works.js';
@@ -17,12 +20,13 @@ import * as works from './idkfa-textures-works.js';
 // What paints each of the pictures that never change.
 const STILL_WALLS = {
   plate: base.plate, plateworn: base.plateworn, panel: base.panel, panelstripe: base.panelstripe, pipes: base.pipes, vent: base.vent,
-  lightstrip: base.lightstrip, doortech: base.doortech, doorframe: base.doorframe, support: base.support, hazard: base.hazard, switch: base.switchbox,
+  doortech: base.doortech, doorframe: base.doorframe, support: base.support, hazard: base.hazard, switch: base.switchbox,
   brown: works.brown, brownpipe: works.brownpipe, crate: works.crate, cratebig: works.cratebig, brick: works.brick, bricklow: works.bricklow,
   concrete: works.concrete, rock: works.rock, rockmoss: works.rockmoss, woodwall: works.woodwall, doorwood: works.doorwood,
   stone: crypt.stone, stonecarved: crypt.stonecarved, marble: crypt.marble, marblerelief: crypt.marblerelief, marbleskull: crypt.marbleskull,
-  flesh: pit.flesh, fleshribs: pit.fleshribs, lavarock: pit.lavarock, hellbrick: pit.hellbrick, runes: pit.runes, doorhell: pit.doorhell,
+  flesh: pit.flesh, fleshribs: pit.fleshribs, lavarock: pit.lavarock, hellbrick: pit.hellbrick, signs: pit.runes, doorhell: pit.doorhell,
   stepgrey: flat.stepgrey, stepbrown: flat.stepbrown, stepstone: flat.stepstone, stephell: flat.stephell,
+  pistonsteel: piston.pistonsteel, pistonwood: piston.pistonwood, pistonstone: piston.pistonstone, pistonbone: piston.pistonbone,
 };
 const STILL_FLATS = {
   floorplate: flat.floorplate, floortile: flat.floortile, floorgrate: flat.floorgrate, floorcarpet: flat.floorcarpet,
@@ -32,7 +36,11 @@ const STILL_FLATS = {
 };
 const SKIES = { dusk: sky.dusk, night: sky.night, hell: sky.hell };
 // Those that move or show the music.
-const LIVE_WALLS = { screens: live.createScreens, computer: live.createComputer, lightbars: live.createLightbars, slimefall: flow.createSlimefall, firewall: flow.createFirewall };
+const LIVE_WALLS = {
+  screens: live.createScreens, computer: live.createComputer, lightbars: live.createLightbars, slimefall: flow.createSlimefall, firewall: flow.createFirewall,
+  lightstrip: panel.createLightstrip, runes: panel.createRunes, gauges: panel.createGauges, plungers: panel.createPlungers, stainedglass: panel.createStainedglass,
+  choir: panel.createChoir, furnace: panel.createFurnace, eyes: panel.createEyes, waterfall: panel.createWaterfall,
+};
 const LIVE_FLATS = { slime0: flow.createSlime, lava0: flow.createLava, blood0: flow.createBlood };
 
 const made = (makers) => Object.fromEntries(Object.entries(makers).map(([name, make]) => [name, make()]));
@@ -48,6 +56,7 @@ export function createTextures() {
   const walls = made(LIVE_WALLS);
   const flats = made(LIVE_FLATS);
   forgetNoise();
+  const bounce = createBounce();
   const moving = [...Object.values(walls), ...Object.values(flats)];
   const pictures = (movers) => Object.fromEntries(Object.entries(movers).map(([name, { texture }]) => [name, texture]));
   return {
@@ -55,7 +64,9 @@ export function createTextures() {
     flats: { ...still.flats, ...pictures(flats) },
     skies: still.skies,
     frame(heard) {
-      for (const each of moving) each.frame(heard);
+      bounce.hear(heard);
+      const all = { ...heard, parts: bounce.parts, bounce: bounce.bounce };
+      for (const each of moving) each.frame(all);
     },
   };
 }
