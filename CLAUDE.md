@@ -25,6 +25,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 
 - A change is done when `npm run check` passes; a Stop hook (`.claude/hooks/on-stop.mjs`) runs it when the work tree has changed since it last passed, and sends a failure back.
 - `PULSR_TAKES=1` at build time turns on portrait and take recording (`desktop:takes`, `desktop:pack:takes`); without it that code is left out of the build. The video app guides (`#safe`) were measured off a real TikTok upload on an iPhone, so keep their numbers.
+- A library that only a worker imports is named in `optimizeDeps` in `vite.config.js`, because the dev server does not look inside workers: it bundles such a library when it is first asked for, and that reloads the page in the middle of a look.
 - There is no linter or formatter configured. Text files are checked out with LF on every system (`.gitattributes`), because some tests read source files as text.
 - Pushing to `main` runs the tests, builds and deploys to GitHub Pages (pulsrviz.app). Pushing a `v*` tag that matches `package.json`'s version builds the installers into a draft release; cutting one is the `/release` skill.
 - Some measuring and probing tools live in the maintainer's private repo, not in this one.

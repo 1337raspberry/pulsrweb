@@ -18,6 +18,10 @@ export default defineConfig({
   // .git, which takes in copies of the tests in git worktrees and packed apps as well.
   test: { include: ['tests/**/*.test.js'] },
   server: { port: 8137, strictPort: true },
+  // The dev server bundles the libraries it finds from the page, and does not look inside
+  // workers. One first asked for by a worker is bundled there and then, which reloads the page
+  // in the middle of whatever it was drawing, so what only a worker uses is named here.
+  optimizeDeps: { include: ['three/addons/libs/meshopt_clusterizer.module.js', 'three/addons/libs/meshopt_simplifier.module.js'] },
   // The dev server keeps the rolls the Y key saves (scripts/save-rolls.mjs), and a build
   // carries the licences of other people's code (scripts/ship-licences.mjs).
   plugins: [saveRolls(), shipLicences()],
