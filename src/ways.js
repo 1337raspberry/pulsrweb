@@ -1,49 +1,7 @@
 // Which browser and system the page is on, and which ways of getting music in are known to
-// work there. The introduction offers only those. The page also runs inside the desktop
-// app, which hears the computer's own sound without anything being shared.
-
-// The ways in. `route` is what starting one asks the capture for.
-export const WAYS = {
-  system: {
-    route: 'system',
-    label: 'listen to this computer',
-    blurb: 'hears everything this computer plays, so spotify or any other app works',
-  },
-  tab: {
-    route: 'tab',
-    label: 'share a tab + its audio',
-    blurb: 'play music in another tab and pulsr listens in',
-  },
-  screen: {
-    route: 'screen',
-    label: 'share your screen + its audio',
-    blurb: 'hears everything this computer plays, so spotify or any other app works',
-  },
-  files: {
-    route: 'files',
-    label: 'use your own files',
-    blurb: 'pick music files or drop them on this page. they never leave your computer',
-    // On a phone or tablet there is nothing to drop.
-    blurbMobile: 'pick music files from this device. they never leave it',
-  },
-  monitor: {
-    route: 'mic',
-    label: 'allow the “Monitor of …” microphone',
-    blurb: 'when firefox asks which microphone, pick “Monitor of <your output device>”, it mirrors everything your computer plays',
-  },
-  mic: {
-    route: 'mic',
-    label: 'listen through a microphone',
-    blurb: 'pulsr hears the room, or any other sound input you pick',
-  },
-  // The same way in as the desktop app words it, where the sound is as likely to come down
-  // a cable from a mixer or a sound card as through a microphone.
-  line: {
-    route: 'mic',
-    label: 'listen to mic / line in',
-    blurb: 'a microphone, or the line in from a mixer or sound card. press I to pick which input',
-  },
-};
+// work there. The introduction asks where the music is and says, of each answer that cannot
+// work here, why not and what would. The page also runs inside the desktop app, which hears
+// the computer's own sound without anything being shared.
 
 // Where the desktop app's installers are: the newest release.
 export const APP_PAGE = 'https://github.com/1337raspberry/pulsrweb/releases/latest';
@@ -51,11 +9,15 @@ export const APP_PAGE = 'https://github.com/1337raspberry/pulsrweb/releases/late
 const APP_FOR = { macos: 'mac', windows: 'windows', linux: 'linux' };
 
 // What the page says of the desktop app at `where`: null inside the app itself, otherwise
-// `{ system }`, the visitor's own system where the app runs on it and '' where it does
-// not (a phone, a tablet, anything unknown).
+// `{ system, blurb }`: the visitor's own system where the app runs on it and '' where it does
+// not (a phone, a tablet, anything unknown), and what the app runs on. The control desk is not
+// in the Linux one, which only those it is for need telling.
 export function appFor(where) {
   if (where.desktop) return null;
-  return { system: where.mobile ? '' : (APP_FOR[where.system] ?? '') };
+  const system = where.mobile ? '' : (APP_FOR[where.system] ?? '');
+  const runs = 'for mac, windows and linux';
+  if (system === 'linux') return { system, blurb: `${runs}. VJ control mode is on mac and windows only` };
+  return { system, blurb: isHandheld(where) ? 'for your computer: mac, windows or linux' : runs };
 }
 
 // Browsers built on Chromium, by the names they are shown under.
@@ -119,20 +81,76 @@ export function named(text) {
   return { browser, system, chromium: CHROMIUM.includes(browser) && system !== 'ios' && system !== 'ipados', mobile, desktop: false };
 }
 
-// What to offer at `where`: `ways` in order, the first the one to lead with, and
-// `elsewhere`, which says where a tab could be shared when it cannot be here ('browser'
-// for another browser on this computer, 'computer' from a phone or tablet).
-// `displayMedia` says the browser has the sharing call at all.
-export function offerFor(where, { displayMedia = true } = {}) {
-  // The desktop app is given the computer's sound for the asking.
-  if (where.desktop) return { ways: ['system', 'files', 'line'], elsewhere: null };
-  if (where.chromium && !where.mobile && displayMedia) {
-    // The whole computer's sound comes with a shared screen on every system but Linux,
-    // where the browser passes on a tab's sound only.
-    return { ways: where.system === 'linux' ? ['tab', 'files'] : ['tab', 'screen', 'files'], elsewhere: null };
+// What the visitor would call what they are on.
+const isHandheld = (where) => where.mobile || MOBILE.includes(where.system);
+function machineOf(where) {
+  if (!isHandheld(where)) return 'pc';
+  // A tablet with Android says it is not a mobile.
+  return where.system === 'ipados' || !where.mobile ? 'tablet' : 'phone';
+}
+
+// The setup in words, as in "firefox on macos", with what stands in for a name not known.
+export function setupOf(where) {
+  const browser = where.desktop ? 'pulsr' : where.browser || 'this browser';
+  return where.system ? `${browser} on ${where.system}` : browser;
+}
+
+const EVERYTHING = 'hears everything this computer plays, other streaming apps included';
+
+// The places the music may be, in the order they are asked about, each as it stands at
+// `where`: `{ name, route, ok, label, blurb, why, fix }`. `route` is what starting it asks the
+// capture for, `label` is the answer in the visitor's own words and `blurb` a word on what
+// happens. One that cannot work here has `ok` false, `why`, which says so and what would, and
+// `fix`, the ways round it that the page can help with: 'browser', another browser on this
+// computer, and 'app', the desktop app. `displayMedia` says the browser has the sharing call
+// at all, and `inputs` that it lets a page ask for a microphone.
+export function sourcesFor(where, { displayMedia = true, inputs = true } = {}) {
+  const machine = machineOf(where);
+  const handheld = isHandheld(where);
+  const browser = where.browser || 'this browser';
+  const linux = where.system === 'linux';
+  const app = appFor(where)?.system ? ['app'] : [];
+  const works = (name, route, label, blurb) => ({ name, route, ok: true, label, blurb, why: '', fix: [] });
+  const cannot = (name, label, why, fix = []) => ({ name, route: null, ok: false, label, blurb: '', why, fix });
+  const sources = [];
+
+  // The app has no tabs, and to it a browser is another app like any other.
+  const tab = `on my ${machine} in another tab of this browser`;
+  if (!where.desktop) {
+    if (handheld) sources.push(cannot('tab', tab, `a ${machine} won’t let a page hear another tab. a computer will, in chrome, edge or brave`));
+    else if (!where.chromium) sources.push(cannot('tab', tab, `${browser} won’t share a tab’s sound. chrome, edge and brave will`, ['browser']));
+    else if (!displayMedia) sources.push(cannot('tab', tab, 'sharing is switched off in this browser. another one built on chromium should have it', ['browser']));
+    else sources.push(works('tab', 'tab', tab, 'pulsr listens in on the tab you pick'));
   }
-  const elsewhere = where.mobile ? 'computer' : 'browser';
+
+  const other = `on my ${machine} in another app`;
+  if (where.desktop) sources.push(works('app', 'system', other, 'hears everything this computer plays, browsers and other streaming apps included'));
+  else if (handheld) sources.push(cannot('app', other, `a ${machine} won’t let a page hear its other apps. a computer will, in chrome or the desktop app`));
   // Firefox on Linux lists the monitor of each sound output among its microphones.
-  if (where.browser === 'firefox' && where.system === 'linux') return { ways: ['monitor', 'files'], elsewhere };
-  return { ways: ['files', 'mic'], elsewhere };
+  else if (where.browser === 'firefox' && linux && inputs) {
+    sources.push(works('app', 'mic', other, 'when firefox asks which microphone, pick “Monitor of <your output device>”, it mirrors everything your computer plays'));
+  } else if (where.chromium && linux) sources.push(cannot('app', other, `${browser} on linux only passes on a tab’s sound. the desktop app hears everything`, app));
+  // The whole computer's sound comes with a shared screen on every other system.
+  else if (where.chromium && displayMedia) sources.push(works('app', 'screen', other, `${EVERYTHING}. you share your screen to do it`));
+  else sources.push(cannot('app', other, `${where.chromium ? 'this browser' : browser} won’t share the computer’s sound. chrome, edge and brave will${app.length > 0 ? ', and so will the desktop app' : ''}`, ['browser', ...app]));
+
+  sources.push(works('files', 'files', `on my ${machine} as audio files (flac/mp3 etc)`, handheld
+    // On a phone or tablet there is nothing to drop.
+    ? 'pick them from this device. they never leave it'
+    : 'pick them, or drop them on this page. they never leave your computer'));
+
+  const room = 'in this room, use my mic';
+  const line = 'coming in via line-in';
+  const deaf = 'this browser gives a page no microphone. chrome, firefox and safari do';
+  sources.push(inputs ? works('mic', 'mic', room, 'pulsr listens to the room') : cannot('mic', room, deaf, handheld ? [] : ['browser']));
+  if (handheld) sources.push(cannot('line', line, `a ${machine} has no line in. with an audio interface plugged in, use the mic one`));
+  else sources.push(inputs ? works('line', 'mic', line, 'from a mixer, a deck or a sound card. you pick which input') : cannot('line', line, deaf, ['browser']));
+  return sources;
+}
+
+// Whether the control desk can be had in the desktop app, as `{ ok, why }`, or null in a browser,
+// which never has it. `outputOffered` is the app's own word on it.
+export function deskFor(where, outputOffered = false) {
+  if (!where.desktop) return null;
+  return outputOffered ? { ok: true, why: '' } : { ok: false, why: 'mac and windows only' };
 }

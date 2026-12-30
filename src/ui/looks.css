@@ -67,6 +67,25 @@
   #looks .card[data-on] .keep { opacity: 1; }
 }
 
+/* On the way in the sheet asks for the look to start with: over the middle of the page with the
+   ridge moving round it and faintly through it, a question and a button that answers it. */
+#looks .ask { display: none; }
+#looks.first {
+  inset: clamp(12px, 5vh, 56px) 0; width: min(1000px, calc(100vw - 48px)); margin: 0 auto; font-size: 13px; z-index: 1;
+  background: color-mix(in srgb, var(--background) 74%, transparent);
+}
+#looks.first .ask { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 12px 4px 18px; font-family: var(--sans); color: var(--c1); }
+#looks.first h2 { margin: 0; font-size: clamp(1.7rem, 5vw, 3rem); font-weight: 300; line-height: 1; }
+#looks.first .cta {
+  flex: none; padding: 0.55em 1.7em 0.62em; font-size: clamp(1.3rem, 3vw, 1.9rem); font-weight: 400;
+  background: var(--c1); color: var(--background); animation: glow 2.6s ease-in-out infinite;
+}
+#looks.first .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px 10px; }
+#looks.first .shelf { padding-inline: 18px; }
+#looks.first header { padding-inline: 18px; }
+/* An empty bank has nothing to say to someone who has just come in. */
+#looks.first .empty { display: none; }
+
 /* The nudge runs across the foot of the page, under the sheet. */
 body.looks #tips { display: none; }
 
@@ -76,4 +95,13 @@ body.looks #tips { display: none; }
   #looks { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 56vh; border-width: 1px 0 0; z-index: 1; }
   #looks .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   body.looks :is(#controls, #status, #tips) { display: none !important; }
+  #looks.first { inset: 0; width: 100%; height: auto; margin: 0; border: 0; }
+  #looks.first .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
+}
+/* A phone on its side has no height to spare for the question. */
+@media (max-height: 480px) {
+  #looks.first { inset-block: 0; border-width: 0 1px; }
+  #looks.first .ask { padding: 0 4px 8px; }
+  #looks.first h2 { font-size: 1.5rem; }
+  #looks.first .cta { font-size: 1.1rem; }
 }

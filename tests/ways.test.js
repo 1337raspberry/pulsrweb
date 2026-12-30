@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { APP_PAGE, WAYS, appFor, detect, named, offerFor } from '../src/ways.js';
+import { APP_PAGE, appFor, deskFor, detect, named, setupOf, sourcesFor } from '../src/ways.js';
 
 const UA = {
   firefoxLinux: 'Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0',
@@ -49,46 +49,88 @@ test('a setup can be named', () => {
   for (const text of ['', null, 'other', 'firefox']) expect(named(text), String(text)).toBe(null);
 });
 
-test('each setup is offered only what works there, and files everywhere', () => {
-  const offer = (text, options) => offerFor(named(text), options);
-  expect(offer('chrome-macos')).toEqual({ ways: ['tab', 'screen', 'files'], elsewhere: null });
-  expect(offer('edge-windows').ways).toEqual(['tab', 'screen', 'files']);
-  expect(offer('chrome-linux')).toEqual({ ways: ['tab', 'files'], elsewhere: null });
-  expect(offer('firefox-linux')).toEqual({ ways: ['monitor', 'files'], elsewhere: 'browser' });
-  expect(offer('firefox-windows')).toEqual({ ways: ['files', 'mic'], elsewhere: 'browser' });
-  expect(offer('safari-macos')).toEqual({ ways: ['files', 'mic'], elsewhere: 'browser' });
-  expect(offer('safari-ios')).toEqual({ ways: ['files', 'mic'], elsewhere: 'computer' });
-  expect(offer('chrome-android')).toEqual({ ways: ['files', 'mic'], elsewhere: 'computer' });
-  expect(offer('firefox-android')).toEqual({ ways: ['files', 'mic'], elsewhere: 'computer' });
-  // A Chromium browser without the sharing call is offered what any browser is.
-  expect(offer('chrome-macos', { displayMedia: false })).toEqual({ ways: ['files', 'mic'], elsewhere: 'browser' });
-  expect(offerFor(detect())).toEqual({ ways: ['files', 'mic'], elsewhere: 'browser' });
-  // The desktop app hears the computer on every system, with nothing to share.
-  for (const system of ['macos', 'windows', 'linux']) {
-    expect(offer(`desktop-${system}`), system).toEqual({ ways: ['system', 'files', 'line'], elsewhere: null });
-  }
-  for (const text of ['chrome-macos', 'chrome-linux', 'firefox-linux', 'safari-ios', 'chrome-android', 'desktop-macos']) {
-    const { ways } = offer(text);
-    expect(ways, text).toContain('files');
-    for (const way of ways) expect(WAYS[way], way).toBeDefined();
-  }
+// What works at a setup, as "name:route", and the names of what does not.
+function at(text, options) {
+  const sources = sourcesFor(typeof text === 'string' ? named(text) : text, options);
+  return { works: sources.filter((s) => s.ok).map((s) => `${s.name}:${s.route}`), lacks: sources.filter((s) => !s.ok).map((s) => s.name), of: (name) => sources.find((s) => s.name === name) };
+}
+const SETUPS = ['chrome-macos', 'edge-windows', 'brave-linux', 'chrome-chromeos', 'firefox-macos', 'firefox-windows', 'firefox-linux', 'safari-macos', 'safari-ios', 'chrome-ios', 'safari-ipados', 'chrome-android', 'firefox-android', 'desktop-macos', 'desktop-windows', 'desktop-linux'];
+const EVERY = ['tab:tab', 'app:screen', 'files:files', 'mic:mic', 'line:mic'];
+
+test('each setup is offered only what works there, in the order it is asked about', () => {
+  for (const setup of ['chrome-macos', 'edge-windows', 'chrome-chromeos']) expect(at(setup).works, setup).toEqual(EVERY);
+  // Linux passes on a tab's sound and not the computer's.
+  expect(at('brave-linux')).toMatchObject({ works: ['tab:tab', 'files:files', 'mic:mic', 'line:mic'], lacks: ['app'] });
+  // Firefox on Linux hears the computer through a monitor, which it lists as a microphone.
+  expect(at('firefox-linux')).toMatchObject({ works: ['app:mic', 'files:files', 'mic:mic', 'line:mic'], lacks: ['tab'] });
+  for (const setup of ['firefox-macos', 'firefox-windows', 'safari-macos']) expect(at(setup), setup).toMatchObject({ works: ['files:files', 'mic:mic', 'line:mic'], lacks: ['tab', 'app'] });
+  for (const setup of ['safari-ios', 'chrome-ios', 'safari-ipados', 'chrome-android', 'firefox-android']) expect(at(setup), setup).toMatchObject({ works: ['files:files', 'mic:mic'], lacks: ['tab', 'app', 'line'] });
+  // The desktop app hears the computer for the asking, and has no tabs to speak of.
+  for (const setup of ['desktop-macos', 'desktop-windows', 'desktop-linux']) expect(at(setup), setup).toMatchObject({ works: ['app:system', 'files:files', 'mic:mic', 'line:mic'], lacks: [] });
+  expect(at(detect())).toMatchObject({ works: ['files:files', 'mic:mic', 'line:mic'], lacks: ['tab', 'app'] });
 });
 
-test('every way has a label and a short word on what it does', () => {
-  for (const [name, way] of Object.entries(WAYS)) {
-    expect(['system', 'tab', 'screen', 'files', 'mic'], name).toContain(way.route);
-    expect(way.label.length, name).toBeLessThanOrEqual(40);
-    expect(way.blurb.length, name).toBeLessThanOrEqual(120);
-  }
+test('a browser without the sharing call or the microphone call is not offered what needs it', () => {
+  expect(at('chrome-macos', { displayMedia: false })).toMatchObject({ works: ['files:files', 'mic:mic', 'line:mic'], lacks: ['tab', 'app'] });
+  expect(at('chrome-macos', { inputs: false })).toMatchObject({ works: ['tab:tab', 'app:screen', 'files:files'], lacks: ['mic', 'line'] });
+  expect(at('firefox-linux', { inputs: false })).toMatchObject({ works: ['files:files'], lacks: ['tab', 'app', 'mic', 'line'] });
+  // Files always work.
+  for (const setup of SETUPS) expect(at(setup, { displayMedia: false, inputs: false }).works, setup).toContain('files:files');
 });
 
-test('appFor: the desktop app is offered by the visitor\'s system where it runs there, and never inside itself', () => {
-  expect(appFor(named('chrome-macos'))).toEqual({ system: 'mac' });
-  expect(appFor(named('firefox-linux'))).toEqual({ system: 'linux' });
-  expect(appFor(named('edge-windows'))).toEqual({ system: 'windows' });
-  expect(appFor(named('safari-ios'))).toEqual({ system: '' });
-  expect(appFor(named('chrome-chromeos'))).toEqual({ system: '' });
-  expect(appFor(detect({}))).toEqual({ system: '' });
+test('what does not work says why, and offers a way round only where there is one', () => {
+  for (const setup of SETUPS) {
+    for (const options of [{}, { displayMedia: false }, { inputs: false }]) {
+      for (const source of sourcesFor(named(setup), options)) {
+        const where = `${setup} ${source.name}`;
+        expect(source.label.length, where).toBeGreaterThan(10);
+        if (source.ok) expect([source.blurb.length > 10, source.why, source.fix], where).toEqual([true, '', []]);
+        else expect([source.why.length > 15, source.route], where).toEqual([true, null]);
+        for (const words of [source.blurb, source.why]) {
+          expect(words.length, where).toBeLessThanOrEqual(150);
+          expect(words, where).not.toMatch(/undefined|null|\.$/);
+        }
+      }
+    }
+  }
+  expect(at('firefox-macos').of('tab')).toMatchObject({ why: 'firefox won’t share a tab’s sound. chrome, edge and brave will', fix: ['browser'] });
+  expect(at('firefox-macos').of('app').fix).toEqual(['browser', 'app']);
+  expect(at('brave-linux').of('app').fix).toEqual(['app']);
+  // Another browser is no help on a phone, nor is an app that does not run there.
+  for (const name of ['tab', 'app', 'line']) expect(at('safari-ios').of(name).fix, name).toEqual([]);
+});
+
+test('the answers name the machine the visitor is on', () => {
+  const files = (where) => sourcesFor(where).find((s) => s.name === 'files').label;
+  expect(files(named('chrome-macos'))).toBe('on my pc as audio files (flac/mp3 etc)');
+  expect(files(named('safari-ios'))).toBe('on my phone as audio files (flac/mp3 etc)');
+  expect(files(named('safari-ipados'))).toBe('on my tablet as audio files (flac/mp3 etc)');
+  // A tablet with Android says it is not a mobile, and still has no tab to share.
+  const tablet = detect({ userAgent: UA.chrome, userAgentData: chromium('Google Chrome', 'Android') });
+  expect(files(tablet)).toMatch(/^on my tablet/);
+  expect(at(tablet).works).toEqual(['files:files', 'mic:mic']);
+  expect(setupOf(named('firefox-macos'))).toBe('firefox on macos');
+  expect(setupOf(named('desktop-linux'))).toBe('pulsr on linux');
+  expect(setupOf(detect())).toBe('this browser');
+});
+
+test('the control desk is had only in the desktop app, where it is offered', () => {
+  expect(deskFor(named('desktop-macos'), true)).toEqual({ ok: true, why: '' });
+  expect(deskFor(named('desktop-linux'), false)).toEqual({ ok: false, why: 'mac and windows only' });
+  // A page is never offered it, whatever it is told.
+  for (const setup of ['chrome-macos', 'chrome-linux', 'safari-ios']) expect(deskFor(named(setup), true), setup).toBeNull();
+});
+
+test('appFor: the desktop app is offered everywhere but inside itself, with what it runs on', () => {
+  const systems = { 'chrome-macos': 'mac', 'firefox-linux': 'linux', 'edge-windows': 'windows', 'safari-ios': '', 'chrome-android': '', 'chrome-chromeos': '' };
+  for (const [setup, system] of Object.entries(systems)) {
+    expect(appFor(named(setup)).system, setup).toBe(system);
+    expect(appFor(named(setup)).blurb, setup).toMatch(/^for (your computer: )?mac, windows (and|or) linux/);
+  }
+  expect(appFor(detect({})).system).toBe('');
+  expect(appFor(named('safari-ios')).blurb).toMatch(/^for your computer/);
+  // The app for Linux has no control desk, so it is not promised there.
+  expect(appFor(named('chrome-linux')).blurb).toMatch(/VJ control mode is on mac and windows only$/);
   expect(appFor(named('desktop-macos'))).toBeNull();
   expect(APP_PAGE).toMatch(/^https:\/\/github\.com\/1337raspberry\/pulsrweb\/releases\/latest$/);
 });

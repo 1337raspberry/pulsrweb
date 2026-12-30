@@ -29,6 +29,7 @@ const LETTERS = {
   b: ['previous file'],
   i: ['input'],
   w: ['splitclock'],
+  u: ['hide ui'],
 };
 
 // The digit keys are the first ten bank slots, the 0 key being the tenth.
@@ -71,7 +72,8 @@ export function arrowsOwned(target) {
 }
 
 // The letters that do not bring the status line back: trying looks one after another,
-// tapping, a drop, the splitclock and the bank's steps leave the picture clear.
+// tapping, a drop, the splitclock, the bank's steps and putting the controls away leave the
+// picture clear.
 export function QUIET_KEYS(takes) {
-  return takes ? 'rxzmhcklw[]' : 'rxzmhw[]';
+  return takes ? 'rxzmhcklwu[]' : 'rxzmhwu[]';
 }

@@ -17,12 +17,14 @@ test('every way of sharing says the picture is unused and nothing leaves the com
   expect(Object.keys(GUIDES)).toEqual(['tab', 'screen']);
   for (const [route, guide] of Object.entries(GUIDES)) {
     expect(guide.private, route).toMatch(/picture is never used, and nothing you share leaves your computer$/);
-    for (const key of ['play', 'other', 'lead', 'row', 'audio']) expect(guide[key], `${route} ${key}`).toEqual(expect.any(String));
+    for (const key of ['other', 'lead', 'row', 'audio']) expect(guide[key], `${route} ${key}`).toEqual(expect.any(String));
     expect(guide.steps.length, route).toBe(3);
   }
-  expect(GUIDES.screen.play).toMatch(/any app or player/);
-  // The last step, where the share is made, has the place the words go.
-  const last = page.slice(page.indexOf('id="step3"'));
+  // The music is to be on before the share is made.
+  expect(GUIDES.tab.lead).toMatch(/^put some music on in another tab/);
+  expect(GUIDES.screen.lead).toMatch(/^put some music on in any app or player/);
+  // The step where the share is made has the place the words go.
+  const last = page.slice(page.indexOf('id="step-guide"'));
   expect(last).toMatch(/id="sharenow"[^]*id="private"/);
 });
 
@@ -45,4 +47,11 @@ test('the cover links to the discord, in a tab of its own', () => {
   const link = page.match(/<a id="discord"[^>]*>/)?.[0];
   expect(link).toContain('href="https://discord.gg/s86nZtrm8p"');
   expect(link).toContain('target="_blank" rel="noopener"');
+});
+
+// The desk takes the window over, so wherever it is offered it says who it is for.
+test('the control desk says it is for experts wherever it is offered', () => {
+  for (const id of ['godesk', 'nodesk']) expect(page.match(new RegExp(`id="${id}"[^]*?<span>([^<]+)</span>`))?.[1], id).toMatch(/^experts only, really\. .*you want the one above/);
+  expect(page.match(/id="godesk"[^]*?<\/button>/)[0]).toMatch(/shift\+O brings you back/);
+  expect(page.match(/id="todesk"[^]*?<\/button>/)[0]).toMatch(/experts only, really/);
 });

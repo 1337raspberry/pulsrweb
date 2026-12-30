@@ -9,7 +9,7 @@
 // of its own. Now and then it is put together on a picture that draws in place of the ridge.
 import { LISTED } from './looks/manifest.js';
 import { PALETTES, findGradient, findPalette, isLight } from './palettes.js';
-import { OBJECTS, SCENE_LINES, SETTINGS, allowed, defaults, offered, shown } from './settings.js';
+import { OBJECTS, PRESET_GROUPS, SCENE_LINES, SETTINGS, allowed, defaults, offered, shown } from './settings.js';
 
 // What a roll sets, in the order to set it: the preset comes before what is changed from
 // it, the scene before what it limits, a palette before its colours, and the objects last.
@@ -78,6 +78,13 @@ const WHOLE_SCENIC = WHOLE.filter((name) => !isFlat(name));
 // may itself be `flat`.
 const WHOLE_SCENELESS = WHOLE_FLAT.filter((name) => sceneOf(name).name === NO_SCENE);
 const FILTERED = 0.5;
+
+// A preset at random that is not `on`, the one that is on: any of those listed, or with `flat`
+// any that keeps out of the scenes.
+export function anyPreset(on, { random = Math.random, flat = false } = {}) {
+  const from = PRESET_GROUPS.flatMap((group) => group.choices).filter((name) => name !== on && (!flat || sceneOf(name).name === NO_SCENE));
+  return from[Math.floor(random() * from.length)];
+}
 
 // The presets whose shape draws in place of the ridge, and the share of wild rolls put together
 // on one of them: about as often as a plain roll lands on one. Such a shape is offered only in

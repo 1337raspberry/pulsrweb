@@ -93,6 +93,7 @@ the desktop app can send its picture straight into resolume, OBS, madmapper or w
 | `W` | splitclock on and off: random looks share the screen round a clock |
 | `M` | tap the tempo; with shift, back to the beat in the music |
 | `H` | sets off a drop now, as if the bass had just come in |
+| `U` | hides everything over the picture, and brings it back as it was |
 | `F` | full screen |
 | `shift + F` | clear screen; esc leaves |
 | `P` | the options |

@@ -4,7 +4,8 @@
 // a light running round its edge. A look can be kept from here: it goes into the bank's
 // first empty slot, so the number keys, pads and auto mode have it too. The bank's own
 // looks are the first row, under any presets that are new. The sheet is built the first time
-// it is opened, and each picture is fetched as it comes into sight.
+// it is opened, and each picture is fetched as it comes into sight. On the way in it asks for a
+// first look, over the middle of the page, with a button that picks one at random.
 import { NEW_LABEL, PRESET_GROUPS, PRESET_KINDS, SETTINGS, defaults, readLook } from '../settings.js';
 import { findGradient, findPalette } from '../palettes.js';
 
@@ -50,8 +51,9 @@ export function heldIn(kept) {
 
 // `parent` is what the sheet goes into. `onPick(name)` puts a preset on and `onSlot(n)` a
 // slot of the bank; `onKeep(name)` keeps a preset in the bank and `onEmpty(n)` empties a
-// slot; `onShow(open)`, if given, is told as the sheet opens and closes.
-export function createLooks({ parent = document.body, onPick, onSlot, onKeep, onEmpty, onShow = () => {} }) {
+// slot; `onShow(open)`, if given, is told as the sheet opens and closes. `onRandom()`, given where
+// the sheet can ask for a first look, is what its random button does.
+export function createLooks({ parent = document.body, onPick, onSlot, onKeep, onEmpty, onRandom = null, onShow = () => {} }) {
   const sheet = make('section', { id: 'looks', hidden: true });
   sheet.setAttribute('aria-label', 'looks');
   parent.append(sheet);
@@ -66,6 +68,8 @@ export function createLooks({ parent = document.body, onPick, onSlot, onKeep, on
   let kinds = null;
   let shelf = null;
   let nothing = null;
+  let close = null;
+  let random = null;
   let sections = [];
   const cards = new Map();
 
@@ -76,7 +80,7 @@ export function createLooks({ parent = document.body, onPick, onSlot, onKeep, on
       shelf.scrollTop = 0;
       sift();
     });
-    const close = make('button', { className: 'link', textContent: 'close' });
+    close = make('button', { className: 'link', textContent: 'close' });
     close.addEventListener('click', hide);
     kinds = make('nav');
     kinds.setAttribute('aria-label', 'kinds');
@@ -107,7 +111,13 @@ export function createLooks({ parent = document.body, onPick, onSlot, onKeep, on
     }
     kinds.append(...sections.map(({ way }) => way));
     shelf.append(...sections.map(({ section }) => section), nothing);
-    sheet.append(make('header', {}, make('div', { className: 'top' }, find, close), kinds), shelf);
+    const header = make('header', {}, make('div', { className: 'top' }, find, close), kinds);
+    if (onRandom) {
+      random = make('button', { className: 'cta', textContent: 'random' });
+      random.addEventListener('click', () => onRandom());
+      header.prepend(make('div', { className: 'ask' }, make('h2', { textContent: 'pick a look' }), random));
+    }
+    sheet.append(header, shelf);
     layKept();
     showMarks();
   }
@@ -138,7 +148,7 @@ export function createLooks({ parent = document.body, onPick, onSlot, onKeep, on
 
   // The bank's row, made again whenever the bank changes.
   function layKept() {
-    const { grid } = sectionOf(KEPT);
+    const { grid, section, way } = sectionOf(KEPT);
     // The slot each preset is kept in as it comes, the lowest where there are several.
     const at = new Map();
     const made = slots.flatMap((kept, i) => {
@@ -154,6 +164,7 @@ export function createLooks({ parent = document.body, onPick, onSlot, onKeep, on
       return [element];
     });
     grid.replaceChildren(...(made.length ? made : [make('p', { textContent: 'nothing yet. keep on a picture puts it in the bank' })]));
+    for (const part of [section, way]) part.classList.toggle('empty', made.length === 0);
     for (const [name, { element, corner }] of cards) {
       const n = at.get(name);
       if (n) element.dataset.kept = n;
@@ -252,11 +263,20 @@ export function createLooks({ parent = document.body, onPick, onSlot, onKeep, on
     event.stopPropagation();
   });
 
-  function show() {
+  // With `first` the sheet asks for the look to start with.
+  function show(first = false) {
     if (!shelf) build();
     if (!sheet.hidden) return;
+    sheet.classList.toggle('first', first);
+    close.textContent = first ? 'skip' : 'close';
     sheet.hidden = false;
     onShow(true);
+    if (first) {
+      shelf.scrollTop = 0;
+      random.focus({ preventScroll: true });
+      mark();
+      return;
+    }
     // Opened on the look that is on.
     const put = cards.get(on)?.put;
     if (put?.offsetParent) {
@@ -274,8 +294,20 @@ export function createLooks({ parent = document.body, onPick, onSlot, onKeep, on
   }
 
   return {
-    show,
+    show: () => show(),
+    // Asks for the look to start with.
+    choose: () => show(true),
     hide,
+    get isOpen() {
+      return !sheet.hidden;
+    },
+    // Brings the preset `name` into sight, whatever the find box was asking for.
+    goTo(name) {
+      if (!shelf) return;
+      find.value = '';
+      sift();
+      cards.get(name)?.element.scrollIntoView({ block: 'center' });
+    },
     toggle: () => (sheet.hidden ? show() : hide()),
     // The preset that is on.
     showPreset(name) {

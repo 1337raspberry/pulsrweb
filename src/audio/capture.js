@@ -61,6 +61,8 @@ const inputOptions = (deviceId) => ({
 const UNASKED_WAIT_MS = 250;
 // Going back within this long of a file's start goes to the file before; later, to its start.
 const RESTART_AFTER_SEC = 3;
+// How long a click is given to start a sound the browser holds back, in ms.
+const WAKE_WAIT_MS = 400;
 // A file that starts playing this close to its beginning counts as setting off from it.
 const FROM_START_SEC = 0.1;
 // An analyser that stops is replaced. One that stops more than this many times, each
@@ -493,11 +495,17 @@ export function createCapture({ onFrames, onEnded, onTrack = () => {}, onPlaybac
     player.element.currentTime = Math.min(Math.max(seconds, 0), now.duration);
   }
 
-  // Called from a click: lets the sound run where the browser was holding it back.
+  // Called from a click: lets the sound run where the browser was holding it back. Says whether
+  // it is still held. Both are asked for at once, as each has to come within the click, and
+  // neither is waited for alone, as a context that may not start yet never answers.
   async function wake() {
-    if (!context) return;
-    if (context.state !== 'running') await context.resume();
-    if (kind === 'files' && player.element.paused) await play();
+    if (!context || kind === 'none') return false;
+    const held = () => kind !== 'none' && (context.state !== 'running' || (kind === 'files' && player.element.paused));
+    const asked = [];
+    if (context.state !== 'running') asked.push(context.resume());
+    if (kind === 'files' && player.element.paused) asked.push(play());
+    await Promise.race([Promise.allSettled(asked), new Promise((done) => setTimeout(done, WAKE_WAIT_MS))]);
+    return held();
   }
 
   async function testSignal() {

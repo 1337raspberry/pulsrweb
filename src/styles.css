@@ -55,42 +55,55 @@ body[data-view="live"]:not(.handled) #tips { opacity: 0.55; transition: opacity 
   background: color-mix(in srgb, var(--background) 88%, transparent);
   font: 300 17px/1.5 var(--sans); color: var(--c1); animation: appear 0.35s both;
 }
-#card { width: min(45rem, 100%); text-align: center; }
-#card h2 { margin: 0 0 0.35em; font-size: clamp(3.5rem, 11vw, 6rem); font-weight: 300; line-height: 0.9; }
-#lede { max-width: 26em; margin: 0 auto; text-wrap: balance; }
-#notice { margin: 1.6em auto 0; max-width: 28em; padding: 0.6em 0.9em; border: 1px solid currentColor; font-size: 0.9em; }
+#card { width: min(34rem, 100%); }
+#card h2 { margin: 0 0 0.75em; font-size: clamp(1.9rem, 5.5vw, 3rem); font-weight: 300; line-height: 1.05; text-wrap: balance; }
+#about { text-align: center; }
+#about h2 { margin-bottom: 0.35em; font-size: clamp(3.5rem, 11vw, 6rem); line-height: 0.9; }
+#notice { margin: 0 0 1.8em; padding: 0.6em 0.9em; border: 1px solid currentColor; font-size: 0.9em; }
+#about:not([hidden]) + #notice { margin: 1.6em auto 0; max-width: 28em; text-align: center; }
 #back { position: absolute; top: 20px; left: 24px; font-size: 0.9em; }
-.step { margin-top: 2.2em; animation: arrive 0.6s both; }
-.step > p { max-width: 24em; margin: 0 auto; text-wrap: balance; }
-.step > p + .cta { margin-top: 1.4em; }
-/* Beside a step's main words: the other way in, and what happens to what is shared. */
-.step > .aside { margin-top: 1.6em; max-width: 27em; font-size: 0.9em; }
-.step > .private { margin-top: 1.4em; max-width: 30em; font-size: 0.82em; opacity: 0.7; }
+.step { animation: arrive 0.45s both; }
 
-/* The first step: which setup the page is on, then the ways in that work there, side by
-   side. Each is a button with its name and, under it, a word on what it does; the first
-   is the one to lead with and is filled in. */
-#you { max-width: 30em; }
-#you b { font-weight: 500; }
-#ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.9rem; margin-top: 1.5em; }
+/* The answers to a question, one under another. Each is a button with its name and, under it,
+   a word on what happens; the first is the one to lead with and is filled in. */
+.ways { display: flex; flex-direction: column; gap: 0.6rem; }
 .way {
-  position: relative; overflow: hidden; flex: 0 1 13.8rem; display: flex; flex-direction: column; gap: 0.55em;
-  padding: 1.05em 1em 1.15em; border: 1px solid color-mix(in srgb, var(--c1) 45%, transparent);
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 0.2em; width: 100%; text-align: left;
+  padding: 0.8em 1.05em 0.85em; border: 1px solid color-mix(in srgb, var(--c1) 45%, transparent);
   background: color-mix(in srgb, var(--background) 70%, transparent); transition: transform 0.15s, background 0.15s, color 0.15s;
 }
 .way b { font-size: 1.12em; font-weight: 400; line-height: 1.25; text-wrap: balance; }
-.way span { font-size: 0.78em; line-height: 1.4; opacity: 0.75; text-wrap: balance; }
+.way b svg { width: 1.2em; height: 1.2em; margin-right: 0.5em; vertical-align: -0.24em; fill: currentColor; }
+.way span { font-size: 0.8em; line-height: 1.4; opacity: 0.75; }
 .way.main { background: var(--c1); color: var(--background); border-color: var(--c1); animation: glow 2.6s ease-in-out infinite; }
 .way.main span { opacity: 0.8; }
-.way:hover:not(:disabled), .way:focus-visible {
-  background: var(--c1); color: var(--background); transform: scale(1.03); outline: 1px solid var(--c1); outline-offset: 4px;
+/* The one under the pointer is lit, not filled in, so that it is not taken for the one to lead with. */
+@media (hover: hover) {
+  :is(button, a).way:hover:not(:disabled) { border-color: var(--c1); transform: scale(1.015); }
+  :is(button, a).way:not(.main):hover:not(:disabled) { background: color-mix(in srgb, var(--c1) 18%, var(--background)); }
 }
-.way:active:not(:disabled) { transform: scale(0.98); }
+:is(button, a).way:focus-visible { outline: 1px solid var(--c1); outline-offset: 4px; }
+button.way:active:not(:disabled) { transform: scale(0.99); }
 .way:disabled { opacity: 0.45; cursor: default; }
-@media (max-width: 520px) { .way { flex-basis: 100%; } }
-/* The desktop app, under the ways in: a link in their dress, as wide as two of them. */
 a.way { color: inherit; text-decoration: none; }
-#getapp { width: min(28.5rem, 100%); margin: 0.9rem auto 0; }
+/* One that few are after: smaller, and never taken for the one to lead with. */
+.way.lesser { padding-block: 0.6em 0.65em; border-color: color-mix(in srgb, var(--c1) 28%, transparent); }
+.way.lesser b { font-size: 1em; }
+/* An answer that cannot work here: not a button, its name faded and its reason not. */
+.way.off { padding-block: 0.6em 0.65em; border-style: dashed; border-color: color-mix(in srgb, var(--c1) 28%, transparent); background: none; }
+.way.off b { font-size: 1em; opacity: 0.45; }
+.way.off span { opacity: 0.8; }
+#cannot { margin-top: 1.7em; }
+#cannot-who { margin-bottom: 0.7em; font-size: 0.9em; }
+#copylink { margin-top: 1em; font-size: 0.9em; }
+.foot { margin-top: 2.2em; font-size: 0.82em; opacity: 0.6; }
+
+/* The guide to the browser's own picker. */
+#step-guide { text-align: center; }
+#step-guide > p { max-width: 27em; margin: 0 auto; text-wrap: balance; }
+#step-guide > .aside { margin-top: 1.6em; font-size: 0.9em; }
+#step-guide > .private { margin-top: 1.4em; max-width: 30em; font-size: 0.82em; opacity: 0.7; }
+
 /* The cover's top right corner: small ways to the rest of pulsr, one under another, gone
    once anything else is up. */
 #corner {
@@ -105,6 +118,7 @@ body:not([data-view="cover"]) #corner { opacity: 0; visibility: hidden; transiti
 /* In the desktop app, a box into output mode, with its key. */
 #todesk { padding: 7px 12px; background: var(--background); border: 1px solid var(--c1); }
 #todesk b { font-weight: 400; margin-left: 1ch; opacity: 0.6; }
+#todesk small { display: block; font-size: 0.85em; opacity: 0.8; }
 #discord { display: flex; align-items: center; gap: 0.6em; color: inherit; text-decoration: none; }
 #discord svg { flex: none; width: 1.35em; height: 1.35em; fill: currentColor; }
 #discord:is(:hover, :focus-visible) .link { background: var(--c1); color: var(--background); }
@@ -186,7 +200,6 @@ body.dropping::after {
   font-size: 1.6em; letter-spacing: 0.3em; color: var(--c1);
   border: 1px dashed var(--c1); background: color-mix(in srgb, var(--background) 82%, transparent);
 }
-#terminal { margin-top: 2.6em; font-size: 0.82em; opacity: 0.6; }
 a.link { color: inherit; }
 .link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .link:hover, .link:focus-visible, a.link:hover, a.link:focus-visible { background: var(--c1); color: var(--background); outline: none; }
@@ -233,6 +246,13 @@ body.resting[data-view="live"] #status:not(.hold) { opacity: 0; pointer-events: 
 body.clearing { cursor: none; }
 body.clearing :is(#status, #tips, #controls, #help, #panel, #inputs, #list, #looks) { display: none !important; }
 body.clearing.dropping::after { content: none; }
+/* The controls out of the way: whatever is over the picture is out of sight and otherwise left as
+   it is, so that it comes back the same. It is `visibility`, as a sheet that is not laid out
+   forgets how far down it was. */
+body.bare :is(#status, #tips, #controls, #help, #panel, #inputs, #list, #looks, #safe), body.bare :is(#controls, #panel, #list, #looks) * { visibility: hidden !important; pointer-events: none !important; }
+body.bare.resting { cursor: none; }
+/* The first pick of a look has the page to itself. */
+body.choosing :is(#status, #tips, #controls, #help, #panel, #inputs, #list, #safe) { display: none !important; }
 /* Portrait: the picture is a phone video's shape, as large as fits the window, and the
    parts a video app covers are shaded over it while a look is being found. */
 body.portrait { --frame-h: min(100vh, calc(100vw * 16 / 9)); }

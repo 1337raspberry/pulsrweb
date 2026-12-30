@@ -5,7 +5,7 @@ import { createCapture } from './audio/capture.js';
 import { dropped, picked, title } from './audio/files.js';
 import { better, currentOf, isLoopback, plain } from './audio/inputs.js';
 import { createDemo } from './audio/demo-source.js';
-import { appFor, detect, named, offerFor } from './ways.js';
+import { appFor, deskFor, detect, named, sourcesFor } from './ways.js';
 import { createControls } from './ui/controls.js';
 import { createStage } from './scene/stage.js';
 import { createPace } from './scene/pace.js';
@@ -14,7 +14,7 @@ import { filterContext, lensOf, lightOf, meshValues, ridgeLook, rigLayout } from
 import { createRidgeMesh, WIDTH as ROW_WIDTH } from './scene/ridge-mesh.js';
 import { LAYOUTS, OBJECTS, PRESET_COLOURS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse, offered, readLook, resettled, writeLook } from './settings.js';
 import { findPalette, findGradient } from './palettes.js';
-import { LOCKS, ROLLED, ROLLED_WILD, lockedNames, roll, rollView } from './roll.js';
+import { LOCKS, ROLLED, ROLLED_WILD, anyPreset, lockedNames, roll, rollView } from './roll.js';
 import { createBank, readBank, writeBank } from './bank.js';
 import { createPrefs } from './prefs.js';
 import { createAuto, readAuto } from './auto.js';
@@ -64,6 +64,11 @@ const FETCH_AGAIN_MS = 5000;
 // How long the page has been drawing before the entries it has not needed yet start to be
 // fetched in the background, in ms.
 const FETCH_REST_AFTER_MS = 1500;
+// How far a finger may move, in pixels, and how long it may stay down, in ms, and still tap.
+const TAP_REACH_PX = 10;
+const TAP_MS = 500;
+// What a browser may take for the click it wants before it lets sound play.
+const WAKING = ['pointerdown', 'pointerup', 'click', 'keydown'];
 // How far an arrow key moves through a file.
 const SEEK_STEP_SEC = 10;
 // World height the cover allows for peaks above its back row, for the poster's shape.
@@ -77,8 +82,8 @@ const query = new URLSearchParams(location.search);
 // as another setup sees it.
 const seenAs = named(query.get('as'));
 const where = seenAs ?? detect(navigator);
-const offer = offerFor(where, { displayMedia: !!seenAs || !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) });
-const canShare = offer.ways.includes('tab');
+const sources = sourcesFor(where, { displayMedia: !!seenAs || !!navigator.mediaDevices?.getDisplayMedia, inputs: !!seenAs || !!navigator.mediaDevices?.getUserMedia });
+const canShare = sources.some(({ name, ok }) => name === 'tab' && ok);
 // The desktop app's side of the page, where there is one: it listens on the network.
 const desktop = window.pulsrDesktop ?? null;
 // Whether this is the desktop app's hidden output page, whose picture goes to other software.
@@ -139,6 +144,9 @@ let refill = false;
 const link = decode(location.hash.slice(1));
 // A view from the link, waiting for the music to start: the cover has its own.
 let linkView = link.view;
+// Whether a link has brought a look: anything more than colours.
+const hasLook = (given) => Boolean(given.view) || Object.keys(given.values).some((name) => !['palette', 'colours'].includes(name));
+let linked = hasLook(link);
 // The output page's options are the desk, which is always open.
 let optionsOpen = OUTPUT;
 // The status line's buttons for `pause` and for looks that change by themselves, which
@@ -151,6 +159,14 @@ let autoKey = null;
 let onboarded = OUTPUT;
 // Set once a sound has started.
 let heardOnce = false;
+// Set while the visitor is asked for the look to start with, and while that waits for the graphics.
+let choosing = false;
+let chooseDue = false;
+// Which answer of the introduction's an input was opened for: 'app', 'mic' or 'line', and ''
+// where it was opened some other way.
+let heardFrom = '';
+// The input picked for a line in, by its id, for starting on it again.
+let lineInput = null;
 // What the start button starts: the last kind of source that worked.
 let startRoute = canShare ? 'tab' : 'mic';
 // Set while a start is waiting on the browser, so a second one cannot begin.
@@ -225,15 +241,22 @@ const capture = createCapture({
 const making = OUTPUT ? (given) => createRemoteControls({ publisher, ...given }) : createControls;
 const { status, intro, inputs, transport, diagnostics, list, looks, picker, page, makePanel } = making({
   where,
-  offer,
+  sources,
+  desk: deskFor(where, !!desktop?.outputOffered),
   app: appFor(where),
   desktop: !!desktop,
   version: __PULSR_VERSION__,
   on: {
     intro: {
       // Files are picked first; the pick is what starts them.
-      onStart: (route) => (route === 'files' ? openPicker() : begin(route)),
-      onClose: () => toCover(),
+      onStart(route, source) {
+        heardFrom = route === 'mic' ? source : '';
+        if (route === 'files') openPicker();
+        else begin(route);
+      },
+      onDesk: () => switchMode('output'),
+      onInput: (input) => takeInput(input),
+      onStep: (step) => toStep(step),
     },
     status: { onToggle: () => startOrStop() },
     inputs: { onPick: (input) => switchTo(input) },
@@ -251,7 +274,12 @@ const { status, intro, inputs, transport, diagnostics, list, looks, picker, page
       onSlot: (n) => pick({ slot: n }),
       onKeep: keepPreset,
       onEmpty: removeSlot,
+      onRandom: pickAny,
       onShow(open) {
+        if (!open) {
+          choosing = false;
+          page.flag('choosing', false);
+        }
         if (open) {
           list.hide();
           panel?.pickPresets();
@@ -286,6 +314,7 @@ function setView(view) {
     setOptions(false);
     looks.hide();
     switchClear(false);
+    hideUi(false);
   }
   // A picture blacked out or held belongs to the music it was held over, except on the
   // output page, where only the performer lifts it.
@@ -314,7 +343,17 @@ function toCover() {
     return;
   }
   setView('cover');
+  intro.leave();
   if (stage) stage.showCover(TO_COVER_SECONDS);
+}
+
+// The visitor has gone back or forward to a step of the introduction, or with null to the
+// cover. Past the way in there are none to go to. An input opened to be picked from is let go.
+function toStep(step) {
+  if (undrawable || !['cover', 'intro'].includes(page.view())) return;
+  if (capture.kind !== 'none') capture.stop();
+  if (step) openIntro({ at: step });
+  else toCover();
 }
 
 // The line that says nothing can be drawn, once that is so. From then on the page starts
@@ -350,14 +389,49 @@ function toLive(route) {
   if (OUTPUT && !heardOnce && stage) stage.setDrift(values.drift);
   heardOnce = true;
   if (resumed) return;
+  intro.leave();
+  const chosen = route === 'test' || lookChosen();
   if (stage) stage.goLive({ view: linkView ?? presetView(), drift: values.drift, delayMs: DRIFT_AFTER_MS });
   linkView = null;
+  if (!chosen) chooseLook();
+}
+
+// Whether the visitor has a look already: one from a link, or one put together on the cover.
+// Its colours alone are not one, as most looks take whichever are on.
+function lookChosen() {
+  if (linked) return true;
+  const own = defaults();
+  return SETTINGS.some((s) => (s.name === 'preset' || !COLOUR.has(s.name)) && !s.sticky && s.name !== 'drift' && values[s.name] !== own[s.name]);
+}
+
+// Asks for the look to start with, over the ridge already moving to the sound. Where the sound
+// beat the graphics it waits for them, as a look can only be put on once they are up.
+function chooseLook() {
+  chooseDue = !stage || !panel;
+  if (chooseDue) return;
+  choosing = true;
+  looks.choose();
+  page.flag('choosing', true);
+}
+
+// The look has been picked, or the question put aside.
+function doneChoosing() {
+  chooseDue = false;
+  if (choosing) looks.hide();
+}
+
+// The random button: a preset at random, lit where it is on the sheet while it is made.
+function pickAny() {
+  const name = anyPreset(wanted?.preset ?? values.preset, { flat });
+  pick({ preset: name });
+  if (choosing) looks.goTo(name);
 }
 
 // The ridge stays up, silent, with the status line offering a start. `notice` is a line
 // about a start that just went wrong.
 function toStopped(notice = '') {
   setView('stopped');
+  doneChoosing();
   // The nudge is for the first time sound plays; from here on the status line shows.
   page.flag('handled', true);
   // Files that are still in line carry on from where they stopped; with none left, the
@@ -402,7 +476,7 @@ function startOrStop() {
   if (view === 'live') end();
   else if (view !== 'stopped' && view !== 'waiting') return;
   else if (startRoute === 'files' && capture.queued === 0) openPicker();
-  else begin(startRoute);
+  else begin(startRoute, startRoute === 'mic' && heardFrom === 'line' && lineInput ? lineInput : undefined);
 }
 
 function setOptions(open) {
@@ -468,6 +542,8 @@ async function begin(route, payload) {
   // already said why.
   if (result.ok && capture.kind === 'none') return;
   if (result.ok) {
+    // A line in is one of several inputs as often as not, and which is only known now.
+    if (asked && route === 'mic' && heardFrom === 'line' && !payload && (await askWhichInput())) return;
     toLive(route);
     if (result.waiting) awaitClick();
     if (route === 'mic') offerInputs().then(showInputs);
@@ -475,11 +551,49 @@ async function begin(route, payload) {
   }
   // Past the way in, a start that fails is explained in the status line.
   if (onboarded) {
+    // An input that has gone is not asked for again.
+    if (route === 'mic') lineInput = null;
     toStopped(intro.explain(route, result));
     return;
   }
   if (route === 'tab' || route === 'screen') intro.showGuide(route);
-  openIntro({ notice: intro.explain(route, result), at: route === 'tab' || route === 'screen' ? 3 : undefined });
+  openIntro({ notice: intro.explain(route, result), at: route === 'tab' || route === 'screen' ? 'guide' : 'where' });
+}
+
+// Asks which input the line in is, with the one the browser opened already heard. Says whether
+// there was anything to ask, and is done with the start where the sound has gone meanwhile.
+async function askWhichInput() {
+  const list = await capture.inputs();
+  if (capture.kind !== 'microphone') return true;
+  const current = currentOf(list, capture.inputId, capture.label)?.id;
+  if (list.length <= 1) {
+    lineInput = current ?? null;
+    return false;
+  }
+  setView('intro');
+  intro.askInput(list, current);
+  return true;
+}
+
+// Goes on with the input picked for the line in.
+async function takeInput(input) {
+  if (starting || capture.kind !== 'microphone') return;
+  if (input.id !== capture.inputId && input.label !== plain(capture.label)) {
+    starting = true;
+    setView('asking');
+    intro.setBusy(true);
+    const result = await capture.switchInput(input.id);
+    starting = false;
+    if (!result.ok) {
+      if (capture.kind !== 'microphone') return;
+      const list = await capture.inputs();
+      setView('intro');
+      intro.askInput(list, currentOf(list, capture.inputId, capture.label)?.id, `“${input.label}” was not allowed, or is not there any more.`);
+      return;
+    }
+  }
+  lineInput = input.id;
+  toLive('mic');
 }
 
 // `notice` is a line about why the sound stopped, where it stopped by itself.
@@ -489,7 +603,9 @@ function end(notice = '') {
   // A stop counts as silence at once, so a ridge that pauses keeps its last picture.
   heardAt = -Infinity;
   if (onboarded) toStopped(notice);
-  else if (notice) openIntro({ notice });
+  else if (notice) openIntro({ notice, at: 'where' });
+  // An input that stops while it is being picked from.
+  else if (heardFrom === 'line' && page.view() !== 'cover') openIntro({ notice: 'That input stopped.', at: 'where' });
   else toCover();
 }
 
@@ -507,26 +623,36 @@ function playFiles(list) {
   }
   const notice = intro.explain('files', { why: 'nofiles' });
   if (onStage()) status.hint(notice);
-  else openIntro({ notice });
+  else openIntro({ notice, at: 'where' });
 }
 
 // A browser holds sound back until the page has been clicked, which a file dropped from
 // another window is not. The next click or key lets it play.
 function awaitClick() {
   status.hint('Click anywhere to start the music');
-  const wake = () => {
-    window.removeEventListener('pointerdown', wake);
-    window.removeEventListener('keydown', wake);
+  // A finger counts as a click only as it is lifted, a mouse as it goes down, so each is tried
+  // until the sound runs.
+  const wake = async () => {
+    try {
+      if (await capture.wake()) return;
+    } catch (error) {
+      log(`wake failed: ${error.name}: ${error.message}`);
+      return;
+    }
+    if (!waking) return;
+    waking = false;
+    for (const type of WAKING) window.removeEventListener(type, wake, true);
     status.hint('');
-    capture.wake().catch((error) => log(`wake failed: ${error.name}: ${error.message}`));
   };
-  window.addEventListener('pointerdown', wake);
-  window.addEventListener('keydown', wake);
+  let waking = true;
+  for (const type of WAKING) window.addEventListener(type, wake, true);
 }
 
 // Once an input is in use the browser names the others. Where one of them is the
-// computer's own sound and a microphone was opened, it moves there, or says how to.
+// computer's own sound and a microphone was opened, it moves there, or says how to, unless
+// the visitor has said that a microphone or a line in is what they want.
 async function offerInputs() {
+  if (heardFrom === 'mic' || heardFrom === 'line') return;
   const list = await capture.inputs();
   if (capture.kind !== 'microphone' || isLoopback(capture.label)) return;
   const target = moved ? null : better(list, capture.label);
@@ -545,6 +671,7 @@ async function switchTo(input) {
   const result = await capture.switchInput(input.id);
   if (page.view() !== 'live') return;
   stats.quietSince = null;
+  if (result.ok && heardFrom === 'line') lineInput = input.id;
   status.hint(result.ok ? '' : `“${input.label}” was not allowed, so nothing changed`);
   status.say(listening('mic'));
   showInputs();
@@ -1235,6 +1362,8 @@ function putPicked({ preset, slot, changed = [] }) {
     autoTimer.reset();
   }
   for (const [name, value] of changed) set(name, value);
+  // A slot with no look to put on answers nothing.
+  if (!slot || slotOn === slot) doneChoosing();
 }
 
 // Once a frame: makes the look that is wanted, and puts it on when it is ready.
@@ -1407,6 +1536,7 @@ function putRoll(given = null) {
 function rollLook() {
   if (splitclock?.isOn()) splitclock.reroll();
   else putRoll();
+  doneChoosing();
 }
 
 // Back to every setting and the view as the last roll found them.
@@ -1717,6 +1847,7 @@ async function stayAwake(on) {
 function switchClear(on = !clearing) {
   if (OUTPUT) return;
   if (on === clearing || (on && !onStage())) return;
+  if (on) hideUi(false);
   clearing = on;
   page.flag('clearing', on);
   stayAwake(on);
@@ -1746,6 +1877,44 @@ document.addEventListener('fullscreenchange', () => {
 // A screen's hold is dropped while the page is out of sight, and taken up again after.
 document.addEventListener('visibilitychange', () => {
   if (clearing && document.visibilityState === 'visible') stayAwake(true);
+});
+
+// ---- the controls out of the way ------------------------------------------------------
+
+// Everything over the picture is put out of sight as it is, open panels and all, and comes back
+// the same: a quicker thing than clear screen, which closes them and fills the screen.
+let bare = false;
+// The first pick of a look and clear screen say for themselves what is over the picture.
+function hideUi(on = !bare) {
+  if (OUTPUT || on === bare || (on && (clearing || choosing || !onStage()))) return;
+  bare = on;
+  page.flag('bare', on);
+  if (on) {
+    // The keys go to the window, not to something out of sight.
+    if (document.activeElement !== document.body) document.activeElement?.blur();
+    return;
+  }
+  if (!onStage()) return;
+  page.flag('handled', true);
+  status.stir();
+}
+
+// While they are out of sight, a key for something over the picture brings them all back with
+// that in place, and never closes what was open underneath. Says whether that was all it did.
+function bringBack(key) {
+  if (key === 'i' && (page.view() !== 'live' || capture.kind !== 'microphone')) return false;
+  hideUi(false);
+  return { p: optionsOpen, e: looks.isOpen, d: diagnostics.isOpen, i: inputs.isOpen }[key];
+}
+
+// A phone has no key to bring them back with, so there a tap on the picture does.
+let tapAt = null;
+canvas.addEventListener('pointerdown', (event) => {
+  tapAt = bare && event.isPrimary && event.pointerType === 'touch' ? { x: event.clientX, y: event.clientY, since: event.timeStamp } : null;
+});
+window.addEventListener('pointerup', (event) => {
+  if (tapAt && event.isPrimary && Math.hypot(event.clientX - tapAt.x, event.clientY - tapAt.y) < TAP_REACH_PX && event.timeStamp - tapAt.since < TAP_MS) hideUi(false);
+  tapAt = null;
 });
 
 // ---- portrait and takes --------------------------------------------------------------
@@ -2282,10 +2451,10 @@ function frame(stamp) {
   const sounding = made ? !held : !idle && stamp - heardAt <= PAUSE_AFTER_MS;
   const dt = shared.update(ridge, seconds, sounding);
   // Behind the splitclock the look that is on is not shown, and is not changed by itself. Nor
-  // is it while a look picked by hand is being made.
+  // is it while a look picked by hand is being made, or the first is being picked.
   if (wanted) {
     // Its turn starts once it is on.
-  } else if (auto.mode !== 'off' && !splitclock.isOn() && autoCountsIn({ output: OUTPUT, view: page.view() })) {
+  } else if (auto.mode !== 'off' && !splitclock.isOn() && !choosing && autoCountsIn({ output: OUTPUT, view: page.view() })) {
     // A change that is due waits for the look being made for it.
     if (autoTimer.tick({ ...auto, dt, beats: shared.signals.beats.value, heard: sounding, ready: !ahead || !ahead.busy })) autoStep();
     else if (!ahead && !preparing && autoTimer.soon(auto)) planAhead();
@@ -2475,6 +2644,7 @@ if (Object.keys(link.values).length === 0 && !link.view) set('drift', true);
 keepBrought();
 // A link pasted into this tab changes only the fragment, which does not reload the page.
 window.addEventListener('hashchange', () => {
+  linked ||= hasLook(decode(location.hash.slice(1)));
   openLook(decode(location.hash.slice(1)), STICKY);
 });
 if (OUTPUT) toWaiting();
@@ -2483,14 +2653,19 @@ else if (PLAYING) {
   // stopped and ready where there was none to carry (files are picked again).
   toStopped();
   beginCarried();
-} else toCover();
+} else {
+  // Loaded again part of the way in, it opens there.
+  const left = intro.left();
+  if (left) openIntro({ at: left });
+  else toCover();
+}
 diagnostics.toggle(query.has('debug'));
 
 const supported = navigator.mediaDevices ? navigator.mediaDevices.getSupportedConstraints() : {};
 log(navigator.userAgent);
 log(
   `secure context: ${window.isSecureContext}, getDisplayMedia: ${!!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)}, ` +
-    `CaptureController: ${'CaptureController' in window}, seen as: ${where.browser || '?'} on ${where.system || '?'}, offered: ${offer.ways.join(', ')}`,
+    `CaptureController: ${'CaptureController' in window}, seen as: ${where.browser || '?'} on ${where.system || '?'}, offered: ${sources.filter(({ ok }) => ok).map(({ name }) => name).join(', ')}`,
 );
 log(
   `constraints known: ${['displaySurface', 'suppressLocalAudioPlayback', 'restrictOwnAudio']
@@ -2592,6 +2767,7 @@ function start() {
   status.addKey('e', 'looks', toggleLooks).tip('a picture of every look, to pick from');
   status.addKey('v', 'reset view', () => toFront());
   status.addKey('f', 'full screen', fullScreen);
+  status.addKey('u', 'hide', () => hideUi()).tip(where.mobile ? 'hides all of this. a tap on the picture brings it back' : 'hides all of this, and U brings it back');
   pauseKey = status.addKey('q', 'pause on silence', togglePause);
   pauseKey.press(values.pause);
   autoKey = status.addKey('a', 'auto', () => switchAuto());
@@ -2622,6 +2798,8 @@ function start() {
   desktop?.onNotice?.((text) => status.hint(text));
   if (OUTPUT) linkDesk(opening);
 
+  if (chooseDue) chooseLook();
+
   // A hook for checking the page from a console.
   window.pulsr = { ring, ridge, stats, stage, splitclock, pace, surroundings, meshlets, world, surface, ripples, things, mesh, shared, values, set, panel, sheetView, lookAhead: () => ahead, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
 }
@@ -2649,6 +2827,7 @@ function listenForKeys() {
     looks: toggleLooks,
     'full screen': fullScreen,
     clear: switchClear,
+    'hide ui': () => hideUi(),
     auto: switchAuto,
     blackout: switchBlackout,
     freeze: switchFreeze,
@@ -2707,7 +2886,11 @@ function listenForKeys() {
     const banking = arrowKey && !vertical && action !== null;
     const slot = action?.startsWith('slot:') || action?.startsWith('keep:');
     if (!stepping && !banking && !slot && !QUIET_KEYS(TAKES, INSPECT).includes(key)) status.stir();
-    if (event.key === 'Escape' && page.view() === 'intro') toCover();
+    if (event.key === 'Escape' && page.view() === 'intro') intro.back();
+    if (event.key === 'Escape' && bare) {
+      hideUi(false);
+      return;
+    }
     if (event.key === 'Escape') switchClear(false);
     if (event.key === 'Escape') {
       list.hide();
@@ -2715,9 +2898,12 @@ function listenForKeys() {
     }
     // While clearing, the keys that would put something over the picture do nothing.
     if (clearing && 'pdioe'.includes(key)) return;
+    if (bare && !event.shiftKey && 'pedi'.includes(key) && bringBack(key)) return;
+    // What opens beside the picture, or takes its place, puts the first pick aside.
+    if (choosing && 'pdiw'.includes(key)) doneChoosing();
     // A hotkey on a focused list replaces the list's own jump to a matching entry: a number
     // key would otherwise put on a slot and then jump the list to an entry such as 4am.
-    if ((slot || (key.length === 1 && `${TAKES ? 'tgrpfvdsqonibaxzmeckl[]' : 'tgrpfvdsqonibaxzme[]'}${SAVING ? 'y' : ''}`.includes(key))) && event.target instanceof HTMLSelectElement) {
+    if ((slot || (key.length === 1 && `${TAKES ? 'tgrpfvdsqonibaxzmeuckl[]' : 'tgrpfvdsqonibaxzmeu[]'}${SAVING ? 'y' : ''}`.includes(key))) && event.target instanceof HTMLSelectElement) {
       event.preventDefault();
       event.target.blur();
     }

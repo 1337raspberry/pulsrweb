@@ -268,7 +268,9 @@ test('the output page leaves out the keys, the takes and clear screen', () => {
   expect(main).toMatch(/const TAKES = __PULSR_TAKES__ && !OUTPUT;/);
   expect(main).toMatch(/if \(!OUTPUT\) listenForKeys\(\);/);
   expect(main).toMatch(/function switchClear\(on = !clearing\) \{\n  if \(OUTPUT\) return;/);
-  expect(main.match(/addEventListener\('keydown'/g).length).toBe(main.slice(main.indexOf('function listenForKeys')).match(/addEventListener\('keydown'/g).length + 1);
+  // The one key heard outside it is any at all, to start a sound the browser holds back.
+  expect(main.match(/addEventListener\('keydown'/g).length).toBe(main.slice(main.indexOf('function listenForKeys')).match(/addEventListener\('keydown'/g).length);
+  expect(main).toMatch(/const WAKING = \[.*'keydown'.*\];/);
 });
 
 test('an OSC change from the desk is put on only as far as it makes sense', async () => {

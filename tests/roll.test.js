@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
-import { FINISHES, PANEL_LEFT_OUT, ROLLED, ROLLED_WILD, ROLL_MOST, WALLED, WASHED_OUT, roll, rollPanel, rollView } from '../src/roll.js';
+import { anyPreset, FINISHES, PANEL_LEFT_OUT, ROLLED, ROLLED_WILD, ROLL_MOST, WALLED, WASHED_OUT, roll, rollPanel, rollView } from '../src/roll.js';
+import { PRESET_GROUPS } from '../src/settings.js';
 import { OBJECTS, PRESET_COLOURS, SCENE_LINES, SETTINGS, UNLISTED, defaults, fitted } from '../src/settings.js';
 import { SLOTS } from '../src/looks/index.js';
 import { PALETTES, findGradient, findPalette, isLight } from '../src/palettes.js';
@@ -626,4 +627,11 @@ test('no scene comes up more often than the others', () => {
     expect(Object.keys(times).sort(), `${wild}`).toEqual(SLOTS.scene.map((entry) => entry.name).filter((name) => name !== 'none').sort());
     expect(Math.max(...counts) / Math.min(...counts), `${wild}`).toBeLessThan(1.6);
   }
+});
+
+test('a preset at random is a listed one, never the one that is on, and keeps out of the scenes when asked', () => {
+  const listed = PRESET_GROUPS.flatMap((group) => group.choices);
+  const drawn = (options) => Array.from({ length: 1000 }, (_, i) => anyPreset('division', { ...options, random: () => i / 1000 }));
+  expect(new Set(drawn({}))).toEqual(new Set(listed.filter((name) => name !== 'division')));
+  for (const name of drawn({ flat: true })) expect(defaults(name).scene, name).toBe('none');
 });

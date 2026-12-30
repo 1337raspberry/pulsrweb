@@ -14,7 +14,8 @@ import { createPicker } from './picker.js';
 import { createPanel } from './panel.js';
 
 // The body's view (cover, intro, asking, live, stopped) and the classes that show or hide
-// controls: `handled`, `files`, `options`, `looks`, `dropping`, `clearing`, `sleeve`.
+// controls: `handled`, `files`, `options`, `looks`, `dropping`, `clearing`, `bare`,
+// `choosing`, `sleeve`.
 const page = {
   view: () => document.body.dataset.view,
   setView(view) {
@@ -26,14 +27,14 @@ const page = {
   has: (name) => document.body.classList.contains(name),
 };
 
-// `where`, `offer` and `app` are what the introduction offers; `desktop` is whether this is
+// `where`, `sources`, `desk` and `app` are what the introduction offers; `desktop` is whether this is
 // the desktop app, and `version` the pulsr this is, both for the control list. `on` holds
 // each control's callbacks, by control: `intro`, `status`, `inputs`, `transport`, `poster`,
 // `diagnostics` (with the capture it checks), `list`, `looks` and `picker`. They are made in this order, as some
 // read the page as they are made. The options are made later, by `makePanel`, once the
 // graphics are up.
-export function createControls({ where, offer, app, desktop, version, on }) {
-  const intro = createIntro({ where, offer, app, ...on.intro });
+export function createControls({ where, sources, desk, app, desktop, version, on }) {
+  const intro = createIntro({ where, sources, desk, app, ...on.intro });
   const status = createStatus(on.status);
   const inputs = createInputs(on.inputs);
   const transport = createTransport(on.transport);

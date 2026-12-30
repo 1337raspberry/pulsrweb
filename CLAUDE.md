@@ -49,6 +49,8 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - `entryOf` throws for an entry not yet fetched, because entries are fetched on demand: fetch with `fetchEntries` first.
 - A preset or slot picked by hand in the single window goes through `pick` (`main.js`), never straight to `set('preset', …)` or `loadSlot`, because a look a machine has never drawn takes seconds to compile, and `pick` keeps the one before up until it is ready. What a controller, a message or the desk asks for goes on at once (`putAtOnce`), because it is played in time with the music.
 - Every listed preset has a picture in `public/looks/` (a test holds to it), filmed with a tool in the maintainer's private repo, so a look that changes for good needs its picture filmed again.
+- The introduction's steps are entries of the browser's history (`src/ui/trail.js`), so a step is only ever gone to through `intro`, and `intro.leave()` takes them out again once the sound starts, because otherwise back would step through a way in that is over instead of leaving the site.
+- What is over the picture and new goes in the lists of `body.bare`, `body.clearing` and `body.choosing` in `styles.css`, or it stays up when the rest is put away.
 - The pictures of the looks are asked for by address and never imported, because Vite writes files under 4 kB into the JavaScript and the first load would carry them.
 - `src/ui/looks.js` is the page's and the desk's, so it imports only the settings and the palettes.
 - Anything a look draws has to be in the `group` it returns, because looks are built and compiled ahead (`makeAhead`, `stage.prepare`) and anything outside the group compiles on first sight and hitches.

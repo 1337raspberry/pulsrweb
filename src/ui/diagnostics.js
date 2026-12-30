@@ -96,5 +96,10 @@ export function createDiagnostics({
   capture.setAudible($('audible').checked);
   refreshButtons();
 
-  return { log, tick, toggle, report };
+  return {
+    log, tick, toggle, report,
+    get isOpen() {
+      return !$('panel').hidden;
+    },
+  };
 }
