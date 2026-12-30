@@ -1,7 +1,7 @@
 // Small tools shared by the models of the corridor game's guns, face, goods and props: moving a
 // whole group of parts at once, gloved hands, and drawing single pixels onto a finished sprite.
 import { CLEAR, ink } from '../../src/looks/print/idkfa-palette.js';
-import { box, joined, limb, melted, noise, put, trimmed, worn } from './kit.mjs';
+import { joined, limb, melted, noise, put, trimmed, worn } from './kit.mjs';
 
 // The same turn and move as `put` gives a shape, for a single point: where it ends up.
 export function moved([x, y, z], [tx, ty, tz], [rx = 0, ry = 0, rz = 0] = []) {
@@ -53,21 +53,29 @@ export function hand({ r, palm, fingers, thumb, arm, size = 1 }) {
     rubber.push(limb(at(0.38, 0.5), at(0.7, 0.15), thick * 1.12, thick * 1.02));
     rubber.push(limb(at(0.7, 0.15), at(1, -0.15), thick * 1.02, thick * 0.86));
   }
-  const tilt = thumb[2] ?? 0;
-  const mid = (thumb[0] + thumb[1]) / 2;
-  cloth.push(limb(round(thumb[0], r + thick, 0), round(mid, r + thick * 1.35, tilt * 0.6), thick * 1.4, thick * 1.2));
-  rubber.push(limb(round(mid * 0.8 + thumb[1] * 0.2, r + thick * 1.3, tilt * 0.7), round(thumb[1], r + thick * 0.9, tilt), thick * 1.25, thick * 0.98));
   const heel = round(palm, r + thick * 1.5, 0);
-  const slab = put(box(thick * 1.5, thick * 3.2, wide * 2, thick * 0.9), round(palm, r + thick * 1.1, 0), [0, 0, (palm * Math.PI) / 180]);
   const down = (t) => [0, 1, 2].map((i) => heel[i] + (arm[i] - heel[i]) * t);
+  // The back of the hand: a bone from the wrist to each knuckle, spreading as they go.
+  const wrist = down(0.1);
+  const back = [0, 1, 2, 3].map((i) => {
+    const z = (i - 1.5) * wide;
+    return limb([wrist[0], wrist[1], wrist[2] + z * 0.42], round(fingers[0] - 6, r + thick * 1.2, z), thick * 1.35, thick * 1.28);
+  });
+  // The thumb: its mound, running up out of the wrist, and two joints lying along the bar.
+  const tilt = thumb[2] ?? 0;
+  const bent = thumb[0] + (thumb[1] - thumb[0]) * 0.5;
+  const root = round(thumb[0], r + thick * 1.15, tilt * 0.3);
+  const joint = round(bent, r + thick * 1.2, tilt * 0.68);
+  const mound = melted(0.9, [limb(down(0.05), root, thick * 1.7, thick * 1.45), limb(root, joint, thick * 1.36, thick * 1.1)]);
+  rubber.push(limb(joint, round(thumb[1], r + thick * 0.85, tilt), thick * 1.16, thick * 0.92));
   return [
-    { shape: melted(0.7, [joined(cloth), slab, limb(heel, down(0.24), 2.7 * size, 2.3 * size)]), ramp: 'olive', light: 0.34, gain: 0.68, mottle: 0.13 },
-    { shape: joined(rubber), ramp: 'grey', light: 0.12, gain: 0.34, shine: 0.45 },
+    { shape: melted(0.35, [melted(0.8, [limb(wrist, down(0.26), 2.2 * size, 2.3 * size), ...back]), mound, joined(cloth)]), ramp: 'olive', light: 0.12, gain: 0.52, mottle: 0.08 },
+    { shape: joined(rubber), ramp: 'grey', light: 0.05, gain: 0.26, shine: 0.22 },
     // A strap round the wrist, then the sleeve, rucked where it meets it.
-    { shape: limb(down(0.22), down(0.33), 2.9 * size, 3 * size), ramp: 'rust', light: 0.2, gain: 0.5, mottle: 0.08 },
+    { shape: limb(down(0.22), down(0.33), 2.7 * size, 2.9 * size), ramp: 'brown', light: 0.1, gain: 0.36, mottle: 0.06 },
     {
       shape: worn(limb(down(0.36), arm, 3.5 * size, 4.6 * size), (x, y, z) => noise(x * 0.5, y * 0.8, z * 0.5) * 0.35),
-      ramp: 'blue', light: 0.06, gain: 0.3, mottle: 0.06,
+      ramp: 'grey', light: 0.06, gain: 0.26, mottle: 0.05,
     },
   ];
 }
