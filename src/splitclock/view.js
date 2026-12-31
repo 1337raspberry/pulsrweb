@@ -32,9 +32,10 @@ const NO_SCENE = 'none';
 const LET_GO = 'the view was let go before its look was compiled';
 
 // The entries a view of the settings `of` is built from, as `[slot, name]` pairs, to be
-// fetched (fetchEntries) before the view is made.
-export const viewEntries = (of) => [
-  ['scene', NO_SCENE], ['shape', of.shape], ['line', of.line], ['tint', of.tint], ['backdrop', of.backdrop], ['filter', of.filter], ['filter', of.filter2],
+// fetched (fetchEntries) before the view is made. `over` is as for createView().
+export const viewEntries = (of, over = []) => [
+  ['scene', NO_SCENE], ['shape', of.shape], ['line', of.line], ['tint', of.tint], ['backdrop', of.backdrop],
+  ...[of.filter, of.filter2, ...over].map((name) => ['filter', name]),
 ];
 
 // Makes a view of the look `values` (every setting, as fitted() leaves them, with no scene)
@@ -44,14 +45,15 @@ export const viewEntries = (of) => [
 // the picture's size in pixels, the drawing buffer's if not given, and `seen` the size it is
 // shown at in CSS pixels ({ width, height }), which the weight of a sleeve's lines follows,
 // the window's if not given. `back()`, if given, is how many times its own distance the
-// camera is drawn from. Throws if the look cannot be built, having let go of what it
-// had made.
+// camera is drawn from. `over` names filters to lay over the look's own two, in the order
+// they are put on (milky mode's, from src/milky.js). Throws if the look cannot be built,
+// having let go of what it had made.
 //
 // Gives back the view: `values`; `shared`, its own uniforms (its signals among them, for a
 // tapped tempo to be handed on); `light`, whether its look is built for a light background
 // (1) or a dark one (0); `target`, the render target it is drawn into, in linear colour;
-// prepare(), frame(), draw(), setSize(), isReady() and dispose().
-export function createView({ renderer, chains, ring, values, pixelRatio: ratioNow, size: sized = null, seen = null, back = null }) {
+// prepare(), frame(), layOver(), draw(), setSize(), isReady() and dispose().
+export function createView({ renderer, chains, ring, values, pixelRatio: ratioNow, size: sized = null, seen = null, back = null, over = [] }) {
   if (values.scene !== NO_SCENE) throw new Error(`a view draws only looks with no scene, not ${values.scene}`);
   const bands = ring.width / CHANNELS;
   const shared = createShared(bands);
@@ -112,15 +114,17 @@ export function createView({ renderer, chains, ring, values, pixelRatio: ratioNo
   const group = new Group();
   const look = { shape: entryOf('shape', values.shape), line: entryOf('line', values.line), tint: entryOf('tint', values.tint) };
   const sky = entryOf('backdrop', values.backdrop);
-  const filtering = [entryOf('filter', values.filter), entryOf('filter', values.filter2)];
+  const filtersWith = (names) => [values.filter, values.filter2, ...names].map((name) => entryOf('filter', name));
   // What each part of the look is told once a frame, as the page's own look tells its own.
-  const entries = [look.shape, look.line, look.tint, sky, entryOf('scene', NO_SCENE), ...filtering];
+  const entries = [look.shape, look.line, look.tint, sky, entryOf('scene', NO_SCENE), entryOf('filter', values.filter), entryOf('filter', values.filter2)];
   let mesh = null;
   let backdrop = null;
   // The ridge's look, made and put on the mesh once it is compiled, and the chain of
   // filters, put on the view then too.
   let ridged = null;
   let filters = null;
+  // What is behind the ridge at a point, for the filters to read.
+  let groundAt = null;
   try {
     mesh = createRidgeMesh({ history: new HistoryRows(ridge.fineCount, ridge.capacity), resolution, pixelRatio, fit, shared });
     mesh.setValues(meshValues(values, shown));
@@ -129,7 +133,8 @@ export function createView({ renderer, chains, ring, values, pixelRatio: ratioNo
     backdrop = createBackdrop({ scene: group, shared, resolution, pixelRatio, renderer });
     const set = backdrop.put(backdrop.make(sky));
     ridged = mesh.makeLook(ridgeLook(look, set));
-    filters = chain.makeFilters(filtering, filterContext(shared, values, set.groundAt));
+    groundAt = set.groundAt;
+    filters = chain.makeFilters(filtersWith(over), filterContext(shared, values, groundAt));
   } catch (error) {
     ridged?.dispose();
     mesh?.dispose();
@@ -187,6 +192,13 @@ export function createView({ renderer, chains, ring, values, pixelRatio: ratioNo
     chain.frameFilters(tick);
   }
 
+  // Lays the filters `names` over the look's own two in place of what was laid there, once the
+  // look is on. They are compiled as the view is next drawn, and must have been fetched.
+  function layOver(names) {
+    if (gone || !readied) return;
+    chain.setFilters(filtersWith(names), filterContext(shared, values, groundAt));
+  }
+
   // Draws the view into `into`, a render target: its own unless another is given, which is
   // to be made as pictureTarget() makes them, so that what is compiled for one serves both.
   function draw(into = target) {
@@ -236,5 +248,5 @@ export function createView({ renderer, chains, ring, values, pixelRatio: ratioNo
     });
   }
 
-  return { values, shared, light, target, prepare, isReady, frame, draw, setSize, dispose };
+  return { values, shared, light, target, prepare, isReady, frame, layOver, draw, setSize, dispose };
 }

@@ -1,5 +1,5 @@
 // The desk's show switches and auto: a random look and back, blackout, freeze, auto on and
-// off, a drop by hand, chill mode, tap the tempo and hand the beat back to the music, with the tempo
+// off, a drop by hand, chill mode, milky mode, tap the tempo and hand the beat back to the music, with the tempo
 // shown; then how auto changes the look, what a random look leaves alone, whether it keeps
 // out of the 3D scenes, and whether it goes further. The choices and their words are the
 // options' (src/ui/panel.js "random + auto"); everything acts on the output page.
@@ -64,7 +64,9 @@ export function createShow({ link }) {
   $('locks').after(flat.label, wild.label);
   const chill = tick('show-chill', 'chill mode', 'the music sets off no drops, however hard it hits. the drop button and the H key still do');
   chill.box.addEventListener('change', () => link.send('chill', chill.box.checked));
-  $('show-tempo').parentElement.after(chill.label);
+  const milky = tick('show-milky', 'milky mode', 'every look, picked or random, gets a filter that folds it up, and sometimes a second. links and the bank keep the look without them');
+  milky.box.addEventListener('change', () => link.send('milky', milky.box.checked));
+  $('show-tempo').parentElement.after(chill.label, milky.label);
 
   const pressed = (id, on) => $(id).setAttribute('aria-pressed', String(Boolean(on)));
 
@@ -90,6 +92,7 @@ export function createShow({ link }) {
         flat.box.checked = Boolean(state.rolling.flat);
         wild.box.checked = Boolean(state.rolling.wild);
         chill.box.checked = Boolean(state.rolling.chill);
+        milky.box.checked = Boolean(state.rolling.milky);
       }
     },
   };

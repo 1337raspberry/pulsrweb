@@ -115,7 +115,7 @@ the desktop app can send its picture straight into resolume, OBS, madmapper or w
 | any other pad, key or button | whatever it is tied to with learn: an action, a slot, or a switch or list to step through |
 | any knob or fader | the slider or list it is tied to with learn, moved through its whole range |
 
-Learn ties a pad, a key or a button to any of: random look, back one look, next palette, next colours, next preset, previous preset, next slot, previous slot, reset view, blackout, freeze, auto on/off, clear screen, splitclock on/off, tap tempo, beat from the music, drop; to a slot; or to any setting. It ties a knob or a fader to any slider or list.
+Learn ties a pad, a key or a button to any of: random look, back one look, next palette, next colours, next preset, previous preset, next slot, previous slot, reset view, blackout, freeze, auto on/off, clear screen, splitclock on/off, milky mode on/off, tap tempo, beat from the music, drop; to a slot; or to any setting. It ties a knob or a fader to any slider or list.
 
 **OSC**
 
@@ -139,6 +139,7 @@ Learn ties a pad, a key or a button to any of: random look, back one look, next 
 | `/pulsr/auto [0 or 1]` | the same, for auto |
 | `/pulsr/clear [0 or 1]` | the same, for clear screen |
 | `/pulsr/splitclock [0 or 1]` | the same, for splitclock |
+| `/pulsr/milky [0 or 1]` | the same, for milky mode |
 | `/pulsr/tap` | a tap of the tempo: from the second, beats keep the taps’ pace |
 | `/pulsr/tap/off` | back to the beat in the music |
 | `/pulsr/drop` | sets off a drop now, as if the bass had just come in |

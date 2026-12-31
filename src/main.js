@@ -14,6 +14,7 @@ import { filterContext, lensOf, lightOf, meshValues, ridgeLook, rigLayout } from
 import { createRidgeMesh, WIDTH as ROW_WIDTH } from './scene/ridge-mesh.js';
 import { LAYOUTS, OBJECTS, PRESET_COLOURS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse, offered, readLook, resettled, writeLook } from './settings.js';
 import { findPalette, findGradient } from './palettes.js';
+import { deal } from './milky.js';
 import { LOCKS, ROLLED, ROLLED_WILD, anyPreset, lockedNames, roll, rollView } from './roll.js';
 import { createBank, readBank, writeBank } from './bank.js';
 import { createPrefs } from './prefs.js';
@@ -120,6 +121,9 @@ let panel = null;
 // next frame, however many settings a preset changed together.
 let staleLook = false;
 let staleFilters = false;
+// The filters milky mode has laid over the look that is on, after its own two: none while it
+// is off. They are never among the settings, so no link, slot or roll holds them.
+let laidOver = [];
 // The entries of the look in use, for those that do something of their own each frame.
 let looking = [];
 // What is behind the ridge at a screen point, as a colour node: the backdrop's picture, or
@@ -889,7 +893,7 @@ function applyLook() {
   looking = entries;
   staleLook = false;
   // A look made ahead of time is put on as it is, where it is this look.
-  const made = takeAhead(lookKey(values, shared.light.value));
+  const made = takeAhead(lookKey(values, shared.light.value, laidOver));
   const set = backdrop.put(made ? made.behind : makeBehind(values));
   settle(set);
   if (made) adopt(made.things);
@@ -902,9 +906,13 @@ function applyLook() {
   applyValues();
 }
 
+// The entries of the filters the look `of` is put through, with those in `over` laid on after
+// its own.
+const filtersOf = (of, over) => [of.filter, of.filter2, ...over].map((name) => entryOf('filter', name));
+
 function applyFilters() {
   staleFilters = false;
-  filtering = [entryOf('filter', values.filter), entryOf('filter', values.filter2)];
+  filtering = filtersOf(values, laidOver);
   if (chainAhead) stage.putFilters(chainAhead.chain);
   else stage.setFilters(filtering, filterContext(shared, values, groundAt));
   chainAhead = null;
@@ -1010,11 +1018,11 @@ function buildThing(name) {
 const thingsOn = (of) => OBJECTS.filter((name) => inUse(of, name) && of[name] > 0);
 
 // The entries the look in the settings `of` is made from, as `[slot, name]` pairs: one for
-// each slot in use, and each object it has on.
-const entriesFor = (of) => [
+// each slot in use, each filter laid `over` it, and each object it has on.
+const entriesFor = (of, over = []) => [
   ['scene', of.scene], ['shape', of.shape], ['line', of.line], ['tint', of.tint],
   ...(inUse(of, 'backdrop') ? [['backdrop', of.backdrop]] : []),
-  ['filter', of.filter], ['filter', of.filter2],
+  ...[of.filter, of.filter2, ...over].map((name) => ['filter', name]),
   ...thingsOn(of).map((name) => ['object', name]),
 ];
 
@@ -1043,7 +1051,7 @@ function ask(wanted) {
 // they are fetched, and the look that is on stays on until they have come: the settings
 // may change again meanwhile, and it is the look they name by then that is put on.
 function arrived() {
-  const wanted = entriesFor(values);
+  const wanted = entriesFor(values, laidOver);
   if (fetched(wanted)) return true;
   ask(wanted);
   return false;
@@ -1160,9 +1168,9 @@ let preparing = null;
 let chainAhead = null;
 
 const SLOT_OF = { scene: 'scene', shape: 'shape', line: 'line', tint: 'tint', backdrop: 'backdrop', filter: 'filter', filter2: 'filter' };
-// What a look is made from: its seven entries, the objects it has on, whether it is
-// built for a light background, and the view its metal sheet is put on in.
-const lookKey = (of, light) => [...Object.keys(SLOT_OF).map((name) => listedAs(SLOT_OF[name], of[name]).name), thingsOn(of).join('+') || '-', light, shared.inspect.sheet].join(' ');
+// What a look is made from: its seven entries, the filters laid `over` it, the objects it has
+// on, whether it is built for a light background, and the view its metal sheet is put on in.
+const lookKey = (of, light, over) => [...Object.keys(SLOT_OF).map((name) => listedAs(SLOT_OF[name], of[name]).name), over.join('+') || '-', thingsOn(of).join('+') || '-', light, shared.inspect.sheet].join(' ');
 
 // Lets go of what was made ahead for a look that is not put on: its scene or backdrop,
 // ridge, chain and the objects made for it. The world, and the things in use, are not its.
@@ -1214,15 +1222,16 @@ function afterPreset(name) {
 }
 
 // Makes the look that `given` describes (every setting as it will be) and starts
-// compiling it. `plan` is the change it is made for. Entries it needs that are not here
-// are fetched first, and the change waits for them as it waits for the compiling.
+// compiling it. `plan` is the change it is made for, and its `over` the filters laid on it.
+// Entries it needs that are not here are fetched first, and the change waits for them as it
+// waits for the compiling.
 function makeAhead(plan, given) {
   // As set() will leave them: in a scene, only what it takes.
   const after = fitted(given);
   const light = lightUnder(after);
-  const made = { plan, key: lookKey(after, light), parts: null, ready: false, busy: false, dropped: false };
+  const made = { plan, key: lookKey(after, light, plan.over), parts: null, ready: false, busy: false, dropped: false };
   ahead = made;
-  const wanted = entriesFor(after);
+  const wanted = entriesFor(after, plan.over);
   if (fetched(wanted)) {
     buildAhead(made, after, light);
     return;
@@ -1254,7 +1263,7 @@ function buildAhead(made, after, light) {
       let ridged = null;
       try {
         ridged = mesh.makeLook(ridgeLook(look, behind));
-        const chain = stage.makeFilters([entryOf('filter', after.filter), entryOf('filter', after.filter2)], filterContext(shared, after, behind.groundAt));
+        const chain = stage.makeFilters(filtersOf(after, made.plan.over), filterContext(shared, after, behind.groundAt));
         // The objects it will have on that are not built already, kept out of the scene
         // until the look is put on. The things in use belong to the scene that is on, so
         // a look in another scene has every one of its own made.
@@ -1309,11 +1318,13 @@ function planAhead() {
     const kept = n && n !== slotOn ? bank.get(n) : null;
     const look = kept && readLook(kept.look);
     if (!look) return;
-    makeAhead({ slot: n }, afterLook(look));
+    const after = afterLook(look);
+    makeAhead({ slot: n, over: nextOver(after) }, after);
     return;
   }
   const rolled = pickRoll();
-  makeAhead({ rolled, wild }, { ...values, ...Object.fromEntries(rolled.names.map((name) => [name, rolled.next[name]])) });
+  const after = { ...values, ...Object.fromEntries(rolled.names.map((name) => [name, rolled.next[name]])) };
+  makeAhead({ rolled, wild, over: rolledOver(after) }, after);
 }
 
 // ---- a look picked by hand ------------------------------------------------------------
@@ -1322,8 +1333,9 @@ function planAhead() {
 // is on is drawn until it is ready. One asked for by a controller or a message, or from the
 // desk, goes on at once: those are played in time with the music, with looks that have been
 // opened before. `wanted` is the one waiting: `{ preset }` or `{ slot }` as it was
-// picked, `after`, every setting as it will leave them, `changed`, the settings changed by
-// hand meanwhile, `since`, when it was picked, and `tries`, how often it has been made.
+// picked, `after`, every setting as it will leave them, `over`, the filters milky mode is to lay
+// on it, `changed`, the settings changed by hand meanwhile, `since`, when it was picked, and
+// `tries`, how often it has been made.
 let wanted = null;
 // How often a look given up for another reason is made again before it is built as it is put on.
 const MOST_TRIES = 2;
@@ -1339,12 +1351,13 @@ function pick(asked) {
   const look = asked.slot ? readLook(bank.get(asked.slot)?.look) : null;
   // A slot with nothing to put on is said to have nothing.
   const after = asked.slot ? look && afterLook(look) : afterPreset(asked.preset);
-  const same = after && lookKey(fitted(after), lightUnder(after)) === lookKey(values, shared.light.value);
+  const over = after ? nextOver(after) : [];
+  const same = after && lookKey(fitted(after), lightUnder(after), over) === lookKey(values, shared.light.value, laidOver);
   if (!after || same || !canWait()) {
     putAtOnce(asked);
     return;
   }
-  wanted = { ...asked, after, changed: new Map(), since: performance.now(), tries: 0 };
+  wanted = { ...asked, after, over, changed: new Map(), since: performance.now(), tries: 0 };
   showWanted();
 }
 
@@ -1354,11 +1367,12 @@ function putAtOnce(asked) {
   putPicked(asked);
 }
 
-function putPicked({ preset, slot, changed = [] }) {
-  if (slot) loadSlot(slot);
+function putPicked({ preset, slot, over = null, changed = [] }) {
+  if (slot) loadSlot(slot, over);
   else {
     remember();
     set('preset', preset, NOTHING, true);
+    layOver(over ?? nextOver(values));
     autoTimer.reset();
   }
   for (const [name, value] of changed) set(name, value);
@@ -1377,7 +1391,7 @@ function stepWanted() {
       if (ahead) dropAhead();
       if (preparing) return;
       wanted.tries += 1;
-      makeAhead({ wanted }, wanted.after);
+      makeAhead({ wanted, over: wanted.over }, wanted.after);
       return;
     }
   }
@@ -1485,6 +1499,40 @@ function setChill(on) {
   splitclock?.chill(on);
 }
 
+// Milky mode: every look that is put on, however it was asked for, is folded by a filter or
+// two laid over its own (src/milky.js), dealt afresh each time. Kept from one visit to the next.
+let milky = prefs.get('milky', false) === true;
+
+// What to lay over the look `of`, the next to be put on.
+const nextOver = (of) => (milky ? deal(of, { last: laidOver }) : []);
+// The same for a roll, which leaves the filters as they are where they are locked, these too.
+const rolledOver = (of) => (laidOver.length > 0 && locked.includes('filters') ? laidOver : nextOver(of));
+
+function layOver(over) {
+  if (over.join() === laidOver.join()) return;
+  laidOver = over;
+  staleFilters = true;
+}
+
+// Turned on, the look that is on is folded at once, and one that is still being made is made
+// again with a fold; turned off, each is as it was.
+function setMilky(on = !milky) {
+  if (on === milky) return;
+  milky = on;
+  prefs.set('milky', on);
+  layOver(nextOver(values));
+  if (wanted) Object.assign(wanted, { over: nextOver(wanted.after), tries: 0 });
+  dropAhead();
+  splitclock?.milky();
+  panel?.showMilky(on);
+}
+
+function switchMilky(on = !milky) {
+  if (on === milky) return;
+  setMilky(on);
+  notify(on ? 'milky mode' : 'milky mode off');
+}
+
 // What a roll is to leave as it is: names from LOCKS, kept from one visit to the next.
 let locked = prefs.get('locked', []).filter((name) => Object.hasOwn(LOCKS, name));
 
@@ -1499,7 +1547,7 @@ function setLock(name, on) {
 // Keeps the look and the view as they are now, for Shift+R to go back to.
 function remember() {
   dropWanted();
-  passed.push({ values: { ...values }, view: stage.getView() });
+  passed.push({ values: { ...values }, over: laidOver, view: stage.getView() });
   if (passed.length > MOST_PASSED) passed.shift();
 }
 
@@ -1521,12 +1569,14 @@ function pickRoll(given = null) {
 
 // Puts on a look at random, keeping what it replaces. What is locked stays as it is, and
 // so does how the ridge answers the music, unless the roll is a preset as it is.
-// `given` is a roll made earlier, to be put on now if it still can be.
-function putRoll(given = null) {
+// `given` is a roll made earlier, to be put on now if it still can be, and `over` what was to
+// be laid on it.
+function putRoll(given = null, over = null) {
   const { names, next, still } = pickRoll(given);
   remember();
   const kept = new Set(next.whole ? still : [...UNROLLED, ...still]);
   for (const name of names) set(name, next[name], kept);
+  layOver(over ?? rolledOver(values));
   keepBrought();
   if (wild) stage.roam(rollView(Math.random, values));
   autoTimer.reset();
@@ -1546,6 +1596,8 @@ function unrollLook() {
   dropWanted();
   set('preset', before.values.preset, EVERYTHING);
   for (const s of SETTINGS) if (values[s.name] !== before.values[s.name]) set(s.name, before.values[s.name]);
+  // In milky mode it has the fold it had, if it had one.
+  layOver(milky && before.over.length > 0 ? before.over : nextOver(values));
   keepBrought();
   stage.setView(before.view);
   // The look gone back to has a whole turn before a look that changes by itself replaces it.
@@ -1600,7 +1652,7 @@ const SAVING = !OUTPUT && (import.meta.env.DEV || desktop?.savesRolls === true);
 // Keeps the look on screen as a saved roll, a line of rolls/saved.jsonl, with how the
 // options had rolls made. Saving the same look twice keeps it once.
 async function saveRoll() {
-  const kept = savedRoll(values, lookText(), { wild, flat, locked, version: __PULSR_VERSION__ });
+  const kept = savedRoll(values, lookText(), { wild, flat, locked, over: laidOver, version: __PULSR_VERSION__ });
   let notice;
   try {
     let answer;
@@ -1619,9 +1671,10 @@ async function saveRoll() {
 }
 
 // Puts on a look read from a link or from text, and its view if it has one. The settings
-// named in `kept` stay as they are.
-function openLook(look, kept = NOTHING) {
+// named in `kept` stay as they are. `over` is what was to be laid on it, if that is settled.
+function openLook(look, kept = NOTHING, over = null) {
   applyLink(look, kept);
+  layOver(over ?? nextOver(values));
   keepBrought();
   // Away from the ridge on its own, the look's view waits for the music; a look without
   // one leaves none waiting.
@@ -1677,8 +1730,9 @@ function showBank() {
   looks.showBank(bank.slots(), slotOn);
 }
 
-// Puts on the look in slot `n`, keeping the one it replaces for Shift+R.
-function loadSlot(n) {
+// Puts on the look in slot `n`, keeping the one it replaces for Shift+R. `over` is as for
+// openLook().
+function loadSlot(n, over = null) {
   const kept = bank.get(n);
   const look = kept && readLook(kept.look);
   if (!look) {
@@ -1692,7 +1746,7 @@ function loadSlot(n) {
     return;
   }
   remember();
-  openLook(look, STICKY);
+  openLook(look, STICKY, over);
   // A slot kept while the camera drifted has no view of its own: it opens from the front,
   // as a link to it would, rather than from wherever the last look left the camera.
   if (!look.view) toFront();
@@ -1808,8 +1862,11 @@ function switchAuto(on = auto.mode === 'off') {
 function autoStep() {
   if (ahead) ahead.due = true;
   const rolled = ahead?.plan.rolled && ahead.plan.wild === wild ? ahead.plan.rolled.next : null;
-  if (auto.mode !== 'bank') putRoll(rolled);
-  else if (bank.filled().length > 0) loadSlot(bank.step(slotOn, 1));
+  if (auto.mode !== 'bank') putRoll(rolled, rolled && ahead.plan.over);
+  else if (bank.filled().length > 0) {
+    const n = bank.step(slotOn, 1);
+    loadSlot(n, ahead?.plan.slot === n ? ahead.plan.over : null);
+  }
 }
 
 // ---- clear screen --------------------------------------------------------------------
@@ -2144,7 +2201,7 @@ function setOffDrop() {
 
 // ---- control from outside: a controller's pads and knobs, and messages ---------------
 
-const SWITCHES = { blackout: switchBlackout, freeze: switchFreeze, auto: switchAuto, clear: switchClear, splitclock: switchSplitclock };
+const SWITCHES = { blackout: switchBlackout, freeze: switchFreeze, auto: switchAuto, clear: switchClear, splitclock: switchSplitclock, milky: switchMilky };
 // What each of the ACTIONS does.
 const DO = {
   roll: () => rollLook(),
@@ -2161,6 +2218,7 @@ const DO = {
   auto: () => switchAuto(),
   clear: () => switchClear(),
   splitclock: () => switchSplitclock(),
+  milky: () => switchMilky(),
   tap: () => tapTempo(),
   'tap off': () => hearBeats(),
   drop: () => setOffDrop(),
@@ -2441,7 +2499,7 @@ function frame(stamp) {
   }
   if (due) {
     // A look made ahead is put on whole, though only its filters differ from the one that is on.
-    if (staleFilters && !staleLook && ahead?.ready && ahead.key === lookKey(values, shared.light.value)) staleLook = true;
+    if (staleFilters && !staleLook && ahead?.ready && ahead.key === lookKey(values, shared.light.value, laidOver)) staleLook = true;
     if (staleLook) applyLook();
     if (staleFilters) applyFilters();
   }
@@ -2642,6 +2700,7 @@ if (link.view && values.drift) set('drift', false);
 // of it; picking a preset afterwards sets it to the preset's own, which is nearly always off.
 if (Object.keys(link.values).length === 0 && !link.view) set('drift', true);
 keepBrought();
+layOver(nextOver(values));
 // A link pasted into this tab changes only the fragment, which does not reload the page.
 window.addEventListener('hashchange', () => {
   linked ||= hasLook(decode(location.hash.slice(1)));
@@ -2675,7 +2734,7 @@ log(
 
 // The entries of the look the page opens on are fetched while the graphics start, and the
 // noise tables the looks read are worked out meanwhile.
-const fetching = Promise.all([fetchEntries(entriesFor(values)), noiseReady]).then(() => null, (error) => error);
+const fetching = Promise.all([fetchEntries(entriesFor(values, laidOver)), noiseReady]).then(() => null, (error) => error);
 try {
   stage = await createStage(canvas, { forceWebGL: query.has('webgl'), onLost: lost });
 } catch (error) {
@@ -2713,6 +2772,7 @@ function start() {
     held: () => Object.fromEntries([...lockedNames(locked)].map((name) => [name, values[name]])),
     carried: () => Object.fromEntries([...UNROLLED].map((name) => [name, values[name]])),
     chilled: () => chill,
+    milked: () => milky,
   });
   stage.scene.add(mesh.object);
   applyLook();
@@ -2725,7 +2785,7 @@ function start() {
     values, onChange: setByHand, onPresets: toggleLooks, onStepPreset: stepPreset, onPutBack: putBack, onResetView: () => toFront(), onCopyLook: copyLook, onWild: (on) => { wild = on; dropAhead(); },
     lookText, onPasteLook: pasteLook,
     bank: { onLoad: (n) => pick({ slot: n }), onSave: saveSlot, onNew: saveNew, onRemove: removeSlot, onRename: renameSlot, onExport: exportBank, onImport: importBank },
-    rolling: { locked, onLock: setLock, flat, onFlat: setFlat, chill, onChill: setChill, auto, onAuto: setAuto },
+    rolling: { locked, onLock: setLock, flat, onFlat: setFlat, chill, onChill: setChill, milky, onMilky: setMilky, auto, onAuto: setAuto },
     control: {
       heard, desktop: !!desktop, osc,
       ...(TAKES && { onPortrait: () => switchPortrait(), onTake: () => switchTake(), onTakeStart: startTake, onTakeStop: stopTake }),
@@ -2801,7 +2861,7 @@ function start() {
   if (chooseDue) chooseLook();
 
   // A hook for checking the page from a console.
-  window.pulsr = { ring, ridge, stats, stage, splitclock, pace, surroundings, meshlets, world, surface, ripples, things, mesh, shared, values, set, panel, sheetView, lookAhead: () => ahead, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
+  window.pulsr = { ring, ridge, stats, stage, splitclock, pace, surroundings, meshlets, world, surface, ripples, things, mesh, shared, values, set, panel, sheetView, lookAhead: () => ahead, laidOver: () => laidOver, rollLook, unrollLook, bank, run, onOsc, onMidi, heard, report: diagnostics.report, toCover, openIntro, toLive, explain: intro.explain, showGuide: intro.showGuide };
 }
 
 // The page's keys: each does what control/keys.js says it does.

@@ -28,6 +28,14 @@ test('a saved roll keeps its look as link text and puts the same look back', () 
   for (const name of ['preset', 'scene', 'shape', 'line', 'tint', 'backdrop', 'filter', 'filter2', 'palette', 'colours']) expect(back[name], name).toBe(values[name]);
 });
 
+test('a roll saved in milky mode says what was laid over it, and its look is without it', () => {
+  const values = look('division');
+  const kept = readSavedRoll(line(values, { over: ['doily', 'foil'] }));
+  expect(kept.over).toEqual(['doily', 'foil']);
+  expect(lookOf(kept)).toMatchObject({ filter: 'none', filter2: 'none' });
+  expect(readSavedRoll(line(values, {}))).not.toHaveProperty('over');
+});
+
 test('a line that is not a saved roll is passed over', () => {
   expect(readSavedRoll('')).toBe(null);
   expect(readSavedRoll('not json')).toBe(null);

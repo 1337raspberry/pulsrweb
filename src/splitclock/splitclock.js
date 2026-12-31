@@ -15,6 +15,7 @@ import { createCompose } from './compose.js';
 import { clockText } from './clock.js';
 import { clockBox, createKick, pixelRect } from './layout.js';
 import { fetchEntries } from '../looks/entries.js';
+import { deal } from '../milky.js';
 import { rollPanel } from '../roll.js';
 import { defaults, fitted } from '../settings.js';
 
@@ -27,16 +28,16 @@ const GUESS = 0.42;
 // the director's pace follows. `held()` gives the settings a roll is to leave as they are
 // (the locks, as the page has them), `carried()` the settings every pane takes from the
 // page's own (how the ridge answers the music), `chilled()` whether chill mode is on as a pane
-// is made, and `log(text)` is told what failed.
-export function createSplitclock({ stage, ring, signals, held = () => ({}), carried = () => ({}), chilled = () => false, log = () => {} }) {
+// is made, `milked()` whether milky mode is, and `log(text)` is told what failed.
+export function createSplitclock({ stage, ring, signals, held = () => ({}), carried = () => ({}), chilled = () => false, milked = () => false, log = () => {} }) {
   const { renderer } = stage;
   const compose = createCompose(renderer);
   const kick = createKick();
   // The canvas's drawing buffer size, read each frame.
   const buffer = new Vector2();
   let director = null;
-  // Each time the mode is turned on is a run of its own; a view made for an earlier run is
-  // let go as soon as it is made.
+  // Each time the mode is turned on is a run of its own, and so is each time milky mode is
+  // turned on or off in it; a view made for an earlier run is let go as soon as it is made.
   let run = 0;
   // The panes shown, by the director's id: `{ view, rect, box }`, `rect` in shares of the
   // screen and `box` in pixels.
@@ -45,6 +46,8 @@ export function createSplitclock({ stage, ring, signals, held = () => ({}), carr
   // made now.
   const spare = [];
   let making = false;
+  // What milky mode laid over the last pane made.
+  let laid = [];
   // The clock's text as last shown, the canvas's size in pixels, and the clock's box on it.
   let text = '';
   let size = { width: 0, height: 0 };
@@ -59,6 +62,14 @@ export function createSplitclock({ stage, ring, signals, held = () => ({}), carr
     view.setSize(at.width, at.height, { width: at.width / ratio(), height: at.height / ratio() });
   }
 
+  // What to lay over the look `of` of a pane. One fold and no more: a pane is small, and there
+  // are up to four of them to draw.
+  function nextOver(of) {
+    if (!milked()) return [];
+    laid = deal(of, { last: laid, single: true });
+    return laid;
+  }
+
   // Makes the next view ahead, and starts compiling it. One at a time: the renderer compiles
   // one look at a time, and making a look's materials holds the page a moment too.
   async function makeOne() {
@@ -67,11 +78,12 @@ export function createSplitclock({ stage, ring, signals, held = () => ({}), carr
     try {
       const look = rollPanel(Math.random, held());
       const values = fitted({ ...defaults(look.preset, look.palette), ...carried(), ...look });
-      await fetchEntries(viewEntries(values));
+      const over = nextOver(values);
+      await fetchEntries(viewEntries(values, over));
       if (mine !== run) return;
       const guess = { width: Math.max(1, Math.round(size.width * GUESS)), height: Math.max(1, Math.round(size.height * GUESS)) };
       const view = createView({
-        renderer, chains: stage.chains, ring, values, pixelRatio: ratio, size: guess,
+        renderer, chains: stage.chains, ring, values, over, pixelRatio: ratio, size: guess,
         seen: { width: guess.width / ratio(), height: guess.height / ratio() },
       });
       view.shared.measured.chill(chilled());
@@ -212,5 +224,26 @@ export function createSplitclock({ stage, ring, signals, held = () => ({}), carr
     for (const { view } of [...shown.values(), ...spare]) view.shared.measured.chill(on);
   }
 
-  return { on, off, isOn, frame, drop, chill, redraw, reroll, panes: () => [...shown.values()].map(({ view, box: at }) => ({ values: view.values, box: at })) };
+  // Milky mode has been turned on or off. The panes shown are folded, or put back as they were,
+  // where they stand, one a frame, as each has shaders to compile; the views made ahead are
+  // given up for ones made with it as it is now.
+  async function milky() {
+    if (!isOn()) return;
+    run += 1;
+    const mine = run;
+    for (const { view } of spare.splice(0)) letGo(view);
+    for (const { view } of [...shown.values()]) {
+      try {
+        const over = nextOver(view.values);
+        await fetchEntries(over.map((name) => ['filter', name]));
+        if (mine !== run) return;
+        view.layOver(over);
+      } catch (error) {
+        log(`a pane could not be folded: ${error && error.message}`);
+      }
+      await new Promise((next) => requestAnimationFrame(next));
+    }
+  }
+
+  return { on, off, isOn, frame, drop, chill, milky, redraw, reroll, panes: () => [...shown.values()].map(({ view, box: at }) => ({ values: view.values, box: at })) };
 }

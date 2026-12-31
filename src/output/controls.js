@@ -8,8 +8,9 @@
 // - `values`: every setting by name;
 // - `bank`: { slots, on }, the bank's filled slots and the slot that is on (0 for none);
 // - `wanted`: { preset, slot }, the look picked and still being made, or null;
-// - `rolling`: { locked, flat, wild, auto }, what a random look leaves alone, whether it
-//   keeps out of 3D scenes and goes further, and how the look changes by itself;
+// - `rolling`: { locked, flat, wild, chill, milky, auto }, what a random look leaves alone,
+//   whether it keeps out of 3D scenes and goes further, whether chill mode and milky mode are
+//   on, and how the look changes by itself;
 // - `switches`: { blackout, freeze };
 // - `sound`: { status: { text, label } | null, hint, standing, files, progress, inputs,
 //   level, source }: what the status line says and what its stop or start button does next,
@@ -188,7 +189,7 @@ export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
   // Those that change something the options would show by themselves publish it too.
   function makePanel(args) {
     const rolled = args.rolling;
-    const rolling = { locked: [...rolled.locked], flat: Boolean(rolled.flat), wild: false, chill: Boolean(rolled.chill), auto: { ...rolled.auto } };
+    const rolling = { locked: [...rolled.locked], flat: Boolean(rolled.flat), wild: false, chill: Boolean(rolled.chill), milky: Boolean(rolled.milky), auto: { ...rolled.auto } };
     const showRolling = (change) => {
       Object.assign(rolling, change);
       publish('rolling', rolling);
@@ -224,6 +225,7 @@ export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
         showRolling({ chill: on });
         rolled.onChill(on);
       },
+      milky: (on) => rolled.onMilky(on),
       auto: (change) => rolled.onAuto(change),
       async midiConnect() {
         const text = await args.control.onConnect();
@@ -257,6 +259,7 @@ export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
       showBank: (slots, on) => publish('bank', { slots, on }),
       showWanted: (wanted) => publish('wanted', wanted),
       showAuto: (auto) => showRolling({ auto: { ...auto } }),
+      showMilky: (on) => showRolling({ milky: on }),
       showMidi: (text) => control({ midi: text }),
       showLearn: (text) => control({ learn: text }),
       // The options have no place for the tempo; the desk shows it beside tap.

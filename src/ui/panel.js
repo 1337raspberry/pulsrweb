@@ -166,14 +166,25 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onPutBa
   }
   showLimits();
   // Not part of a look: how far the R key's roll of a random one goes, and whether it
-  // keeps out of the scenes; and whether the music sets off drops.
-  const rolling = { wild: false, flat: rolled.flat, chill: rolled.chill };
+  // keeps out of the scenes; whether the music sets off drops; and whether every look is folded.
+  const rolling = { wild: false, flat: rolled.flat, chill: rolled.chill, milky: rolled.milky };
   const wilder = pane.addBinding(rolling, 'wild', { label: 'even more random' }).on('change', (event) => onWild(event.value));
   explain(wilder.element, 'R rolls every shape, depth and camera slider and moves the camera: all but music reactivity');
   const flatter = pane.addBinding(rolling, 'flat', { label: 'no 3D worlds' }).on('change', (event) => rolled.onFlat(event.value));
   explain(flatter.element, 'random looks and auto mode keep out of the 3D scenes and the lines made for them, the heaviest to draw');
   const calmer = pane.addBinding(rolling, 'chill', { label: 'chill mode' }).on('change', (event) => rolled.onChill(event.value));
   explain(calmer.element, 'the music sets off no drops, however hard it hits. the H key still does');
+  const milkier = pane.addBinding(rolling, 'milky', { label: 'milky mode' }).on('change', (event) => {
+    if (!refreshing) rolled.onMilky(event.value);
+  });
+  explain(milkier.element, 'every look, picked or random, gets a filter that folds it up, and sometimes a second. links and the bank keep the look without them');
+  function showMilky(on) {
+    const was = refreshing;
+    refreshing = true;
+    rolling.milky = on;
+    milkier.refresh();
+    refreshing = was;
+  }
 
   // ---- the bank: the looks kept, by slot ----
   const banked = { slot: 0, name: '' };
@@ -390,5 +401,5 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onPutBa
   };
 
   hide();
-  return { show, hide, toggle, refresh, step, pickPresets, showWanted, showBank, showAuto, showMidi, showLearn, showSwitches };
+  return { show, hide, toggle, refresh, step, pickPresets, showWanted, showBank, showAuto, showMilky, showMidi, showLearn, showSwitches };
 }

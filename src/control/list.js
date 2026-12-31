@@ -74,6 +74,7 @@ export const OSC = [
   { address: '/pulsr/auto', takes: '[0 or 1]', does: 'the same, for auto', try: ['/pulsr/auto', 0] },
   { address: '/pulsr/clear', takes: '[0 or 1]', does: 'the same, for clear screen', try: ['/pulsr/clear', 1] },
   { address: '/pulsr/splitclock', takes: '[0 or 1]', does: 'the same, for splitclock', try: ['/pulsr/splitclock', 1] },
+  { address: '/pulsr/milky', takes: '[0 or 1]', does: 'the same, for milky mode', try: ['/pulsr/milky', 1] },
   { address: '/pulsr/tap', does: 'a tap of the tempo: from the second, beats keep the taps’ pace', try: ['/pulsr/tap'] },
   { address: '/pulsr/tap/off', does: 'back to the beat in the music', try: ['/pulsr/tap/off'] },
   { address: '/pulsr/drop', does: 'sets off a drop now, as if the bass had just come in', try: ['/pulsr/drop'] },

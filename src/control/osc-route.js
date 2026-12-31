@@ -15,6 +15,7 @@
 //   /pulsr/auto [0|1]
 //   /pulsr/clear [0|1]             clear screen (/pulsr/performance, its old name, still works)
 //   /pulsr/splitclock [0|1]
+//   /pulsr/milky [0|1]             milky mode
 //   /pulsr/tap                     a tap of the tempo (also /pulsr/tap/off, back to the music's beat)
 //   /pulsr/drop                    a drop now, as if the bass had just come in
 //   /pulsr/set/<setting> <value>   a setting to a value of its own
@@ -27,7 +28,7 @@ import { ACTIONS, OLD_NAMES } from './targets.js';
 
 const ROOT = '/pulsr/';
 // The addresses that switch something on and off.
-const SWITCHES = ['blackout', 'freeze', 'auto', 'clear', 'splitclock'];
+const SWITCHES = ['blackout', 'freeze', 'auto', 'clear', 'splitclock', 'milky'];
 // The addresses that only do something, and the action each one is.
 const PRESSES = {
   roll: 'roll', back: 'back', 'view/reset': 'view reset',

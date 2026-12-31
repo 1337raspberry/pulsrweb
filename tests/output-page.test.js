@@ -82,7 +82,7 @@ function panelArgs(calls = []) {
     onChange: note('change'), onPutBack: note('putBack'), onResetView: note('resetView'), onCopyLook: note('copyLook'),
     onWild: note('wild'), lookText: () => 'look', onPasteLook: note('pasteLook'),
     bank: { onLoad: note('load'), onSave: note('save'), onNew: note('new'), onRemove: note('remove'), onRename: note('rename'), onExport: note('export'), onImport: note('import') },
-    rolling: { locked: ['scene'], onLock: note('lock'), flat: false, onFlat: note('flat'), chill: false, onChill: note('chill'), auto: { mode: 'off', every: 20, unit: 'seconds' }, onAuto: note('auto') },
+    rolling: { locked: ['scene'], onLock: note('lock'), flat: false, onFlat: note('flat'), chill: false, onChill: note('chill'), milky: false, onMilky: note('milky'), auto: { mode: 'off', every: 20, unit: 'seconds' }, onAuto: note('auto') },
     control: {
       heard: { midi: 'not connected', osc: 'off' }, desktop: true, osc: { on: false, port: 9000, why: '' },
       onClear: note('clear'), onBlackout: note('blackout'), onFreeze: note('freeze'),
@@ -142,7 +142,7 @@ test('the remote controls publish what the real ones would show', () => {
 
   const calls = [];
   const panel = makePanel(panelArgs(calls));
-  expect(publisher.state.rolling).toEqual({ locked: ['scene'], flat: false, wild: false, chill: false, auto: { mode: 'off', every: 20, unit: 'seconds' } });
+  expect(publisher.state.rolling).toEqual({ locked: ['scene'], flat: false, wild: false, chill: false, milky: false, auto: { mode: 'off', every: 20, unit: 'seconds' } });
   // Everything the options show is published as soon as they are made.
   expect(publisher.state.values).toEqual({ gain: 1, palette: 'mono' });
   expect(publisher.state.switches).toEqual({ blackout: false, freeze: false });
@@ -170,11 +170,17 @@ test('the remote controls publish what the real ones would show', () => {
   panel.kept.flat(true);
   panel.kept.wild(true);
   panel.kept.chill(true);
+  panel.kept.milky(true);
   expect(publisher.state.rolling).toMatchObject({ flat: true, wild: true, chill: true });
   expect(calls).toContainEqual(['lock', 'shape', true]);
   expect(calls).toContainEqual(['flat', true]);
   expect(calls).toContainEqual(['wild', true]);
   expect(calls).toContainEqual(['chill', true]);
+  expect(calls).toContainEqual(['milky', true]);
+  // Milky mode can be turned on from a controller too, so it is the page that says it is on.
+  expect(publisher.state.rolling.milky).toBe(false);
+  panel.showMilky(true);
+  expect(publisher.state.rolling.milky).toBe(true);
 });
 
 test('a part that has not changed is not published again', () => {

@@ -37,6 +37,7 @@ export const ACTIONS_IN = {
   flat: args(flag),
   wild: args(flag),
   chill: args(flag),
+  milky: args(flag),
   auto: args(any),
   startSound: args(text, any),
   startOrStop: args(),

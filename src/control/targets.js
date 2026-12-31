@@ -20,6 +20,7 @@ export const ACTIONS = {
   auto: 'auto on/off',
   clear: 'clear screen',
   splitclock: 'splitclock on/off',
+  milky: 'milky mode on/off',
   tap: 'tap tempo',
   'tap off': 'beat from the music',
   drop: 'drop',

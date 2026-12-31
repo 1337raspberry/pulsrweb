@@ -49,8 +49,8 @@ function spelledOut(values) {
 
 // The line to keep for the look in `values`, as an object. `look` is that look as text,
 // with its view; `how` is how rolls were being made: { wild, flat, locked }, as the
-// options had them, and the version of pulsr.
-export function savedRoll(values, look, { wild = false, flat = false, locked = [], version = '', saved = new Date() } = {}) {
+// options had them, with what milky mode laid `over` the look, if anything, and the version of pulsr.
+export function savedRoll(values, look, { wild = false, flat = false, locked = [], over = [], version = '', saved = new Date() } = {}) {
   return {
     saved: saved.toISOString(),
     version,
@@ -58,6 +58,7 @@ export function savedRoll(values, look, { wild = false, flat = false, locked = [
     wild,
     flat,
     locked: [...locked],
+    ...(over.length > 0 && { over: [...over] }),
     settings: spelledOut(values),
   };
 }
