@@ -255,10 +255,7 @@ export default {
 
       // The menu bar, in the accent colour.
       line(0, 0, L.width, L.menu, accent);
-      line(11, 8, 15, 15, onAccent);
-      line(12, 15, 13, 1, accent);
-      line(18, 9, 1, 13, accent);
-      let menuX = 38;
+      let menuX = 14;
       for (const menu of MENUS) {
         write(menu, menuX, L.menu / 2 + 0.5, { size: 12.5, colour: onAccent });
         menuX += ctx.measureText(menu).width + 16;
