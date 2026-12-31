@@ -151,7 +151,9 @@ const build = (s, sunny = null) => {
       ...(sunny && {
         daytime,
         plainly,
-        seen: (d, from, n) => seenAlong(d, from, levelled(n).oneMinus()),
+        // On a surface it can be told how level that is, as the level parts have a mirror of their
+        // own; a thing that is seen through has no surface to tell of, and asks without `n`.
+        seen: (d, from, n) => seenAlong(d, from, n ? levelled(n).oneMinus() : undefined),
         survey: sunny.rays.survey,
         coat: sunny.coat({ look: seenAlong, open: openAlong, sky: skyOver, light: () => daylight(skyOver), air }),
       }),
