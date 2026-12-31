@@ -97,7 +97,8 @@ jobs:
           # `only` is the system electron-builder packages for, and `files` how many
           # installers that should leave in `release`.
           - platform: macos
-            runner: macos-15
+            # Its Xcode is new enough to build the app's layered icon.
+            runner: macos-26
             only: --mac
             files: 1
           - platform: windows
@@ -169,6 +170,8 @@ jobs:
                 echo "::error::the app is not signed ad hoc"
                 exit 1
               fi
+              # The layered icon, and the plain one for systems before macOS 26.
+              ls -l "$app/Contents/Resources/Assets.car" "$app/Contents/Resources/icon.icns"
               # Without this line macOS hands the app silence in place of the computer's sound.
               /usr/libexec/PlistBuddy -c 'Print :NSAudioCaptureUsageDescription' "$app/Contents/Info.plist"
               ;;

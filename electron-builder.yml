@@ -52,6 +52,9 @@ extraResources:
 
 mac:
   category: public.app-category.music
+  # In layers, which macOS lights and tints itself. Xcode 26 or newer has to be there to build
+  # it, and makes the plain picture that older systems show as well.
+  icon: desktop/pulsr.icon
   # For Apple silicon alone. npm installs only the Syphon binding's package for the machine
   # it runs on, so this has to be built on an Apple silicon Mac.
   target:

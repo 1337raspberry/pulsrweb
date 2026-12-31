@@ -1,0 +1,123 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "srgb:0.07451,0.00000,0.12157,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.07451,0.00000,0.12157,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "stripe-5.svg",
+          "name": "stripe 5",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:1.00000,0.96863,0.78824,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "gray:1.00000,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "glass": true,
+          "image-name": "stripe-4.svg",
+          "name": "stripe 4",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:1.00000,0.78824,0.09020,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "gray:0.84000,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "glass": true,
+          "image-name": "stripe-3.svg",
+          "name": "stripe 3",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:1.00000,0.35686,0.13333,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "gray:0.68000,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "glass": true,
+          "image-name": "stripe-2.svg",
+          "name": "stripe 2",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.78824,0.07843,0.48627,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "gray:0.52000,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "glass": true,
+          "image-name": "stripe-1.svg",
+          "name": "stripe 1",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.35294,0.04706,0.58824,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "gray:0.36000,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.3
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

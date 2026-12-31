@@ -1316,6 +1316,7 @@ test('the packaged app carries the Syphon and Spout binding and nothing else fro
   expect(config.afterPack).toBe('scripts/after-pack.cjs');
   // The Mac app is for Apple silicon alone, and Windows and Linux are built as they were.
   expect(config.mac.target).toEqual([{ target: 'dmg', arch: 'arm64' }]);
+  expect(config.mac.icon).toBe('desktop/pulsr.icon');
   expect(config.win).toEqual({ target: [{ target: 'nsis', arch: 'x64' }] });
   expect(config.linux).toEqual({
     category: 'AudioVideo',
