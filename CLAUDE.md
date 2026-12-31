@@ -54,6 +54,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - The pictures of the looks are asked for by address and never imported, because Vite writes files under 4 kB into the JavaScript and the first load would carry them.
 - `src/ui/looks.js` is the page's and the desk's, so it imports only the settings and the palettes.
 - Anything a look draws has to be in the `group` it returns, because looks are built and compiled ahead (`makeAhead`, `stage.prepare`) and anything outside the group compiles on first sight and hitches.
+- An `InstancedBufferGeometry` is given its `instanceCount` as it is built, because a look made ahead is drawn before its first `frame` and WebGPU refuses three's default of Infinity; at 0 it is not drawn, so its material is not compiled ahead.
 - A look being rehearsed ahead must not disturb what the look that is on shows.
 - An entry that keeps state at module level goes in `PANEL_LEFT_OUT` (roll.js), because the splitclock (`src/splitclock/`) draws several looks at once and two copies would share that state; a roll test finds one that is missing.
 - A shape that draws in place of the ridge says `ridge: false`, and `page: true` too if it fills the whole picture, because the lists then leave out the line and the tint (and the backdrop), which change nothing there, and a roll lands on it only by starting from its own preset.

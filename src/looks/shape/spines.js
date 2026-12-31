@@ -97,6 +97,9 @@ function boxes(most) {
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(faces.flat(2)), 3));
   geometry.setAttribute('facing', new BufferAttribute(new Float32Array(faces.flatMap((_, i) => [i, i, i, i])), 1));
   geometry.setAttribute('number', new InstancedBufferAttribute(new Float32Array(Array.from({ length: most }, (_, i) => i)), 1));
+  // Set from the start, because a look made ahead is drawn before its first frame, and WebGPU
+  // refuses three's own default of Infinity. Not 0, or nothing would be drawn to compile.
+  geometry.instanceCount = most;
   geometry.setIndex(faces.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => k + i * 4)));
   return geometry;
 }
