@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import {
   FLOWS, LAYOUTS, NEW, OPENING_PALETTE, OPENING_PRESET, PRESETS, PRESET_COLOURS, PRESET_KINDS, RETIRED, SETTINGS, SHELVED, UNLISTED, decode, defaults, encode, readLook,
-  allowed, fitted, offered, resettled, shown, writeLook,
+  allowed, fitted, nowCalled, offered, resettled, shown, writeLook,
 } from '../src/settings.js';
 import { PALETTES, findPalette } from '../src/palettes.js';
 import { SLOTS, findEntry } from '../src/looks/index.js';
@@ -62,6 +62,14 @@ test('the closer presets are pulsr’s own from another seat', () => {
   for (const [name, layout] of Object.entries(LAYOUTS)) if (name !== 'closeup') expect(layout.back, name).toBeUndefined();
   // A link written under the preset's old name opens it.
   expect(decode('preset=inyoface').values.preset).toBe('closeup');
+  for (const [was, is] of [['bliss', 'blissful'], ['dmg', 'greenlcd'], ['lavalamp', 'floatylamp'], ['minidisc', 'md']]) {
+    expect(decode(`preset=${was}`).values.preset).toBe(is);
+    expect(PRESETS).toContain(is);
+    expect(PRESETS).not.toContain(was);
+  }
+  // Only a preset's name: the scene and the shape that shared one keep it.
+  expect(decode('preset=md&scene=minidisc').values.scene).toBe('minidisc');
+  for (const odd of ['constructor', '__proto__', 3, undefined]) expect(nowCalled('preset', odd)).toBe(odd);
   expect(encode(defaults('closeup'), null)).toBe('preset=closeup');
   expect(defaults('sheet')).toEqual({
     ...defaults('immersive'), preset: 'sheet', tilt: 2, flow: 'towards live', trench: 0.25, rows: 100, speed: 50,
@@ -101,10 +109,10 @@ test('bathtime is the sea with things in it, and its link is its name alone', ()
   expect(encode(defaults('bathtime'), null)).toBe('preset=bathtime');
   expect(LAYOUTS.bathtime).toEqual({ sleeve: false, framing: 12.7 });
 });
-test('bliss is the hills with things on them, and its link is its name alone', () => {
-  expect(PRESETS).toContain('bliss');
-  expect(defaults('bliss')).toMatchObject({ scene: 'hills', line: 'turf', backdrop: 'summer', grain: 0, balls: 6, cubes: 0, trees: 0, ducks: 0, palette: 'solarized', colours: 'light blue-green' });
-  expect(encode(defaults('bliss'), null)).toBe('preset=bliss');
+test('blissful is the hills with things on them, and its link is its name alone', () => {
+  expect(PRESETS).toContain('blissful');
+  expect(defaults('blissful')).toMatchObject({ scene: 'hills', line: 'turf', backdrop: 'summer', grain: 0, balls: 6, cubes: 0, trees: 0, ducks: 0, palette: 'solarized', colours: 'light blue-green' });
+  expect(encode(defaults('blissful'), null)).toBe('preset=blissful');
 });
 
 test('the dunes preset is the dunes with worms in them, and its link is its name alone', () => {
@@ -156,7 +164,7 @@ test('the highway preset is the note board with its string, its five colours and
 });
 
 test('the presets lit by rays keep every row at full height and carry no grain', () => {
-  for (const [preset, scene, line] of [['nightswim', 'natatorium', 'poolwater'], ['plaza', 'plaza', 'tiles'], ['lacquer', 'lacquer', 'lacquer'], ['bios', 'coldstart', 'monolith', 'vespers', 'nave', 'obsidian', 'minidisc', 'minidisc', 'polycarb']]) {
+  for (const [preset, scene, line] of [['nightswim', 'natatorium', 'poolwater'], ['plaza', 'plaza', 'tiles'], ['lacquer', 'lacquer', 'lacquer'], ['bios', 'coldstart', 'monolith', 'vespers', 'nave', 'obsidian', 'md', 'minidisc', 'polycarb']]) {
     expect(PRESETS).toContain(preset);
     expect(defaults(preset)).toMatchObject({ scene, line, grain: 0, flow: 'away' });
     expect(encode(defaults(preset), null)).toBe(`preset=${preset}`);
@@ -434,7 +442,7 @@ test('every list is offered in alphabetical order, with "none" ahead of the rest
   expect(groups[1].choices[0]).toBe('division');
   // The 3D groups are the presets in a scene, and no other group has one. The lava lamp's room,
   // the reactor chamber, the rolling cube and the corridor game are with them though their shapes draw all of it.
-  for (const { label, choices: names } of PRESET_KINDS) for (const preset of names) expect(defaults(preset).scene !== 'none' || ['duke', 'idkfa', 'indigo', 'lavalamp'].includes(preset), preset).toBe(label.startsWith('3D'));
+  for (const { label, choices: names } of PRESET_KINDS) for (const preset of names) expect(defaults(preset).scene !== 'none' || ['duke', 'idkfa', 'indigo', 'floatylamp'].includes(preset), preset).toBe(label.startsWith('3D'));
   // The lines are in two groups: for the ridge on its own, then those the scenes take.
   const lines = SETTINGS.find((s) => s.name === 'line');
   expect(lines.groups.map((group) => group.label)).toEqual(['2D', '3D']);
@@ -503,7 +511,7 @@ test('a list offers what suits the look that is on', () => {
   expect(at('harmonics', 'backdrop')).toContain('graticule');
   expect(at('blip', 'backdrop')).not.toContain('graticule');
   expect(at('division', 'line', { scene: 'hills' })).toEqual(['turf']);
-  expect(at('bliss', 'line', { scene: 'none', line: 'solid' })).not.toContain('turf');
+  expect(at('blissful', 'line', { scene: 'none', line: 'solid' })).not.toContain('turf');
   for (const name of ['p100', 'hazard']) expect(at(name, 'filter').includes('teletext'), name).toBe(name === 'p100');
   // Nor is a shape that draws a whole picture by itself.
   expect(at('hazard', 'shape')).toContain('hazard');
@@ -539,11 +547,11 @@ test('a retired preset still opens from a link, and one whose pieces are gone op
 
 test('leaving a scene leaves behind what was made for it, and nothing else', () => {
   const out = (preset, change) => resettled({ ...defaults(preset), ...change });
-  expect(out('bliss', { scene: 'none' })).toMatchObject({ line: 'solid', backdrop: 'summer' });
+  expect(out('blissful', { scene: 'none' })).toMatchObject({ line: 'solid', backdrop: 'summer' });
   expect(out('hokusai', { scene: 'none' })).toMatchObject({ line: 'solid', backdrop: 'plain', filter: 'none' });
   // Metal and lava are for the ridge alone as well.
   expect(out('bathtime', { scene: 'none' }).line).toBe('mercury');
-  expect(out('bliss', { scene: 'dunes' }).line).toBe('sand');
+  expect(out('blissful', { scene: 'dunes' }).line).toBe('sand');
   // No preset's own look is changed by it.
   for (const preset of PRESETS) expect(resettled(defaults(preset)), preset).toEqual(defaults(preset));
 });

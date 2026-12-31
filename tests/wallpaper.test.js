@@ -21,6 +21,7 @@ describe('the looks a wallpaper offers', () => {
 
   it('fall back to the first for a name not known', () => {
     expect(lookFor('lighthole')).toBe('lighthole');
+    expect(lookFor('dmg')).toBe('greenlcd');
     for (const name of ['constructor', undefined, 3]) expect(lookFor(name)).toBe(LOOKS[0]);
   });
 
@@ -31,6 +32,9 @@ describe('the looks a wallpaper offers', () => {
     expect(lookOn(second, { look: third, set: second })).toBe(third);
     expect(lookOn(first, { look: third, set: second })).toBe(first);
     expect(lookOn(second, { look: 'gone', set: second })).toBe(second);
+    // Kept under a name since changed.
+    expect(lookOn('dmg', { look: third, set: 'dmg' })).toBe(third);
+    expect(lookOn(second, { look: 'dmg', set: second })).toBe('greenlcd');
   });
 
   it('are all listed in the project file, which asks for sound', () => {

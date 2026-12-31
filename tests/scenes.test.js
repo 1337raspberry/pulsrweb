@@ -58,7 +58,7 @@ test('what a scene takes', () => {
   const hills = fitted({ ...defaults('bathtime'), scene: 'hills' });
   expect([hills.shape, hills.line, hills.backdrop]).toEqual(['flat', 'turf', 'dusk']);
   expect(allowed({ scene: 'dunes' }, 'line')).toEqual(['sand']);
-  const dunes = fitted({ ...defaults('bliss'), scene: 'dunes' });
+  const dunes = fitted({ ...defaults('blissful'), scene: 'dunes' });
   expect([dunes.shape, dunes.line, dunes.backdrop]).toEqual(['flat', 'sand', 'summer']);
   expect(allowed({ scene: 'vapor' }, 'line')).toEqual(['tiles']);
   const vapor = fitted({ ...defaults('immersive'), scene: 'vapor', shape: 'mobius', line: 'zap', backdrop: 'studio' });

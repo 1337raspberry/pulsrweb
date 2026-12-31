@@ -17,13 +17,13 @@ const listed = (names) => [...names].sort((a, b) => (b === 'none') - (a === 'non
 export const OPENING_PRESET = 'division';
 // The presets shown first, under a heading of their own, while they are new. Each is in its own
 // group below as well, which is where it goes once its name is taken out of here.
-export const NEW = ['duke', 'idkfa', 'indigo', 'lavalamp'];
+export const NEW = ['duke', 'idkfa', 'indigo', 'floatylamp'];
 // Every listed preset by its kind, each kind under a heading of its own. The groups are for
 // the eye alone: whether a preset is in a scene is read from its settings.
 export const PRESET_KINDS = [
   // The ridge as it is: clean, and easy to read.
   { label: 'ridges', choices: [OPENING_PRESET, ...listed([
-    'diorama', 'sumi', 'elevate', 'funnies', 'openlate', 'og', 'p100', 'vlookup', 'sillyscope', 'borealis', 'dmg',
+    'diorama', 'sumi', 'elevate', 'funnies', 'openlate', 'og', 'p100', 'vlookup', 'sillyscope', 'borealis', 'greenlcd',
     'heatgraph', 'walldots', 'lido', 'tspin',
   ])] },
   // Still the ridge, bent into something else or put through something.
@@ -32,11 +32,11 @@ export const PRESET_KINDS = [
     'mirrorhole', 'moshtext', 'obi', 'runner', 'spacecam', 'struggler', 'ttyworld',
   ]) },
   // The ridge as a solid thing, in a simple place built round it.
-  { label: '3D ridges', choices: listed(['bathtime', 'bliss', 'dunes', 'highway', 'lacquer', 'moon', 'plaza', 'snare', 'vapor']) },
+  { label: '3D ridges', choices: listed(['bathtime', 'blissful', 'dunes', 'highway', 'lacquer', 'moon', 'plaza', 'snare', 'vapor']) },
   // A whole place, with the ridge as part of it.
   { label: '3D scenes', choices: listed([
-    'bios', 'clearwater', 'duke', 'fionnsway', 'glowtide', 'haar', 'hellscape', 'hokusai', 'idkfa', 'indigo', 'lagoon', 'launchbay', 'lavalamp',
-    'marshmallow', 'minidisc', 'motocross', 'nightswim', 'northpole', 'vespers',
+    'bios', 'clearwater', 'duke', 'fionnsway', 'glowtide', 'haar', 'hellscape', 'hokusai', 'idkfa', 'indigo', 'lagoon', 'launchbay', 'floatylamp',
+    'marshmallow', 'md', 'motocross', 'nightswim', 'northpole', 'vespers',
   ]) },
   // Pictures with the ridge mixed in, hidden or gone.
   { label: 'abstract', choices: listed([
@@ -349,7 +349,7 @@ const PRESET_VALUES = {
   },
   // Green downs under a clear sky, the music raising hills in the lawn, with chrome balls
   // dropped on the beat to roll about on it.
-  bliss: {
+  blissful: {
     ...IMMERSIVE, scene: 'hills', line: 'turf', backdrop: 'summer', peak: 0.7, rows: 200, spacing: 0.37, speed: 80, span: 2, spread: 0, edgeTaper: 0.26,
     grain: 0, balls: 6,
   },
@@ -447,7 +447,7 @@ const PRESET_VALUES = {
   },
   // An open minidisc deck, the disc's cartridge cut away: the music written in relief round the
   // turning disc, and the deck's own glass display behind it as the bars.
-  minidisc: {
+  md: {
     ...IMMERSIVE, scene: 'minidisc', line: 'polycarb', peak: 0.68, rows: 220, speed: 60, spread: 1.4, gamma: 3.2, edgeTaper: 0.12,
     depthScale: 1, fadeCurve: 0, alpha: 1, grain: 0,
   },
@@ -466,7 +466,7 @@ const PRESET_VALUES = {
   },
   // A lava lamp in the corner of a dim room beside a valve amplifier: the wax throws out a horn
   // for each stretch of the spectrum, and a drop blows the cap off.
-  lavalamp: {
+  floatylamp: {
     ...IMMERSIVE, shape: 'lavalamp', peak: 0.6, speed: 40, rows: 100, spread: 0.5, smooth: 0.1, grain: 0, noise: 0, edgeTaper: 0, gamma: 3, floorCut: 0.5,
     attack: 1, fov: 38, tilt: 4,
   },
@@ -547,7 +547,7 @@ const PRESET_VALUES = {
   },
   // A sketch in a puddle under a banded sun, on a pocket games console's little green
   // screen.
-  dmg: {
+  greenlcd: {
     shape: 'puddle', line: 'sketch', tint: 'glitter', backdrop: 'retrosun', filter: 'vignette',
     filter2: 'pocket', peak: 0.45, rows: 76, lineWidth: 1.35, smooth: 0.12, grain: 0.1, noise: 0.025,
     span: 0.68, edgeTaper: 0.1, trench: 0.02, spacing: 0.58, depthScale: 0.25, alpha: 0.99,
@@ -843,7 +843,7 @@ export const PRESET_COLOURS = {
   camino: { palette: 'ayu', colours: 'blue-purple' },
   struggler: { palette: 'rose-pine', colours: 'moon iris-love' },
   lighthole: { palette: 'gotham', colours: 'cyan-red' },
-  dmg: { palette: 'kanagawa', colours: 'white' },
+  greenlcd: { palette: 'kanagawa', colours: 'white' },
   heatgraph: { palette: 'everforest', colours: 'aqua-yellow' },
   mirrorhole: { palette: 'nord', colours: 'frost-aurora' },
   fizzy: { palette: 'nord', colours: 'frost' },
@@ -871,7 +871,7 @@ export const PRESET_COLOURS = {
   hokusai: { palette: 'solarized', colours: 'light blue-green' },
   glowtide: { palette: 'tokyo-night', colours: 'teal-blue' },
   clearwater: { palette: 'solarized', colours: 'light blue-green' },
-  bliss: { palette: 'solarized', colours: 'light blue-green' },
+  blissful: { palette: 'solarized', colours: 'light blue-green' },
   dunes: { palette: 'rose-pine', colours: 'moon gold-love' },
   vapor: { palette: 'solarized', colours: 'light blue-magenta' },
   moon: { palette: 'greyscale', colours: 'grey-white' },
@@ -921,10 +921,10 @@ export const PRESET_COLOURS = {
   spaghettify: { palette: 'kanagawa', colours: 'violet-pink' },
   bios: { palette: 'ayu', colours: 'blue-purple' },
   vespers: { palette: 'ayu', colours: 'blue-purple' },
-  minidisc: { palette: 'dracula', colours: 'cyan-pink' },
+  md: { palette: 'dracula', colours: 'cyan-pink' },
   launchbay: { palette: 'gotham', colours: 'cyan-red' },
   marshmallow: { palette: 'gotham', colours: 'green-orange' },
-  lavalamp: { palette: 'dracula', colours: 'purple-orange' },
+  floatylamp: { palette: 'dracula', colours: 'purple-orange' },
   duke: { palette: 'print', colours: 'reactor' },
   indigo: { palette: 'print', colours: 'indigo' },
   idkfa: { palette: 'print', colours: 'shareware' },
@@ -962,7 +962,7 @@ export const LAYOUTS = {
   camino: { ...CLOSE, view: { position: [-0.59, 2.55, 5.03], target: [0, 2, -5] } },
   struggler: { ...OPEN, view: { position: [-0.06, 12.74, 12.35], target: [-0.01, 0.09, -8.35] } },
   lighthole: { ...OPEN, view: { position: [-0.22, 2.28, 8.98], target: [-0.01, 2.28, -7.5] } },
-  dmg: { ...SLEEVE, view: { position: [-10.92, 3.6, 15.93], target: [1.08, 1.27, -2.8] } },
+  greenlcd: { ...SLEEVE, view: { position: [-10.92, 3.6, 15.93], target: [1.08, 1.27, -2.8] } },
   heatgraph: { ...OPEN, view: { position: [2.09, 4.23, 12.56], target: [-0.88, 2.57, -7.17] } },
   mirrorhole: { ...OPEN, view: { position: [-0.56, 2.49, 12.77], target: [-0.85, 2.24, -7.5] } },
   fizzy: { ...OPEN, view: { position: [3.57, 2.8, 12.83], target: [-0.67, 2.1, -6.8] } },
@@ -990,7 +990,7 @@ export const LAYOUTS = {
   hokusai: { sleeve: false, framing: 12.7 },
   glowtide: { sleeve: false, framing: 12.7 },
   clearwater: { sleeve: false, framing: 12.7 },
-  bliss: { sleeve: false, framing: 12.7 },
+  blissful: { sleeve: false, framing: 12.7 },
   dunes: { sleeve: false, framing: 12.7 },
   vapor: { sleeve: false, framing: 12.7 },
   moon: { sleeve: false, framing: 12.7 },
@@ -1005,7 +1005,7 @@ export const LAYOUTS = {
   haar: { sleeve: false, framing: 12.7 },
   bios: { sleeve: false, framing: 12.7 },
   vespers: { sleeve: false, framing: 12.7, view: { position: [3.4, 6.18, 23.07], target: [1.43, 6.55, -13.5] } },
-  minidisc: { sleeve: false, framing: 12.7, view: { position: [1.48, 9.2, 28.21], target: [3.75, 1.12, 0.32] } },
+  md: { sleeve: false, framing: 12.7, view: { position: [1.48, 9.2, 28.21], target: [3.75, 1.12, 0.32] } },
   launchbay: { sleeve: false, framing: 12.7 },
   highway: { sleeve: false, framing: 23, view: { position: [0.18, 8.58, 23.29], target: [0.03, 2.25, -6.13] } },
   marshmallow: { sleeve: false, framing: 15.2 },
@@ -1218,7 +1218,9 @@ function safeDecode(text) {
 }
 
 // Choices that go by another name now, so that links written with the old one still open.
-const RENAMED = { preset: { inyoface: 'closeup' } };
+const RENAMED = { preset: { inyoface: 'closeup', bliss: 'blissful', dmg: 'greenlcd', lavalamp: 'floatylamp', minidisc: 'md' } };
+// What the choice `value` of the setting `name` is called now: itself, unless it was renamed.
+export const nowCalled = (name, value) => (Object.hasOwn(RENAMED, name) && Object.hasOwn(RENAMED[name], value) ? RENAMED[name][value] : value);
 // Line styles that are shapes now: a link that names one gets the shape, whatever shape it
 // names, and the plain line.
 const TO_SHAPE = ['traces'];
@@ -1254,7 +1256,7 @@ export function decode(fragment) {
       shaped = written;
       continue;
     }
-    const raw = RENAMED[name]?.[written] ?? written;
+    const raw = nowCalled(name, written);
     if (name === 'view') {
       view = parseView(raw);
       continue;

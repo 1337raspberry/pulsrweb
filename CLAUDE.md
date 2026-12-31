@@ -34,6 +34,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 
 - All motion runs on seconds, not frames (`follow(current, target, dt, tau)`), so it looks the same at any refresh rate.
 - `decode()` in `settings.js` must never throw and returns only known settings with valid values; old names keep working through `RENAMED` and `TO_FILTER`, so never drop an entry from them, or old links break.
+- A preset's name that comes from outside a link (a message, a bank's slot, the wallpaper host's setting) goes through `nowCalled` before it is looked up, because it may be one from before a rename.
 - Panel headings in a list are disabled options, because tweakpane's list goes by index, so a heading has to be an entry of the list.
 - A line, backdrop or filter that only works in the look it was made for says `home: true`, and is offered and rolled only there: the preset that has it, or that preset's scene (`homesOf` in settings.js works out which). A filter that needs a scene or the ridge says so in `needs`.
 - What suits a look is for `offered()`, which the lists, the knobs and the rolls go by, and never for `allowed()`, because `decode()` drops whatever `allowed()` refuses and old links and saved looks would change.

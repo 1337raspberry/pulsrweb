@@ -2,9 +2,11 @@
 // program showing it puts in front of people. Nothing here draws, so the build reads it too
 // (scripts/wallpaper-project.mjs).
 
+import { nowCalled } from '../settings.js';
+
 // The looks in the order they are listed, the first being the one it opens on.
 export const LOOKS = [
-  'division', 'borealis', 'bside', 'camino', 'diorama', 'dmg', 'harmonics', 'lighthole', 'llama',
+  'division', 'borealis', 'bside', 'camino', 'diorama', 'greenlcd', 'harmonics', 'lighthole', 'llama',
   'polygraph', 'sillyscope', 'struggler', 'sumi', 'tspin', 'ttyworld', 'vlookup',
 ];
 
@@ -12,7 +14,7 @@ export const LOOKS = [
 // framed so close that its ridge runs off the picture: on the page the view can be moved
 // back by hand, and here it cannot.
 const BACK = {
-  borealis: 1.25, camino: 1.15, diorama: 1.35, dmg: 1.1, llama: 1.15, sumi: 1.35, tspin: 1.2,
+  borealis: 1.25, camino: 1.15, diorama: 1.35, greenlcd: 1.1, llama: 1.15, sumi: 1.35, tspin: 1.2,
 };
 // The looks whose ridge is laid over a chart or a ruler that fills the picture. The camera
 // keeps its place for them, because the two part when it moves.
@@ -47,14 +49,18 @@ export function densityFor(width, height) {
   return Math.max(steps * DENSITY_STEP, DENSITY_STEP);
 }
 
+// The look `name` is, whichever of its names it goes by, or null for one not known: what a program
+// or the page kept can be older than a look's name.
+const known = (name) => (LOOKS.includes(nowCalled('preset', name)) ? nowCalled('preset', name) : null);
+
 // The look to show for `name`, as the program gives it: the first for a name not known.
-export const lookFor = (name) => (LOOKS.includes(name) ? name : LOOKS[0]);
+export const lookFor = (name) => known(name) ?? LOOKS[0];
 
 // The look to show, where one can be picked both in the program's settings and on the page,
 // which cannot change the program's. `set` is the one set there, and `kept` what the page
 // kept when one was last picked on it: `{ look, set }`, `set` being the setting at the
 // time. Whichever was changed last holds.
-export const lookOn = (set, kept) => (kept && LOOKS.includes(kept.look) && kept.set === lookFor(set) ? kept.look : lookFor(set));
+export const lookOn = (set, kept) => (kept && known(kept.look) && lookFor(kept.set) === lookFor(set) ? known(kept.look) : lookFor(set));
 
 // What `percent` comes to as a share, as the program gives it for the setting `of`
 // (RESOLUTION, SIZE or DISTANCE), kept within its limits.

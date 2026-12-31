@@ -22,6 +22,10 @@ test('a slot named after its preset takes the name of the look kept over it', ()
   bank.put(1, 'preset=tspin', 'tspin');
   bank.put(1, 'preset=hazard&peak=0.7');
   expect(bank.get(1).name).toBe('hazard');
+  // So does one named after a preset that goes by another name now.
+  bank.put(2, 'preset=dmg', 'dmg');
+  bank.put(2, 'preset=hazard');
+  expect(bank.get(2).name).toBe('hazard');
   // The opening preset goes unsaid in a look, and one that is not listed gives no name.
   bank.put(1, 'line=neon');
   expect(bank.get(1).name).toBe('division');

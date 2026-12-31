@@ -10,7 +10,7 @@ import { distanceFor, poseToPosition, roamedPose } from '../src/scene/view-math.
 
 // The presets that a roll into some scenes starts from, in place of a plain one, and what it
 // leaves as that preset has it.
-const STAGED_BY = { minidisc: 'minidisc', coldstart: 'bios', campsite: 'marshmallow', nave: 'vespers' };
+const STAGED_BY = { minidisc: 'md', coldstart: 'bios', campsite: 'marshmallow', nave: 'vespers' };
 const KEPT = ['rows', 'spacing', 'span'];
 
 // The shapes that draw in place of the ridge, which a roll lands on only in their own presets.

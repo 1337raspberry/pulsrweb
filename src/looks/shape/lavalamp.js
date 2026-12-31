@@ -4,7 +4,7 @@
 // are, and each of its valves glows with a quarter of the spectrum. As the bass goes missing from
 // the music the wax crowds up and the cap trembles; when it comes back, on the drop, the cap is
 // blown off, the wax bursts out and runs down over everything, the camera is knocked back, and
-// then the cap falls home and the lamp fills again from its base. It is the `lavalamp` preset's
+// then the cap falls home and the lamp fills again from its base. It is the `floatylamp` preset's
 // own shape and fills the picture, so no line, tint or backdrop shows.
 import { Color, Group } from 'three/webgpu';
 import { uniform, vec3 } from 'three/tsl';

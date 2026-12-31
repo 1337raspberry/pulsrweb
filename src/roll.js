@@ -57,7 +57,7 @@ const STAGED = 0.75;
 // it moves, and the preset's flow, as the scene is laid out for it.
 const LAID_OUT = ['rows', 'spacing', 'span'];
 const OWN_STAGING = {
-  minidisc: { preset: 'minidisc', kept: LAID_OUT },
+  minidisc: { preset: 'md', kept: LAID_OUT },
   coldstart: { preset: 'bios', kept: LAID_OUT },
   campsite: { preset: 'marshmallow', kept: LAID_OUT },
   nave: { preset: 'vespers', kept: LAID_OUT },

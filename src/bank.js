@@ -3,7 +3,7 @@
 // a bank is plain text all the way down and can be written to a file and read back on
 // another machine. Slots are numbered from 1 and keep their numbers: taking one out leaves
 // a gap rather than moving the rest up.
-import { OPENING_PRESET, RETIRED, SETTINGS, readLook } from './settings.js';
+import { OPENING_PRESET, RETIRED, SETTINGS, nowCalled, readLook } from './settings.js';
 
 export const MOST_SLOTS = 64;
 const MOST_NAME = 40;
@@ -21,7 +21,7 @@ const PRESETS = new Set([...SETTINGS.find((s) => s.name === 'preset').choices, .
 // stays. A preset's name was only ever that look's own, and gives way to the preset the new
 // look comes from, or to the slot's number where that is none of the listed ones.
 function nameOver(held, look, n) {
-  if (!held || !PRESETS.has(held.name)) return held?.name;
+  if (!held || !PRESETS.has(nowCalled('preset', held.name))) return held?.name;
   const from = readLook(look)?.values.preset ?? OPENING_PRESET;
   return PRESETS.has(from) ? from : tidy('', n);
 }

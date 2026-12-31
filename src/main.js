@@ -12,7 +12,7 @@ import { createPace } from './scene/pace.js';
 import { HistoryRows } from './scene/history-rows.js';
 import { filterContext, lensOf, lightOf, meshValues, ridgeLook, rigLayout } from './scene/look-setup.js';
 import { createRidgeMesh, WIDTH as ROW_WIDTH } from './scene/ridge-mesh.js';
-import { LAYOUTS, OBJECTS, PRESET_COLOURS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse, offered, readLook, resettled, writeLook } from './settings.js';
+import { LAYOUTS, OBJECTS, PRESET_COLOURS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse, nowCalled, offered, readLook, resettled, writeLook } from './settings.js';
 import { findPalette, findGradient } from './palettes.js';
 import { deal } from './milky.js';
 import { LOCKS, ROLLED, ROLLED_WILD, anyPreset, lockedNames, roll, rollView } from './roll.js';
@@ -2260,6 +2260,7 @@ function nudge(name) {
 function setTo(name, value) {
   const s = SETTING.get(name);
   if (!s) return;
+  value = nowCalled(name, value);
   if (s.kind === 'number') {
     if (typeof value === 'number' && Number.isFinite(value)) setByHand(name, Math.min(s.max, Math.max(s.min, value)));
   } else if (s.kind === 'boolean') {
