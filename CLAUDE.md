@@ -54,8 +54,10 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - Every listed preset has a picture in `public/looks/` (a test holds to it), filmed with a tool in the maintainer's private repo, so a look that changes for good needs its picture filmed again.
 - The introduction's steps are entries of the browser's history (`src/ui/trail.js`), so a step is only ever gone to through `intro`, and `intro.leave()` takes them out again once the sound starts, because otherwise back would step through a way in that is over instead of leaving the site.
 - What is over the picture and new goes in the lists of `body.bare`, `body.clearing` and `body.choosing` in `styles.css`, or it stays up when the rest is put away.
-- The pictures of the looks are asked for by address and never imported, because Vite writes files under 4 kB into the JavaScript and the first load would carry them.
-- `src/ui/looks.js` is the page's and the desk's, so it imports only the settings and the palettes.
+- Everything a part of a look can be has a picture in `public/parts/`, unless it belongs to one preset and has that preset's (`pictureOf` in `src/ui/looks.js`; a test holds to it), filmed with a tool in the maintainer's private repo, so a new line, tint, backdrop or filter needs one filmed.
+- The pictures of the looks and of their parts are asked for by address and never imported, because Vite writes files under 4 kB into the JavaScript and the first load would carry them.
+- `src/ui/looks.js` is the page's and the desk's, so it imports only the settings and the palettes: what a look's parts can be is handed to it (`parts`), and the column beside its pictures is `src/ui/column.js`, which only the page has.
+- What the options and the looks' panel both show is told to both by `makePanel` (`src/ui/controls.js`), because either can be open without the other.
 - Anything a look draws has to be in the `group` it returns, because looks are built and compiled ahead (`makeAhead`, `stage.prepare`) and anything outside the group compiles on first sight and hitches.
 - An `InstancedBufferGeometry` is given its `instanceCount` as it is built, because a look made ahead is drawn before its first `frame` and WebGPU refuses three's default of Infinity; at 0 it is not drawn, so its material is not compiled ahead.
 - A look being rehearsed ahead must not disturb what the look that is on shows.

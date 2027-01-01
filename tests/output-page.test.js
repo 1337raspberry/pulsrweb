@@ -189,7 +189,7 @@ test('the remote controls publish what the real ones would show', () => {
   expect(publisher.state.rolling.locked).toEqual(['line']);
   // Milky mode can be turned on from a controller too, so it is the page that says it is on.
   expect(publisher.state.rolling.milky).toBe(false);
-  panel.showMilky(true);
+  panel.showRolling({ milky: true });
   expect(publisher.state.rolling.milky).toBe(true);
 });
 

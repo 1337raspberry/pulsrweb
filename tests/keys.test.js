@@ -61,8 +61,8 @@ test('a key typed into a field is the field\'s', () => {
 const inside = (...own) => ({ closest: (wanted) => (wanted.split(',').map((w) => w.trim()).some((w) => own.includes(w)) ? {} : null) });
 
 test('the arrows belong to a list, a menu and a slider, in the single window and the desk alike', () => {
-  expect(ARROWS_OWNED).toBe('select, menu, .tp-sldv_t, #looks');
-  for (const own of ['select', 'menu', '.tp-sldv_t', '#looks']) expect(arrowsOwned(inside(own)), own).toBe(true);
+  expect(ARROWS_OWNED).toBe('select, menu, .tp-sldv_t, #looks .main');
+  for (const own of ['select', 'menu', '.tp-sldv_t', '#looks .main']) expect(arrowsOwned(inside(own)), own).toBe(true);
   for (const own of ['button', 'input:not([type="checkbox"])', '[contenteditable]']) expect(arrowsOwned(inside(own)), own).toBe(false);
   expect(arrowsOwned(undefined)).toBe(false);
   expect(arrowsOwned({})).toBe(false);

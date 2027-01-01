@@ -10,6 +10,9 @@ import { createTransport } from './transport.js';
 import { createDiagnostics } from './diagnostics.js';
 import { createControlList } from './list.js';
 import { createLooks } from './looks.js';
+import { createColumn } from './column.js';
+import { createHelp } from './help.js';
+import { partsOf } from '../parts.js';
 import { createPicker } from './picker.js';
 import { createPanel } from './panel.js';
 
@@ -31,8 +34,8 @@ const page = {
 // the desktop app, and `version` the pulsr this is, both for the control list. `on` holds
 // each control's callbacks, by control: `intro`, `status`, `inputs`, `transport`, `poster`,
 // `diagnostics` (with the capture it checks), `list`, `looks` and `picker`. They are made in this order, as some
-// read the page as they are made. The options are made later, by `makePanel`, once the
-// graphics are up.
+// read the page as they are made. The options, and what makes the looks a panel of their own, are
+// made later, by `makePanel`, once the graphics are up.
 export function createControls({ where, sources, desk, app, desktop, version, on }) {
   const intro = createIntro({ where, sources, desk, app, ...on.intro });
   const status = createStatus(on.status);
@@ -42,8 +45,39 @@ export function createControls({ where, sources, desk, app, desktop, version, on
   const diagnostics = createDiagnostics(on.diagnostics);
   // The control list, a sheet that opens beside the options.
   const list = createControlList({ desktop, version, ...on.list });
-  // A picture of every look, a sheet in the same place.
-  const looks = createLooks(on.looks);
+  // The looks, a sheet in the same place. What it shows of the look that is on, and what it changes,
+  // is there once the options are.
+  let given = null;
+  let turned = () => {};
+  const looks = createLooks({
+    ...on.looks,
+    parts: () => (given ? partsOf(given.values) : []),
+    onTake: (changes) => given?.onChanges(changes),
+    onTurn: (name) => turned(name),
+  });
   const picker = createPicker(on.picker);
-  return { status, intro, inputs, transport, diagnostics, list, looks, picker, page, makePanel: (args) => createPanel(args) };
+
+  // The options and the looks' column, which are told of everything together.
+  function makePanel(args) {
+    given = args;
+    const help = createHelp();
+    const column = createColumn({ ...args, looks, help });
+    const stepped = (step) => (...by) => {
+      step(...by);
+      // Once the looks have been shown as they are now.
+      queueMicrotask(looks.follow);
+    };
+    const panel = createPanel({ ...args, help, onPart: looks.swap, onStepPreset: stepped(args.onStepPreset), onStepPart: stepped(args.onStepPart) });
+    turned = (name) => {
+      column.turned(name);
+      panel.pickPart(name);
+    };
+    const both = (name) => (...now) => {
+      panel[name](...now);
+      column[name](...now);
+    };
+    return { ...panel, ...Object.fromEntries(['refresh', 'showWanted', 'showLocked', 'showUndo', 'showRolling', 'showAuto'].map((name) => [name, both(name)])) };
+  }
+
+  return { status, intro, inputs, transport, diagnostics, list, looks, picker, page, makePanel };
 }

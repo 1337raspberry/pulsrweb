@@ -1,27 +1,34 @@
 // The control panel, top right: the basic settings and two buttons, with everything else
-// folded away under `more`. One button copies the look as text, and a box under it holds
-// that text, to copy out or to paste another look over. Three more folders are for keeping
-// and clear screen: the bank of kept looks, what a random look leaves alone and how often
-// the look changes by itself, and what a controller or a control surface is tied to.
+// folded away under `more`. A part of the look with a list of its own is a button with what is
+// on written on it, which opens the pictures of what else it can be (looks.js). One button
+// copies the look as text, and a box under it holds that text, to copy out or to paste another
+// look over. Three more folders are for keeping and clear screen: the bank of kept looks, what
+// a random look leaves alone and how often the look changes by itself, and what a controller or
+// a control surface is tied to.
 import { Pane } from 'tweakpane';
-import { SETTINGS, allowed, offered, shown } from '../settings.js';
+import { SETTINGS, offered, shown } from '../settings.js';
 import { LOCKS } from '../roll.js';
-import { AUTO_EVERY, AUTO_MODES, AUTO_UNITS } from '../auto.js';
 import { targets } from '../control/targets.js';
 import { createPartButtons } from './part-buttons.js';
-import { bindSetting } from './rows.js';
+import { autoRows, bindSetting, rollingRows, sliderFolders } from './rows.js';
 
-const FOLDERS = ['music reactivity', 'motion', 'shape', 'depth', 'camera', 'lens'];
 // How long the copy button shows what happened, in ms.
 const COPIED_MS = 2000;
 const COLOURS = SETTINGS.find((s) => s.name === 'colours');
 
 const PRESET = SETTINGS.find((s) => s.name === 'preset');
+// The parts of the look that are one list each.
+const PARTS = SETTINGS.filter((s) => s.group === 'look');
+// What is picked for the up and down keys when it is the colours of every palette, in the looks'
+// panel, rather than the list here with those of the palette that is on.
+const EVERY_COLOUR = 'every colour';
+const STEPPED = new Map([...PARTS.map((s) => [s.name, s.name]), [EVERY_COLOUR, 'colours']]);
 
-// `onPresets()` opens the pictures of the presets, and `onStepPreset(by)` steps through them.
-// `onRollPart(part)` rolls one part of the look (src/parts.js) and `onUndo()` takes back the last
-// change made here.
-export function createPanel({ values, onChange, onPresets, onStepPreset, onRollPart, onUndo, onPutBack, onResetView, onCopyLook, onWild, lookText, onPasteLook, bank, rolling: rolled, control }) {
+// `onPart(part)` opens the pictures of a part of the look (src/parts.js), the presets among them.
+// `onStepPreset(by)` steps through the presets and `onStepPart(part, by)` through another part.
+// `onRollPart(part)` rolls one part and `onUndo()` takes back the last change made by hand. `help` is
+// the page's bubble (help.js).
+export function createPanel({ values, help, onChange, onPart, onStepPreset, onStepPart, onRollPart, onUndo, onPutBack, onResetView, onCopyLook, onWild, lookText, onPasteLook, bank, rolling: rolled, control }) {
   const container = document.createElement('div');
   container.id = 'controls';
   document.body.append(container);
@@ -31,27 +38,8 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onRollP
   // Set while the panel catches up with `values`, so that does not echo back.
   let refreshing = false;
 
-  // One bubble for the whole panel, shown beside the label the pointer is on.
-  const bubble = document.createElement('div');
-  bubble.id = 'help';
-  bubble.setAttribute('role', 'tooltip');
-  bubble.hidden = true;
-  document.body.append(bubble);
-
-  // Hovering the label of `row` says what its setting does; the label takes a help cursor.
-  function explain(row, text) {
-    const label = row.querySelector('.tp-lblv_l');
-    if (!label) return;
-    label.classList.add('explained');
-    label.addEventListener('pointerenter', () => {
-      const at = label.getBoundingClientRect();
-      bubble.textContent = text;
-      bubble.style.top = `${at.top + at.height / 2}px`;
-      bubble.style.right = `${window.innerWidth - container.getBoundingClientRect().left + 8}px`;
-      bubble.hidden = false;
-    });
-    label.addEventListener('pointerleave', () => { bubble.hidden = true; });
-  }
+  // Hovering the label of a row says what its setting does.
+  const explain = help.beside(container, 'left');
 
   // The list that the up and down keys step through: the one last picked, by its name. A
   // list is picked by a press anywhere on its row, its name included, which opens
@@ -76,13 +64,21 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onRollP
     select.addEventListener('focus', () => pick(name));
     select.addEventListener('change', () => pick(name));
   }
-  // The pictures of the presets have been opened, so the up and down keys step through those.
-  const pickPresets = () => pick(PRESET.name);
+  // The pictures of a part have been opened, so the up and down keys step through those. A part
+  // that is no list leaves them with what they had.
+  function pickPart(part) {
+    if (part === 'colours') pick(EVERY_COLOUR);
+    else if (part === PRESET.name || STEPPED.has(part)) pick(part);
+  }
   // Moves the picked list `by` choices on, past any heading and round at either end, as
   // if the choice had been made in it. Gives whether there was a list to move.
   function step(by) {
     if (picked === PRESET.name) {
       onStepPreset(by);
+      return true;
+    }
+    if (STEPPED.has(picked)) {
+      onStepPart(STEPPED.get(picked), by);
       return true;
     }
     const select = rowOf(picked)?.querySelector('select');
@@ -99,7 +95,6 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onRollP
     return true;
   }
 
-  // `only`, if given, is the choices to offer in place of the setting's own.
   // The setting whose own row is being changed, for as long as that takes.
   let changing = null;
   function changed(name, value) {
@@ -107,6 +102,7 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onRollP
     try { onChange(name, value); } finally { changing = null; }
   }
   const partButtons = createPartButtons({ locked: rolled.locked, onRoll: onRollPart, onLock: rolled.onLock });
+  // `only`, if given, is the choices to offer in place of the setting's own.
   const bind = (parent, s, index, only = null) => {
     const binding = bindSetting(parent, model, s, {
       index, only, onChange: changed, onPutBack, isRefreshing: () => refreshing, explain, pickable,
@@ -115,13 +111,14 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onRollP
     return binding;
   };
 
-  function presetRow() {
-    const row = pane.addButton({ label: PRESET.label, title: values.preset }).on('click', () => onPresets());
-    row.element.dataset.list = PRESET.name;
-    row.element.classList.toggle('picked', picked === PRESET.name);
-    row.element.addEventListener('pointerdown', () => pick(PRESET.name));
-    explain(row.element, PRESET.help);
-    partButtons.dress(row.element, PRESET.name);
+  // A part's row: a button with what is on written on it, which opens the pictures.
+  function partRow(parent, s) {
+    const row = parent.addButton({ label: s.label, title: values[s.name] }).on('click', () => onPart(s.name));
+    row.element.dataset.list = s.name;
+    row.element.classList.toggle('picked', picked === s.name);
+    row.element.addEventListener('pointerdown', () => pick(s.name));
+    explain(row.element, s.help);
+    partButtons.dress(row.element, s.name);
     return row;
   }
   // The look picked and still being made, `{ preset, slot }`, or null.
@@ -133,40 +130,26 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onRollP
   }
 
   const basics = SETTINGS.filter((s) => s.group === 'basic');
-  // The preset's row is a button with its name on it, which opens the pictures of them all.
-  const bindings = new Map(basics.map((s) => [s.name, s === PRESET ? presetRow() : bind(pane, s)]));
-  // What a look is put together from, one list per slot. Each list offers only what suits the
-  // rest of the look; `built` is what each was last built with, null for all of it.
+  const bindings = new Map(basics.map((s) => [s.name, s === PRESET ? partRow(pane, s) : bind(pane, s)]));
+  // What a look is put together from, one row per slot.
   const look = pane.addFolder({ title: 'look', expanded: true });
-  const parts = SETTINGS.filter((x) => x.group === 'look');
-  const built = new Map(parts.map((s) => [s.name, offered(model, s.name)]));
-  const lookBindings = new Map(parts.map((s) => [s.name, bind(look, s, undefined, built.get(s.name))]));
+  const lookRows = new Map(PARTS.map((s) => [s.name, partRow(look, s)]));
   // How many of each thing are in the scene: only those it takes are offered.
   const objectsFolder = look.addFolder({ title: 'objects', expanded: false });
   partButtons.dress(objectsFolder.element, 'objects');
   const objectBindings = new Map(SETTINGS.filter((x) => x.group === 'objects').map((s) => [s.name, bind(objectsFolder, s)]));
-  // The flow's row under 'more', which the scene limits as it does the look's lists: where
-  // it is, and the choices it was last built with.
-  let flowRow = null;
-  // A list whose choices have changed with the look is built again with only those; what
-  // makes no difference to the look is left out. A list is never built again in the middle of a
-  // change made in it, which would pull it from under itself: it waits for the next change.
+  // The sliders under 'more', once they are there.
+  let sliders = null;
+  // What makes no difference to the look is left out. The flow's list is never built again in the
+  // middle of a change made in it, which would pull it from under itself: it waits for the next change.
   function showLimits() {
-    parts.forEach((s, i) => {
-      const only = offered(model, s.name);
-      if (s.name !== changing && String(only) !== String(built.get(s.name))) {
-        look.remove(lookBindings.get(s.name));
-        lookBindings.set(s.name, bind(look, s, i, only));
-        built.set(s.name, only);
-      }
-      lookBindings.get(s.name).hidden = !shown(model, s.name);
-    });
-    const flows = allowed(model, 'flow');
-    if (flowRow && changing !== 'flow' && String(flows) !== String(flowRow.only)) {
-      const index = flowRow.folder.children.indexOf(flowRow.binding);
-      flowRow.folder.remove(flowRow.binding);
-      Object.assign(flowRow, { binding: bind(flowRow.folder, flowRow.s, index, flows), only: flows });
+    for (const s of PARTS) {
+      const row = lookRows.get(s.name);
+      row.title = model[s.name];
+      row.hidden = !shown(model, s.name);
+      partButtons.limit(s.name, offered(model, s.name)?.length === 1);
     }
+    if (changing !== 'flow') sliders?.limit();
     let any = false;
     for (const [name, binding] of objectBindings) {
       binding.hidden = !shown(model, name);
@@ -178,26 +161,7 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onRollP
   const taking = pane.addButton({ title: 'undo', disabled: true }).on('click', () => onUndo());
   taking.element.title = 'takes back the last change made here, one at a time. cmd or ctrl + Z';
   const showUndo = (any) => { taking.disabled = !any; };
-  // Not part of a look: how far the R key's roll of a random one goes, and whether it
-  // keeps out of the scenes; whether the music sets off drops; and whether every look is folded.
-  const rolling = { wild: false, flat: rolled.flat, chill: rolled.chill, milky: rolled.milky };
-  const wilder = pane.addBinding(rolling, 'wild', { label: 'even more random' }).on('change', (event) => onWild(event.value));
-  explain(wilder.element, 'R rolls every shape, depth and camera slider and moves the camera: all but music reactivity');
-  const flatter = pane.addBinding(rolling, 'flat', { label: 'no 3D worlds' }).on('change', (event) => rolled.onFlat(event.value));
-  explain(flatter.element, 'random looks and auto mode keep out of the 3D scenes and the lines made for them, the heaviest to draw');
-  const calmer = pane.addBinding(rolling, 'chill', { label: 'chill mode' }).on('change', (event) => rolled.onChill(event.value));
-  explain(calmer.element, 'the music sets off no drops, however hard it hits. the H key still does');
-  const milkier = pane.addBinding(rolling, 'milky', { label: 'milky mode' }).on('change', (event) => {
-    if (!refreshing) rolled.onMilky(event.value);
-  });
-  explain(milkier.element, 'every look, picked or random, gets a filter that folds it up, and sometimes a second. links and the bank keep the look without them');
-  function showMilky(on) {
-    const was = refreshing;
-    refreshing = true;
-    rolling.milky = on;
-    milkier.refresh();
-    refreshing = was;
-  }
+  const rollRows = rollingRows(pane, { ...rolled, onWild }, explain);
 
   // ---- the bank: the looks kept, by slot ----
   const banked = { slot: 0, name: '' };
@@ -276,26 +240,9 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onRollP
     partButtons.show(locked);
     refreshing = was;
   }
-  const auto = { ...rolled.auto };
-  const list = (choices) => choices.map((c) => ({ text: c, value: c }));
-  const autoRows = [
-    [rollFolder.addBinding(auto, 'mode', { label: 'auto', options: list(AUTO_MODES) }), 'changes the look by itself: to a random one, or to the bank’s next slot. the A key turns it on and off'],
-    [rollFolder.addBinding(auto, 'every', { label: 'every', ...AUTO_EVERY }), 'how long each look stays'],
-    [rollFolder.addBinding(auto, 'unit', { label: 'counted in', options: list(AUTO_UNITS) }), 'seconds, or beats as pulsr hears them (kicks, mostly) or as they are tapped with M. nothing is counted in silence'],
-  ];
-  for (const [row, help] of autoRows) {
-    row.on('change', () => { if (!refreshing) rolled.onAuto({ ...auto }); });
-    explain(row.element, help);
-  }
-  pickable(autoRows[0][0].element, 'auto mode');
-  pickable(autoRows[2][0].element, 'auto unit');
-  function showAuto(next) {
-    const was = refreshing;
-    refreshing = true;
-    Object.assign(auto, next);
-    for (const [row] of autoRows) row.refresh();
-    refreshing = was;
-  }
+  const auto = autoRows(rollFolder, rolled, explain);
+  pickable(auto.lists.mode, 'auto mode');
+  pickable(auto.lists.unit, 'auto unit');
 
   // ---- performing, and control from outside ----
   const controlFolder = pane.addFolder({ title: 'control', expanded: false });
@@ -383,13 +330,7 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onRollP
   }
 
   const more = pane.addFolder({ title: 'more', expanded: false });
-  for (const title of FOLDERS) {
-    const folder = more.addFolder({ title, expanded: false });
-    for (const s of SETTINGS.filter((x) => x.folder === title)) {
-      if (s.name !== 'flow') bind(folder, s);
-      else flowRow = { folder, s, binding: bind(folder, s, undefined, allowed(model, s.name)), only: allowed(model, s.name) };
-    }
-  }
+  sliders = sliderFolders(more, bind, model, false);
 
   // Shows `values` as they are now; the colours list follows the palette.
   function refresh() {
@@ -417,7 +358,7 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onRollP
   };
   const hide = () => {
     container.hidden = true;
-    bubble.hidden = true;
+    help.hide();
   };
   const toggle = () => {
     container.hidden = !container.hidden;
@@ -425,5 +366,5 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onRollP
   };
 
   hide();
-  return { show, hide, toggle, refresh, step, pickPresets, showWanted, showBank, showAuto, showMilky, showLocked, showUndo, showMidi, showLearn, showSwitches };
+  return { show, hide, toggle, refresh, step, pickPart, showWanted, showBank, showAuto: auto.show, showRolling: rollRows.show, showLocked, showUndo, showMidi, showLearn, showSwitches };
 }

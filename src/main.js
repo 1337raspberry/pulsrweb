@@ -15,7 +15,7 @@ import { createRidgeMesh, WIDTH as ROW_WIDTH } from './scene/ridge-mesh.js';
 import { LAYOUTS, OBJECTS, PRESET_COLOURS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse, nowCalled, offered, readLook, resettled, writeLook } from './settings.js';
 import { findPalette, findGradient } from './palettes.js';
 import { deal } from './milky.js';
-import { basedOn, rollPart } from './parts.js';
+import { basedOn, rollPart, stepPart } from './parts.js';
 import { createUndo } from './undo.js';
 import { LOCKS, ROLLED, ROLLED_WILD, anyPreset, lockedNames, roll, rollView } from './roll.js';
 import { createBank, readBank, writeBank } from './bank.js';
@@ -79,6 +79,8 @@ const PEAK_ROOM = 1.5;
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('ridge');
+// A window too narrow for the looks beside the picture, as in looks.css.
+const NARROW = window.matchMedia('(max-width: 760px)');
 const query = new URLSearchParams(location.search);
 
 // Where the page is and what works there. `?as=firefox-linux` and the like show the page
@@ -286,10 +288,7 @@ const { status, intro, inputs, transport, diagnostics, list, looks, picker, page
           choosing = false;
           page.flag('choosing', false);
         }
-        if (open) {
-          list.hide();
-          panel?.pickPresets();
-        }
+        if (open) list.hide();
         page.flag('looks', open);
       },
     },
@@ -506,6 +505,14 @@ function toggleOptions() {
   if (clearing || (!onStage() && view !== 'cover')) return;
   if (view === 'live') page.flag('handled', true);
   setOptions(!optionsOpen);
+}
+
+// From the looks, the options open beside them, or in their place where the window is too
+// narrow for both.
+function optionsFromLooks() {
+  const narrow = looks.isOpen && NARROW.matches;
+  if (narrow) looks.hide();
+  if (!narrow || !optionsOpen) toggleOptions();
 }
 
 // The looks open wherever the options do.
@@ -759,12 +766,13 @@ function putBack(name) {
   if (name in brought && values[name] !== brought[name]) changeByHand({ [name]: brought[name] });
 }
 
-// The changes made in the options since the look came on, to be taken back one at a time.
+// The changes made in the options and the looks' panel since the look came on, to be taken back
+// one at a time.
 const undo = createUndo();
 const showUndo = () => panel?.showUndo(undo.any);
 
-// Changes settings by hand in the options or the desk, as one change that can be taken back. A
-// preset is a whole look, which Shift+R goes back from.
+// Changes settings by hand in the options, the looks' panel or the desk, as one change that can be
+// taken back. A preset is a whole look, which Shift+R goes back from.
 function changeByHand(changes) {
   const before = { ...values };
   for (const [name, value] of Object.entries(changes)) setByHand(name, value);
@@ -1506,6 +1514,12 @@ const MOST_PASSED = 50;
 // the camera's own place, as well as the look. The options have a box for it.
 let wild = false;
 
+function setWild(on) {
+  wild = on;
+  panel?.showRolling({ wild });
+  dropAhead();
+}
+
 // Whether rolls keep out of the 3D scenes, which are the heaviest looks to draw. The
 // options have a box for it, kept from one visit to the next.
 let flat = prefs.get('flatRolls', false) === true;
@@ -1513,6 +1527,7 @@ let flat = prefs.get('flatRolls', false) === true;
 function setFlat(on) {
   flat = on;
   prefs.set('flatRolls', on);
+  panel?.showRolling({ flat });
   dropAhead();
 }
 
@@ -1524,6 +1539,7 @@ shared.measured.chill(chill);
 function setChill(on) {
   chill = on;
   prefs.set('chill', on);
+  panel?.showRolling({ chill });
   shared.measured.chill(on);
   splitclock?.chill(on);
 }
@@ -1553,7 +1569,7 @@ function setMilky(on = !milky) {
   if (wanted) Object.assign(wanted, { over: nextOver(wanted.after), tries: 0 });
   dropAhead();
   splitclock?.milky();
-  panel?.showMilky(on);
+  panel?.showRolling({ milky: on });
 }
 
 function switchMilky(on = !milky) {
@@ -1656,6 +1672,12 @@ function rollOne(name) {
   else if (Object.keys(next).length > 0) changeByHand(next);
 }
 
+// The choice `by` places along the list of one part from the one that is on.
+function stepOne(name, by) {
+  const next = stepPart(name, by, values);
+  if (Object.keys(next).length > 0) changeByHand(next);
+}
+
 function togglePause() {
   set('pause', !values.pause);
 }
@@ -1690,7 +1712,7 @@ async function copyLook() {
     history.replaceState(null, '', location.pathname + location.search + (text ? `#${text}` : ''));
     await navigator.clipboard.writeText(lookText());
   } catch {
-    notice = 'Could not copy: the look is in the box below';
+    notice = 'Could not copy: the look is in the options, under paste look';
   }
   notify(notice);
   return notice.toLowerCase();
@@ -2837,7 +2859,7 @@ function start() {
   stage.controls.enabled = onStage();
   applyPalette();
   panel = makePanel({
-    values, onChange: (name, value) => changeByHand({ [name]: value }), onChanges: changeByHand, onUndo: takeBack, onRollPart: rollOne, onPreset: putUnder, onPresets: toggleLooks, onStepPreset: stepPreset, onPutBack: putBack, onResetView: () => toFront(), onCopyLook: copyLook, onWild: (on) => { wild = on; dropAhead(); },
+    values, onChange: (name, value) => changeByHand({ [name]: value }), onChanges: changeByHand, onUndo: takeBack, onRollPart: rollOne, onPreset: putUnder, onStepPreset: stepPreset, onStepPart: stepOne, onPutBack: putBack, onResetView: () => toFront(), onCopyLook: copyLook, onWild: setWild, onRoll: rollLook, onBack: unrollLook, onOptions: optionsFromLooks,
     lookText, onPasteLook: pasteLook,
     bank: { onLoad: (n) => pick({ slot: n }), onSave: saveSlot, onNew: saveNew, onRemove: removeSlot, onRename: renameSlot, onExport: exportBank, onImport: importBank },
     rolling: { locked, onLock: setLock, flat, onFlat: setFlat, chill, onChill: setChill, milky, onMilky: setMilky, auto, onAuto: setAuto },
@@ -2879,7 +2901,7 @@ function start() {
   status.addKey('t', 'palette', nextPalette);
   status.addKey('g', 'colours', nextColours);
   status.addKey('r', 'random', rollLook).tip('a look at random. shift+R goes back to the one before');
-  status.addKey('e', 'looks', toggleLooks).tip('a picture of every look, to pick from');
+  status.addKey('e', 'looks', toggleLooks).tip('a picture of every look, to pick from, and of every part of one');
   status.addKey('v', 'reset view', () => toFront());
   status.addKey('f', 'full screen', fullScreen);
   status.addKey('u', 'hide', () => hideUi()).tip(where.mobile ? 'hides all of this. a tap on the picture brings it back' : 'hides all of this, and U brings it back');

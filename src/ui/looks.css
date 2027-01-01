@@ -1,13 +1,16 @@
-/* The looks: a sheet with a picture of every preset (looks.js), in the page and in the
-   control desk. Where it stands is said here for the page, and in the desk's own styles for
-   the desk. */
+/* The looks: a sheet with pictures of every preset and of every part of a look (looks.js), in the
+   page, where the parts are in a column beside the pictures (column.js), and in the control desk.
+   Where it stands is said here for the page, and in the desk's own styles for the desk. */
 #looks {
   --edge: color-mix(in srgb, var(--text) 25%, transparent);
-  position: fixed; top: 12px; left: 12px; bottom: 60px; width: min(588px, calc(100vw - 336px));
-  display: flex; flex-direction: column; font-size: 12px; border: 1px solid var(--edge);
+  position: fixed; top: 12px; left: 12px; bottom: 60px; width: min(640px, calc(100vw - 24px));
+  display: flex; font-size: 12px; border: 1px solid var(--edge);
   background: color-mix(in srgb, var(--background) 86%, transparent); backdrop-filter: blur(6px);
 }
-#looks button { padding: 0; border: 0; border-radius: 0; background: none; color: inherit; opacity: 1; }
+/* Beside the options, where they are open. */
+body.options #looks:not(.first) { width: min(640px, calc(100vw - 336px)); }
+#looks .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#looks button:where(:not(.rows *, .part-buttons *)) { padding: 0; border: 0; border-radius: 0; background: none; color: inherit; opacity: 1; }
 #looks header { padding: 10px 14px 8px; border-bottom: 1px solid var(--edge); }
 #looks .top { display: flex; align-items: baseline; gap: 2ch; }
 #looks input {
@@ -17,6 +20,7 @@
 #looks input:focus { background: color-mix(in srgb, var(--text) 14%, transparent); }
 #looks input::placeholder { color: var(--text); opacity: 0.6; }
 #looks input::-webkit-search-cancel-button { display: none; }
+#looks .page { flex: 1; margin: 0; padding: 3px 0; font-size: inherit; font-weight: 400; color: var(--c1); }
 #looks .link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 #looks .link:is(:hover, :focus-visible) { background: var(--c1); color: var(--background); outline: none; }
 #looks nav { display: flex; gap: 2ch; margin-top: 8px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
@@ -24,6 +28,13 @@
 #looks .shelf { flex: 1; min-height: 0; overflow-y: auto; padding: 0 14px 14px; }
 #looks h3 { margin: 0; padding: 14px 0 6px; font-size: inherit; font-weight: 400; color: var(--c1); }
 #looks .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px 8px; }
+#looks section:not(:has(> h3)) { padding-top: 12px; }
+/* The parts of a look are smaller, and square; the colours are drawn, and have long names. */
+#looks .small .grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+#looks .small .pic { aspect-ratio: 1; }
+#looks .swatches .pic { aspect-ratio: 2; }
+#looks .swatches .pic i { height: 50%; }
+#looks .swatches .name { white-space: normal; line-height: 1.25; }
 #looks p { grid-column: 1 / -1; opacity: 0.7; }
 #looks .shelf > p { margin-top: 14px; }
 
@@ -42,6 +53,30 @@
 #looks .card[data-on] .pic { outline: 2px solid var(--c1); outline-offset: 0; }
 #looks .card[data-on] .name::before { content: '> '; }
 #looks .put:disabled { opacity: 0.45; cursor: default; }
+
+/* The column: a row for each part of the look, with what is on in it, and the buttons at the foot. */
+#looks .side { flex: none; width: 218px; display: flex; flex-direction: column; border-right: 1px solid var(--edge); }
+#looks .parts { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 0; scrollbar-width: none; }
+#looks .part { display: flex; align-items: center; height: 42px; padding-right: 8px; }
+#looks .short { height: 32px; }
+#looks .open { flex: 1; align-self: stretch; min-width: 0; padding-left: 14px !important; line-height: 1.25; text-align: left; outline: none; }
+#looks .open :is(small, b) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#looks .open small { font-size: 10.5px; opacity: 0.65; }
+#looks .open b { font-weight: 600; }
+#looks .open:is(:hover, :focus-visible) b, #looks .current b { color: var(--c1); }
+#looks .open:disabled { cursor: default; }
+#looks .current { background: color-mix(in srgb, var(--text) 12%, transparent); box-shadow: inset 2px 0 0 var(--c1); }
+/* A part that changes nothing in the look that is on. */
+#looks .off .open { opacity: 0.35; }
+#looks .off .open b { color: inherit; }
+#looks .part-buttons button { width: 20px; }
+#looks hr { margin: 5px 0; border: 0; border-top: 1px solid var(--edge); }
+#looks .does { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px 10px 10px; border-top: 1px solid var(--edge); }
+#looks .does button { padding: 5px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: color-mix(in srgb, var(--text) 11%, transparent); }
+#looks .does .main-one { grid-column: 1 / -1; font-weight: 600; background: color-mix(in srgb, var(--c1) 75%, var(--background)); color: var(--background); }
+#looks .does button:is(:hover, :focus-visible):not(:disabled) { background: var(--c1); color: var(--background); outline: none; }
+#looks .does button:disabled { opacity: 0.4; cursor: default; }
+#looks .rows { padding-top: 10px; }
 
 /* A look being made: a light runs round its picture's edge until it is on. It is a sheet of
    colour turned behind the picture, which is drawn a little smaller; a turn is carried on
@@ -86,16 +121,41 @@
 /* An empty bank has nothing to say to someone who has just come in. */
 #looks.first .empty { display: none; }
 
+#looks.first .side { display: none; }
+
 /* The nudge runs across the foot of the page, under the sheet. */
 body.looks #tips { display: none; }
+
+/* A window with little height has its rows closer together, so that the column need not scroll. */
+@media (max-height: 720px) {
+  #looks .part { height: 35px; }
+  #looks .short { height: 26px; }
+}
 
 /* A window too narrow for the sheet beside the picture has it over the lower part instead,
    with the options put away while it is up. */
 @media (max-width: 760px) {
-  #looks { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 56vh; border-width: 1px 0 0; z-index: 1; }
+  #looks, body.options #looks:not(.first) { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 56vh; border-width: 1px 0 0; z-index: 1; flex-direction: column; }
   #looks .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #looks .small .grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+  /* The column is a row along the top, to swipe, and its buttons are along the foot. Only the part that
+     is open has its own two buttons. */
+  #looks .side { display: contents; }
+  #looks .main { order: 1; min-height: 0; }
+  #looks .parts { flex: none; display: flex; overflow-x: auto; padding: 0; border-bottom: 1px solid var(--edge); }
+  #looks .part { flex: none; height: 42px; padding-right: 0; }
+  #looks .open { padding-inline: 11px !important; }
+  #looks .open b { max-width: 14ch; }
+  #looks .part:not(.current) .part-buttons { display: none; }
+  #looks .part-buttons { margin-right: 8px; }
+  #looks .part-buttons button { width: 26px; height: 32px; padding: 9px 6px; }
+  #looks .current { box-shadow: inset 0 2px 0 var(--c1); }
+  #looks hr { flex: none; margin: 0; border: 0; border-left: 1px solid var(--edge); }
+  #looks .does { order: 2; grid-template-columns: repeat(5, auto); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  #looks .does .main-one { grid-column: auto; }
   body.looks :is(#controls, #status, #tips) { display: none !important; }
   #looks.first { inset: 0; width: 100%; height: auto; margin: 0; border: 0; }
+  #looks.first .side { display: none; }
   #looks.first .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
 }
 /* A phone on its side has no height to spare for the question. */

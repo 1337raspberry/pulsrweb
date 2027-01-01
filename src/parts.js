@@ -102,3 +102,25 @@ export function rollPart(name, values, { random = Math.random, flat = false } = 
   const rest = choicesOf(setting, values).filter((choice) => choice !== values[setting] && choice !== 'none');
   return rest.length ? { [setting]: any(rest) } : {};
 }
+
+// Every colour of every palette, in the order the lists have them, as `[palette, colours]`.
+const everyColour = () => BY_NAME.get('palette').choices.flatMap((palette) => BY_NAME.get('colours').choicesFor(palette).map((colours) => [palette, colours]));
+
+// The choice `by` places along a part's list from the one that is on, coming round at either end, as
+// the settings to change and what each is to be. The colours go on from one palette into the next.
+// Empty where there is nothing else to have, or the part is not a list.
+export function stepPart(name, by, values) {
+  const part = partOf(name);
+  if (!part || !works(part, values)) return {};
+  const along = (list, at) => list[(at + by + list.length) % list.length];
+  if (name === 'colours') {
+    const all = everyColour();
+    const [palette, colours] = along(all, all.findIndex(([each, its]) => each === values.palette && its === values.colours));
+    return { palette, colours };
+  }
+  if (!LISTS.has(name)) return {};
+  const [setting] = part.sets;
+  const choices = grouped(setting, values).flatMap((group) => group.choices);
+  const next = along(choices, choices.indexOf(values[setting]));
+  return next === values[setting] ? {} : { [setting]: next };
+}

@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { PALETTES } from '../src/palettes.js';
 import { LOCKS } from '../src/roll.js';
-import { PARTS, basedOn, isLocked, partOf, partsOf, rollPart } from '../src/parts.js';
+import { PARTS, basedOn, isLocked, partOf, partsOf, rollPart, stepPart } from '../src/parts.js';
 import { PRESET_COLOURS, SETTINGS, allowed, defaults } from '../src/settings.js';
 
 const PRESETS = SETTINGS.find((s) => s.name === 'preset').choices;
@@ -111,4 +111,38 @@ test('a preset goes under what is locked', () => {
   // What the new scene does not take goes.
   const inScene = basedOn('blissful', on, ['line']);
   expect(allowed(inScene, 'line')).toContain(inScene.line);
+});
+
+test('stepping through a part goes round everything its list has, and back', () => {
+  for (const [preset, name] of [['borealis', 'filter'], ['borealis', 'shape'], ['plaza', 'backdrop'], ['blissful', 'filter2']]) {
+    const values = defaults(preset);
+    const choices = partsOf(values).find((part) => part.name === name).groups.flatMap((group) => group.choices);
+    const seen = [];
+    for (let i = 0; i < choices.length; i++) {
+      Object.assign(values, stepPart(name, 1, values));
+      seen.push(values[name]);
+    }
+    expect([...seen].sort(), `${preset} ${name}`).toEqual([...choices].sort());
+    expect(values[name]).toBe(defaults(preset)[name]);
+    expect(stepPart(name, -1, { ...values, ...stepPart(name, 1, values) })).toEqual({ [name]: values[name] });
+  }
+});
+
+test('the colours step on from one palette into the next', () => {
+  const values = defaults('borealis');
+  const seen = new Set();
+  const all = PALETTES.reduce((count, palette) => count + palette.gradients.length, 0);
+  for (let i = 0; i < all; i++) {
+    Object.assign(values, stepPart('colours', 1, values));
+    seen.add(`${values.palette}/${values.colours}`);
+  }
+  expect(seen.size).toBe(all);
+  expect(values).toEqual(defaults('borealis'));
+});
+
+test('a part with nothing else to be, or that is not a list, steps nowhere', () => {
+  // The plaza takes one line, and the line makes no difference to a shape drawn in place of the ridge.
+  expect(stepPart('line', 1, defaults('plaza'))).toEqual({});
+  expect(stepPart('line', 1, defaults('livery'))).toEqual({});
+  for (const name of ['objects', 'preset', 'constructor']) expect(stepPart(name, 1, defaults())).toEqual({});
 });

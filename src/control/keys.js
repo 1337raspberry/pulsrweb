@@ -67,9 +67,9 @@ export function fieldOwns(target) {
   return Boolean(target?.closest?.(FIELD));
 }
 
-// Elements whose arrow keys move them: a list, a menu, a slider's knob in the options, and
-// the pictures of the looks.
-export const ARROWS_OWNED = 'select, menu, .tp-sldv_t, #looks';
+// Elements whose arrow keys move them: a list, a menu, a slider's knob, and the pictures of the
+// looks. The column beside the pictures leaves them be: they step through the part picked there.
+export const ARROWS_OWNED = 'select, menu, .tp-sldv_t, #looks .main';
 
 // True when the arrow keys belong to the element they were pressed in.
 export function arrowsOwned(target) {

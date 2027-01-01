@@ -312,10 +312,12 @@ body:not(.handled):not(.files) #status:not(.hold) { display: none; }
 /* With files the line is up from the start, for the seek bar, and the nudge sits above it. */
 body.files #tips { bottom: 96px; }
 
-/* The control panel, in the page's colours. */
+/* The control panel, and the same rows in the looks' panel, in the page's colours. */
 #controls {
   position: fixed; top: 12px; right: 12px; width: min(300px, calc(100vw - 24px));
   max-height: calc(100vh - 72px); overflow-y: auto;
+}
+:is(#controls, #looks .rows) {
   --tp-base-background-color: color-mix(in srgb, var(--background) 88%, transparent);
   --tp-base-shadow-color: transparent;
   --tp-base-border-radius: 0;
@@ -347,7 +349,7 @@ body:has(#panel:not([hidden])) #controls { max-height: calc(50vh - 12px); }
    colours from the page. The list itself is see-through, so left alone its choices would
    be the palette's text on the system's own white. Both colours are stated instead: the
    palette's text on the palette's background. */
-#controls select :is(option, optgroup) { background-color: var(--background); color: var(--text); }
+:is(#controls, #looks .rows) select :is(option, optgroup) { background-color: var(--background); color: var(--text); }
 
 /* The list the up and down keys step through: its name is lit and marked. A heading in a
    list is a choice that cannot be picked. */
@@ -356,8 +358,9 @@ body:has(#panel:not([hidden])) #controls { max-height: calc(50vh - 12px); }
 #controls [data-list].picked .tp-lblv_l::before { content: '↕ '; }
 #controls select option:disabled { color: color-mix(in srgb, var(--text) 55%, transparent); }
 
-/* What a setting does, in a bubble to the left of its label while the pointer is on it. */
-#controls .explained { cursor: help; }
+/* What a setting does, in a bubble beside its panel while the pointer is on its label, or over the
+   label where there is no room. */
+:is(#controls, #looks) .explained { cursor: help; }
 /* A button that switches something stays lit while it is on. */
 #controls button[aria-pressed="true"] { background-color: var(--tp-button-background-color-active); color: var(--c1); }
 #help {
@@ -366,6 +369,7 @@ body:has(#panel:not([hidden])) #controls { max-height: calc(50vh - 12px); }
   background: color-mix(in srgb, var(--background) 94%, var(--text));
   border: 1px solid color-mix(in srgb, var(--text) 35%, transparent);
 }
+#help.over { transform: translateY(-100%); }
 
 /* The control list: a sheet down the left, across from the options, to read while tying. */
 #list {
