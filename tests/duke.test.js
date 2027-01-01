@@ -1,12 +1,11 @@
-import { Euler, PerspectiveCamera, Vector3 } from 'three/webgpu';
+import { PerspectiveCamera, Vector3 } from 'three/webgpu';
 import { describe, expect, test } from 'vitest';
 import { stray } from '../src/looks/lib/duke-arcs.js';
-import { FURTHEST, LOOSE, MOST, TUNE, createBlob } from '../src/looks/lib/duke-blob.js';
+import { FURTHEST, LOOSE, MOST, TUNE, createOrb } from '../src/looks/lib/duke-orb.js';
 import { FLOOD, LONG_AGO, createBands, createClock, floodAt, knockedAt } from '../src/looks/lib/duke-clock.js';
-import { squareOver } from '../src/looks/lib/duke-march.js';
-import { ARMS, CAGES, DOMES, MOUTH, armWay, cageAt, domeAt } from '../src/looks/lib/duke-sizes.js';
-import { NEAR_HOSES, alongHose, followed, passing } from '../src/looks/lib/duke-near.js';
-import { gatherWorks } from '../src/looks/lib/duke-works.js';
+import { MELD, squareOver } from '../src/looks/lib/duke-orb-drawn.js';
+import { createRanks } from '../src/looks/lib/duke-ranks.js';
+import { PIPES, POOL, RANKS, TUNED } from '../src/looks/lib/duke-sizes.js';
 import { randomFrom } from '../src/looks/lib/random.js';
 
 const FRAME = 1 / 60;
@@ -18,10 +17,10 @@ const rowOf = (level) => {
   return { axis, fine: axis.map((a) => (typeof level === 'function' ? level(a) : level)) };
 };
 const heard = (ridge, more = {}) => ({ ridge, signals: QUIET, strength: 1, tight: 0, since: LONG_AGO, ...more });
-// How far anything of the blob stands from its middle.
-const reachOf = (blob) => Math.max(...blob.heads.slice(0, blob.count).map((h, i) => {
-  const s = blob.spans[i];
-  return Math.hypot(h.x + s.x - blob.middle.x, h.y + s.y - blob.middle.y, h.z + s.z - blob.middle.z) + h.w * (s.x || s.y || s.z ? s.w % 1 : 1);
+// How far anything of the orb stands from its middle.
+const reachOf = (orb) => Math.max(...orb.heads.slice(0, orb.count).map((h, i) => {
+  const s = orb.spans[i];
+  return Math.hypot(h.x + s.x - orb.middle.x, h.y + s.y - orb.middle.y, h.z + s.z - orb.middle.z) + h.w * (s.x || s.y || s.z ? s.w % 1 : 1);
 }));
 
 describe('the clock', () => {
@@ -56,7 +55,7 @@ describe('the clock', () => {
     for (const already of [0, 0.4, 1]) expect(knockedAt(0, already)).toBeCloseTo(already);
   });
 
-  test('the blob draws in while a drop seems near, lets go when none comes, and is let go of at once by one', () => {
+  test('the orb draws in while a drop seems near, lets go when none comes, and is let go of at once by one', () => {
     const clock = createClock();
     let t = run(clock, 0, 2, { nearing: 1 });
     expect(clock.tight).toBeGreaterThan(0.95);
@@ -93,78 +92,79 @@ describe('the clock', () => {
   });
 });
 
-describe('the blob', () => {
+describe('the orb', () => {
   const settled = () => {
-    const blob = createBlob(randomFrom(3));
-    for (let i = 0; i < 90; i++) blob.update(FRAME, heard(rowOf(0.02)), EYE);
-    return blob;
+    const orb = createOrb(randomFrom(3));
+    for (let i = 0; i < 90; i++) orb.update(FRAME, heard(rowOf(0.02)), EYE);
+    return orb;
   };
 
   test('a horn is out at full length on the frame its stretch is heard, and is back within a third of a second', () => {
-    const blob = settled();
-    const before = reachOf(blob);
-    blob.update(FRAME, heard(rowOf(0.9)), EYE);
-    const out = reachOf(blob);
+    const orb = settled();
+    const before = reachOf(orb);
+    orb.update(FRAME, heard(rowOf(0.9)), EYE);
+    const out = reachOf(orb);
     expect(out).toBeGreaterThan(before + 0.4);
     // Nothing of it was still on its way.
-    blob.update(FRAME, heard(rowOf(0.9)), EYE);
-    expect(reachOf(blob)).toBeLessThan(out + 0.02);
-    for (let i = 0; i < 20; i++) blob.update(FRAME, heard(rowOf(0.02)), EYE);
-    expect(reachOf(blob)).toBeLessThan(before + 0.2);
+    orb.update(FRAME, heard(rowOf(0.9)), EYE);
+    expect(reachOf(orb)).toBeLessThan(out + 0.02);
+    for (let i = 0; i < 20; i++) orb.update(FRAME, heard(rowOf(0.02)), EYE);
+    expect(reachOf(orb)).toBeLessThan(before + 0.2);
   });
 
   test('a stretch throws its next horn out another way', () => {
-    const blob = settled();
+    const orb = settled();
     const ways = [];
     for (let k = 0; k < 6; k++) {
       // The one that has come furthest since the frame before is the one thrown: the others are low lobes.
-      const was = new Map(blob.tips.map(({ n, far }) => [n, far]));
-      blob.update(FRAME, heard(rowOf((a) => (a < 0.08 ? 0.9 : 0.02)), { strength: 3 }), EYE);
+      const was = new Map(orb.tips.map(({ n, far }) => [n, far]));
+      orb.update(FRAME, heard(rowOf((a) => (a < 0.08 ? 0.9 : 0.02)), { strength: 3 }), EYE);
       const came = ({ n, far }) => far - (was.get(n) ?? 0.6);
-      const thrown = blob.tips.toSorted((a, b) => came(b) - came(a))[0];
+      const thrown = orb.tips.toSorted((a, b) => came(b) - came(a))[0];
       ways.push(thrown.n.clone());
-      for (let i = 0; i < 40; i++) blob.update(FRAME, heard(rowOf(0.02)), EYE);
+      for (let i = 0; i < 40; i++) orb.update(FRAME, heard(rowOf(0.02)), EYE);
     }
     ways.slice(1).forEach((n, i) => expect(n.dot(ways[i])).toBeLessThan(0.9));
   });
 
-  test('whatever is played, it stays clear of the machines and within what the shader has room for', () => {
+  test('whatever is played, it stays clear of the pipes and the water and within what the shader has room for', () => {
     const random = randomFrom(9);
-    const blob = createBlob(randomFrom(5));
+    const orb = createOrb(randomFrom(5));
     for (let i = 0; i < 3000; i++) {
       const loud = random();
       const signals = { ...QUIET, level: random(), beat: i % 25 ? 0.2 : 1, hit: i % 11 ? 0.1 : 1 };
-      blob.update(FRAME, heard(rowOf(() => loud * random()), { signals, strength: 1.6, since: i % 700 ? (i % 700) * FRAME : 0 }), EYE, 2);
-      expect(blob.count).toBeLessThanOrEqual(MOST);
-      expect(reachOf(blob)).toBeLessThan(FURTHEST + 0.05);
-      for (let k = 0; k < blob.count; k++) {
-        expect(blob.heads[k].w).toBeGreaterThan(0);
-        expect(Number.isFinite(blob.spans[k].x + blob.spans[k].y + blob.spans[k].z)).toBe(true);
+      orb.update(FRAME, heard(rowOf(() => loud * random()), { signals, strength: 1.6, since: i % 700 ? (i % 700) * FRAME : 0 }), EYE, 2);
+      expect(orb.count).toBeLessThanOrEqual(MOST);
+      expect(reachOf(orb)).toBeLessThan(FURTHEST + 0.05);
+      for (let k = 0; k < orb.count; k++) {
+        expect(orb.heads[k].w).toBeGreaterThan(0);
+        expect(Number.isFinite(orb.spans[k].x + orb.spans[k].y + orb.spans[k].z)).toBe(true);
       }
     }
-    expect(FURTHEST).toBeLessThan(MOUTH - CAGES.pin);
+    expect(FURTHEST).toBeLessThan(RANKS[0].out - RANKS[0].fat);
+    expect(-FURTHEST).toBeGreaterThan(POOL);
   });
 
   test('the square it is drawn in holds all of it, from wherever it is seen, and two globules in one place', () => {
     const camera = new PerspectiveCamera(42, 1.6, 0.5, 100);
-    const blob = settled();
-    blob.update(FRAME, heard(rowOf(0.9), { since: 0 }), EYE);
+    const orb = settled();
+    orb.update(FRAME, heard(rowOf(0.9), { since: 0 }), EYE);
     // Two parts run together stand further out than either.
-    const twin = blob.heads[blob.count - 1];
-    blob.heads[blob.count - 2].copy(twin);
+    const twin = orb.heads[orb.count - 1];
+    orb.heads[orb.count - 2].copy(twin);
     const seen = new Vector3();
     const middle = new Vector3();
     for (const from of [[0, 0, 10], [3, 4, 8], [-9, -4, 1], [0, 1, 5]]) {
       camera.position.set(...from);
       camera.lookAt(0, 0, 0);
       camera.updateMatrixWorld();
-      const { x, y, wide, tall } = squareOver(blob, camera);
-      middle.copy(blob.middle).applyMatrix4(camera.matrixWorldInverse);
-      const swollen = 0.105 * Math.log(2);
+      const { x, y, wide, tall } = squareOver(orb, camera);
+      middle.copy(orb.middle).applyMatrix4(camera.matrixWorldInverse);
+      const swollen = MELD * Math.log(2);
       for (let i = 0; i < 300; i++) {
-        const k = i % blob.count;
-        const r = blob.heads[k].w + (k >= blob.count - 2 ? swollen : 0);
-        seen.randomDirection().multiplyScalar(r).add(blob.heads[k]).applyMatrix4(camera.matrixWorldInverse);
+        const k = i % orb.count;
+        const r = orb.heads[k].w + (k >= orb.count - 2 ? swollen : 0);
+        seen.randomDirection().multiplyScalar(r).add(orb.heads[k]).applyMatrix4(camera.matrixWorldInverse);
         const share = middle.z / seen.z;
         expect(Math.abs(seen.x * share - middle.x - x)).toBeLessThanOrEqual(wide);
         expect(Math.abs(seen.y * share - middle.y - y)).toBeLessThanOrEqual(tall);
@@ -173,84 +173,138 @@ describe('the blob', () => {
   });
 
   test('in silence it is never a plain ball: low lobes stand out of it, and slowly come and go', () => {
-    const blob = createBlob(randomFrom(3));
+    const orb = createOrb(randomFrom(3));
     const out = [];
     for (let i = 0; i < 1800; i++) {
-      blob.update(FRAME, heard(rowOf(0)), EYE);
-      if (i > 60) out.push(reachOf(blob) - blob.radius);
+      orb.update(FRAME, heard(rowOf(0)), EYE);
+      if (i > 60) out.push(reachOf(orb) - orb.radius);
     }
     expect(Math.min(...out)).toBeGreaterThan(0.15);
-    expect(Math.max(...out)).toBeLessThan(0.7);
+    expect(Math.max(...out)).toBeLessThan(0.9);
     expect(Math.max(...out) - Math.min(...out)).toBeGreaterThan(0.05);
   });
 
   test('a globule is drawn out along the way it goes', () => {
-    const blob = settled();
-    blob.update(FRAME, heard(rowOf(0.9), { since: 0 }), EYE);
-    const first = [...Array(blob.count).keys()].filter((i) => blob.spans[i].w >= LOOSE);
+    const orb = settled();
+    orb.update(FRAME, heard(rowOf(0.9), { since: 0 }), EYE);
+    const first = [...Array(orb.count).keys()].filter((i) => orb.spans[i].w >= LOOSE);
     expect(first.length).toBeGreaterThan(3);
-    for (let i = 0; i < 3; i++) blob.update(FRAME, heard(rowOf(0.02)), EYE);
-    for (let i = 0; i < blob.count; i++) {
-      const [h, s] = [blob.heads[i], blob.spans[i]];
+    for (let i = 0; i < 3; i++) orb.update(FRAME, heard(rowOf(0.02)), EYE);
+    for (let i = 0; i < orb.count; i++) {
+      const [h, s] = [orb.heads[i], orb.spans[i]];
       if (s.w < LOOSE) continue;
-      const away = new Vector3(h.x, h.y, h.z).sub(blob.middle).normalize();
+      const away = new Vector3(h.x, h.y, h.z).sub(orb.middle).normalize();
       expect(new Vector3(-s.x, -s.y, -s.z).normalize().dot(away)).toBeGreaterThan(0.7);
       expect(Math.hypot(s.x, s.y, s.z)).toBeGreaterThan(h.w);
     }
   });
 
   test('it draws in for a drop and bursts on one', () => {
-    const blob = settled();
-    const rest = blob.radius;
-    blob.update(FRAME, heard(rowOf(0.02), { tight: 1 }), EYE);
-    expect(blob.radius).toBeCloseTo(rest * TUNE.tight);
-    blob.update(FRAME, heard(rowOf(0.02), { since: 0 }), EYE);
-    expect(blob.radius).toBeGreaterThan(rest * 1.4);
+    const orb = settled();
+    const rest = orb.radius;
+    orb.update(FRAME, heard(rowOf(0.02), { tight: 1 }), EYE);
+    expect(orb.radius).toBeCloseTo(rest * TUNE.tight);
+    orb.update(FRAME, heard(rowOf(0.02), { since: 0 }), EYE);
+    expect(orb.radius).toBeGreaterThan(rest * 1.4);
   });
 });
 
-describe('the machines', () => {
-  test('every caged pin points at the blob, and both machines are the same', () => {
-    for (let i = 0; i < CAGES.count * 2; i++) {
-      const { middle, tip } = cageAt(i);
-      expect(Math.hypot(...middle) - Math.hypot(...tip)).toBeCloseTo(CAGES.pin);
-      expect(Math.sign(middle[1])).toBe(i < CAGES.count ? -1 : 1);
+describe('the pipes', () => {
+  const HOME = new Vector3(-1.3, 1.9, 10.9);
+  const still = { bands: new Float32Array(TUNED), strength: 1, tight: 0, shock: 99, shocked: 0 };
+  const loud = { ...still, bands: new Float32Array(TUNED).fill(1) };
+  const rankOf = (ranks, rank) => ranks.pipes.flatMap((p, i) => (p.rank === rank ? [i] : []));
+  // Those behind the orb, which nothing sinks.
+  const behind = (ranks, rank) => rankOf(ranks, rank).filter((i) => ranks.pipes[i].z < -1);
+  const settled = (eye = HOME) => {
+    const ranks = createRanks();
+    for (let i = 0; i < 90; i++) ranks.frame(FRAME, still, eye);
+    return ranks;
+  };
+
+  test('the innermost rank is at its full height on the frame a sound is heard, and the next ones follow in turn', () => {
+    const ranks = settled();
+    const before = ranks.tops.slice();
+    const rose = (rank) => Math.min(...behind(ranks, rank).map((i) => ranks.tops[i] - before[i]));
+    ranks.frame(FRAME, loud, HOME);
+    const whole = rose(0);
+    expect(whole).toBeGreaterThan(RANKS[0].rise * 0.85);
+    expect(rose(1)).toBeLessThan(0.1);
+    const came = [0];
+    for (let i = 1; i < 60; i++) {
+      ranks.frame(FRAME, loud, HOME);
+      for (let rank = 1; rank < RANKS.length; rank++) if (came[rank] === undefined && rose(rank) > RANKS[rank].rise * 0.4) came[rank] = i;
     }
-    for (let i = 0; i <= DOMES.round; i++) expect(domeAt(i)[1]).toBeCloseTo(-domeAt(i + DOMES.round + 1)[1]);
+    expect(rose(0)).toBeCloseTo(whole, 0);
+    expect(came).toHaveLength(RANKS.length);
+    came.slice(1).forEach((at, i) => expect(at).toBeGreaterThan(came[i]));
   });
 
-  test('the arm left out is the one towards the eye', () => {
-    const [x, z] = armWay(ARMS.open);
-    expect(x).toBeCloseTo(0);
-    expect(z).toBeCloseTo(1);
+  test('the sound runs outwards as fast at any frame rate', () => {
+    const reached = [30, 60, 144].map((fps) => {
+      const ranks = createRanks();
+      for (let i = 0; i < fps; i++) ranks.frame(1 / fps, still, HOME);
+      const rest = ranks.tops.slice();
+      for (let i = 1; i < fps; i++) {
+        ranks.frame(1 / fps, loud, HOME);
+        if (behind(ranks, 5).every((k) => ranks.tops[k] - rest[k] > RANKS[5].rise * 0.3)) return i / fps;
+      }
+      return Infinity;
+    });
+    for (const seconds of reached) expect(Math.abs(seconds - reached[1])).toBeLessThan(0.045);
+    expect(reached[1]).toBeGreaterThan(0.35);
+    expect(reached[1]).toBeLessThan(0.5);
   });
 
-  test('the mesh has a sound normal at every point and its near sides face outwards', () => {
-    const g = gatherWorks();
-    const [at, n] = [g.getAttribute('position'), g.getAttribute('normal')];
-    const [a, b, c, out] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
-    for (let i = 0; i < n.count; i++) expect(Math.abs(out.fromBufferAttribute(n, i).length() - 1)).toBeLessThan(1e-3);
-    let wrong = 0;
-    for (let i = 0; i < g.index.count; i += 3) {
-      const [i0, i1, i2] = [0, 1, 2].map((k) => g.index.getX(i + k));
-      a.fromBufferAttribute(at, i0);
-      const face = b.fromBufferAttribute(at, i1).sub(a).cross(c.fromBufferAttribute(at, i2).sub(a));
-      if (face.length() > 1e-7 && face.dot(out.fromBufferAttribute(n, i0)) < 0) wrong++;
+  test('a stretch lifts the pipes that are tuned to it and no others', () => {
+    const ranks = settled();
+    const before = ranks.tops.slice();
+    const bands = new Float32Array(TUNED);
+    bands[0] = 1;
+    ranks.frame(FRAME, { ...still, bands }, HOME);
+    for (const i of behind(ranks, 0)) {
+      const rose = ranks.tops[i] - before[i];
+      if (ranks.pipes[i].tuned < 0.1) expect(rose).toBeGreaterThan(1);
+      if (ranks.pipes[i].tuned > 1.1) expect(rose).toBeLessThan(0.1);
     }
-    expect(wrong).toBe(0);
   });
-});
 
-test('the near hoses keep clear of the blob in the look\'s own view, and come before it from one side', () => {
-  const eyeAt = (round, up, far) => new Vector3(Math.sin(round) * Math.cos(up), Math.sin(up), Math.cos(round) * Math.cos(up)).multiplyScalar(far);
-  const besides = (eye) => NEAR_HOSES.map((hose) => {
-    const { round, up, out } = followed(eye);
-    return passing(alongHose(hose, new Euler(-up, round, 0, 'YXZ'), out, Array.from({ length: 48 }, () => new Vector3())), hose.fat, eye).beside;
+  test('however loud it is and wherever it is seen from, none stands between the eye and the orb', () => {
+    for (const [round, up] of [[0, 9], [2, 4], [3.9, 30]]) {
+      const a = (up * Math.PI) / 180;
+      const eye = new Vector3(Math.sin(round) * Math.cos(a), Math.sin(a), Math.cos(round) * Math.cos(a)).multiplyScalar(11.2);
+      const ranks = settled(eye);
+      for (let i = 0; i < 60; i++) ranks.frame(FRAME, loud, eye);
+      const flat = Math.hypot(eye.x, eye.z);
+      ranks.pipes.forEach(({ x, z }, i) => {
+        const near = (x * eye.x + z * eye.z) / flat;
+        const aside = Math.abs(x * eye.z - z * eye.x) / flat;
+        // Only what lies before the foot of the orb, and no wider than it.
+        if (near < 2 || aside > 1.2) return;
+        expect(ranks.tops[i]).toBeLessThan(-0.9 + (eye.y + 0.9) * (near / flat));
+      });
+    }
   });
-  expect(Math.min(...besides(eyeAt(-0.157, 0.052, 10)))).toBeGreaterThan(2.85);
-  expect(Math.min(...besides(eyeAt(-0.157, -0.42, 20)))).toBeLessThan(2.6);
-  // Turned right round, they are behind the blob and cannot cover it.
-  expect(Math.min(...besides(eyeAt(Math.PI - 0.157, 0, 10)))).toBe(99);
+
+  test('they sink for a drop that seems near, and its shock throws them up as it passes', () => {
+    const ranks = settled();
+    const mean = (rank) => behind(ranks, rank).reduce((sum, i) => sum + ranks.tops[i], 0) / behind(ranks, rank).length;
+    for (let i = 0; i < 60; i++) ranks.frame(FRAME, loud, HOME);
+    const up = mean(0);
+    ranks.frame(FRAME, { ...loud, tight: 1 }, HOME);
+    expect(mean(0)).toBeLessThan(up - 0.3);
+    const at = settled();
+    const rest = at.tops.slice();
+    at.frame(FRAME, { ...still, shock: RANKS[2].out, shocked: 1 }, HOME);
+    for (const i of behind(at, 2)) expect(at.tops[i] - rest[i]).toBeGreaterThan(RANKS[2].rise);
+  });
+
+  test('every height and flame is a number, over a frame that takes no time and one that takes long', () => {
+    const ranks = createRanks();
+    for (const dt of [0, FRAME, 3]) ranks.frame(dt, loud, new Vector3(0, 9, 0));
+    expect(ranks.tops).toHaveLength(PIPES);
+    expect([...ranks.tops, ...ranks.burns].every(Number.isFinite)).toBe(true);
+  });
 });
 
 test('an arc runs from end to end and strays between', () => {

@@ -470,11 +470,11 @@ const PRESET_VALUES = {
     ...IMMERSIVE, shape: 'lavalamp', peak: 0.6, speed: 40, rows: 100, spread: 0.5, smooth: 0.1, grain: 0, noise: 0, edgeTaper: 0, gamma: 3, floorCut: 0.5,
     attack: 1, fov: 38, tilt: 4,
   },
-  // A blob of light hung between two machines in a dark chamber, throwing out a horn for each
-  // stretch of the spectrum, with lightning on the hits; a drop floods the place with light.
+  // An orb of light hung over a dark pool, throwing out a horn for each stretch of the spectrum, in
+  // ranks of pipes that play it with a flame each and send it outwards; a drop floods it with light.
   duke: {
     ...IMMERSIVE, shape: 'duke', peak: 0.6, speed: 40, rows: 100, spread: 0.5, smooth: 0.1, grain: 0, noise: 0, edgeTaper: 0, gamma: 3, floorCut: 0.5,
-    attack: 1, fov: 42, tilt: 3,
+    attack: 1, fov: 42, tilt: 9,
   },
   // A small cube that rolls over a bigger one a step to the beat, laying tiles of the spectrum, and
   // comes down as the big one inside the form they make.
@@ -925,7 +925,7 @@ export const PRESET_COLOURS = {
   launchbay: { palette: 'gotham', colours: 'cyan-red' },
   marshmallow: { palette: 'gotham', colours: 'green-orange' },
   floatylamp: { palette: 'dracula', colours: 'purple-orange' },
-  duke: { palette: 'print', colours: 'reactor' },
+  duke: { palette: 'print', colours: 'pilot light' },
   indigo: { palette: 'print', colours: 'indigo' },
   idkfa: { palette: 'print', colours: 'shareware' },
 };

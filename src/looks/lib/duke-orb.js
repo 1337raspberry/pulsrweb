@@ -1,38 +1,38 @@
-// The blob that hangs in the reactor chamber: a ball that swells with the loudness and the beat,
-// a horn to each stretch of the live spectrum, and globules thrown off it that are drawn back. A
+// The orb that hangs in the middle of the `duke` look: a ball that swells with the loudness and the
+// beat, a horn to each stretch of the live spectrum, and globules thrown off it that are drawn back. A
 // horn is out at full length on the very frame its stretch rises, snaps back within a few frames,
 // and comes out somewhere else the next time. It hears the music as the lava lamp's wax does
 // (lavalamp-heard.js), with numbers of its own. Plain arithmetic; the shader that draws it is in
-// duke-march.js. Lengths are in world units unless said otherwise.
+// duke-orb-drawn.js. Lengths are in world units unless said otherwise.
 import { Vector3, Vector4 } from 'three/webgpu';
 import { createHearing, createStretch } from './lavalamp-heard.js';
 
 export const TUNE = {
   // The ball's radius at rest, and the shares of it that the loudness and a beat add.
-  body: 0.54,
+  body: 0.74,
   level: 0.2,
   beat: 0.32,
   // How much of it is left when a drop is as near as it can seem, and what a drop adds to it.
   tight: 0.55,
   bursts: 0.55,
   // How far a whole horn stands out, and the longest one may be, whatever is asked of it.
-  long: 1.06,
+  long: 1.2,
   longest: 1.3,
   // A horn's radius at its tip, for the lowest stretch and for the highest, and how many times
   // that it is at its foot.
-  thick: [0.28, 0.145],
+  thick: [0.36, 0.19],
   foot: 1.6,
   // How much longer the lowest stretch's horns are than the highest's.
   low: [1.2, 0.78],
   // Seconds a horn takes to go back in, from any length.
   fall: 0.21,
-  // How far a horn stands out with nothing to hear, on the slow swell that keeps the blob from ever
+  // How far a horn stands out with nothing to hear, on the slow swell that keeps the orb from ever
   // being a plain ball, and how much further with the loudness.
   idle: 0.13,
   stirs: 0.2,
   // With little to hear, a few of the stretches keep a low round lobe each: how far it stands out at
   // its most, and about how long it takes to swell and sink, in seconds.
-  lobe: 0.5,
+  lobe: 0.6,
   breathes: 7,
   // How firmly a horn is kept from pointing at the eye or straight away from it, where it would be
   // seen only as a bump, and how far away from the eye every so many of them lean instead, to
@@ -83,20 +83,20 @@ const LOOSED = { speed: [4.6, 7.8], stops: 0.17, hangs: [0.3, 1], size: [0.05, 0
 // A globule's tail against its head, and the least time between one throw and the next, in seconds.
 const TAIL = 0.62;
 const THROWS = 0.24;
-// The furthest anything of the blob's goes from its middle.
+// The furthest anything of the orb's goes from its middle.
 export const FURTHEST = 2.55;
 
 const mix = (a, b, t) => a + (b - a) * t;
 
-// `random` gives numbers from 0 to 1. update() moves the blob on, and everything else given back
+// `random` gives numbers from 0 to 1. update() moves the orb on, and everything else given back
 // is read.
-export function createBlob(random) {
+export function createOrb(random) {
   // Each part for the shader: its middle and its radius there, and where it runs to from there with
   // what share of that radius it has at that end. The ball is first, then the horns, then the
   // globules, which have LOOSE added to the share.
   const heads = Array.from({ length: MOST }, () => new Vector4(0, 0, 0, 0));
   const spans = Array.from({ length: MOST }, () => new Vector4(0, 0, 0, 0.999));
-  const blob = { heads, spans, count: 1, radius: TUNE.body, middle: new Vector3(), reach: TUNE.body, tips: [], update };
+  const orb = { heads, spans, count: 1, radius: TUNE.body, middle: new Vector3(), reach: TUNE.body, tips: [], update };
 
   const hearing = createHearing({ ...TUNE, level: TUNE.hold });
   const horns = Array.from({ length: HORNS }, () => ({ n: new Vector3(0, 1, 0), spin: new Vector3(), long: 0, from: 0, since: 9, at: 0, gain: 1, thick: 1 }));
@@ -139,7 +139,7 @@ export function createBlob(random) {
     if (!d) return;
     d.on = true;
     d.age = 0;
-    d.p.copy(n).multiplyScalar(from).add(blob.middle);
+    d.p.copy(n).multiplyScalar(from).add(orb.middle);
     d.v.copy(n).multiplyScalar(between(LOOSED.speed) * share);
     d.v.x += (random() - 0.5) * 1.5;
     d.v.y += (random() - 0.5) * 1.5;
@@ -160,11 +160,11 @@ export function createBlob(random) {
     const burst = ago < 3 ? Math.exp(-ago / 0.22) : 0;
     eye.copy(from).normalize();
     hearing.listen(ridge, strength);
-    const { middle } = blob;
+    const { middle } = orb;
     middle.set(Math.sin(age * 0.71) * 0.05, Math.sin(age * 0.53 + 1) * 0.07, Math.sin(age * 0.43 + 2) * 0.05);
     const swell = Math.min(strength, 1.5);
     const radius = TUNE.body * (1 + swell * (TUNE.level * s.level + TUNE.beat * s.beat)) * mix(1, TUNE.tight, tight) * (1 + TUNE.bursts * burst);
-    blob.radius = radius;
+    orb.radius = radius;
     heads[0].set(middle.x, middle.y, middle.z, radius);
 
     // ---- the horns --------------------------------------------------------------------------
@@ -202,7 +202,7 @@ export function createBlob(random) {
     }
     let n = 1;
     let reach = radius;
-    blob.tips.length = 0;
+    orb.tips.length = 0;
     for (const h of horns) {
       h.since += dt;
       if (h.want >= h.long) {
@@ -224,7 +224,7 @@ export function createBlob(random) {
       heads[n].set(middle.x, middle.y, middle.z, Math.max(foot, tip));
       spans[n].set(h.n.x * far, h.n.y * far, h.n.z * far, Math.min(tip / Math.max(foot, tip), 0.999));
       reach = Math.max(reach, far + tip);
-      if (h.long > 0.35) blob.tips.push({ n: h.n, far: far + tip * 0.8 });
+      if (h.long > 0.35) orb.tips.push({ n: h.n, far: far + tip * 0.8 });
       n++;
     }
 
@@ -235,7 +235,7 @@ export function createBlob(random) {
     else if (strong && since > THROWS && tight < 0.5) {
       since = 0;
       for (let i = 0; i <= Math.min(shots, 1); i++) {
-        const from_ = blob.tips[Math.floor(random() * blob.tips.length)];
+        const from_ = orb.tips[Math.floor(random() * orb.tips.length)];
         if (from_) throwOff(from_.n, from_.far * 0.9);
       }
     }
@@ -267,20 +267,20 @@ export function createBlob(random) {
       reach = Math.max(reach, Math.min(away, most) + half + size);
       n++;
     }
-    blob.count = n;
-    blob.reach = Math.min(reach, FURTHEST + 0.2);
+    orb.count = n;
+    orb.reach = Math.min(reach, FURTHEST + 0.2);
   }
-  // How much of it stands clear of the machines, for whoever asks: the place on the blob nearest a
+  // For whoever asks: the place on the orb nearest a
   // point `at`, written into `to`: a horn's tip that reaches that way, or the ball's own skin.
-  blob.nearest = (at, to) => {
-    way.copy(at).sub(blob.middle).normalize();
-    let best = blob.radius * 0.95;
+  orb.nearest = (at, to) => {
+    way.copy(at).sub(orb.middle).normalize();
+    let best = orb.radius * 0.95;
     to.copy(way).multiplyScalar(best);
-    for (const { n, far } of blob.tips) {
+    for (const { n, far } of orb.tips) {
       const along = n.dot(way) * far;
       if (along > best) { best = along; to.copy(n).multiplyScalar(far); }
     }
-    return to.add(blob.middle);
+    return to.add(orb.middle);
   };
-  return blob;
+  return orb;
 }

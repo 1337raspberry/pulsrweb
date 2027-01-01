@@ -279,6 +279,7 @@ export const PALETTES = [
       { name: 'shareware', background: '#0c0a08', text: '#e8dcc4', stops: ['#ff3a1c', '#37e05a', '#35b4ff'] },
       { name: 'indigo', background: '#000000', text: '#cdbfff', stops: ['#3d2e7c', '#7a66fb', '#b6a2ff'] },
       { name: 'reactor', background: '#010401', text: '#c8ffa8', stops: ['#0c5a08', '#66de18', '#ecffa4'] },
+      { name: 'pilot light', background: '#01020a', text: '#bfe4ff', stops: ['#3a22c8', '#1f74ff', '#b4ecff'] },
     ],
   },
 ];

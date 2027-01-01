@@ -1,19 +1,19 @@
-// The blob of the reactor chamber as it is drawn (its shape is worked out in duke-blob.js): a ball,
-// its horns and its globules run together into one surface, which is walked to in each pixel of a
-// square laid over it. The side that faces the eye is flat with light; what stands out behind is
-// dark glass with a bright edge.
+// The orb of the `duke` look as it is drawn (its shape is worked out in duke-orb.js): a ball, its horns
+// and its globules run together into one surface, which is walked to in each pixel of a square laid
+// over it. The side that faces the eye burns white and turns to the glow's colour at its edges; what
+// stands out behind is dark glass with a bright edge.
 import { BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicNodeMaterial, Vector2, Vector3 } from 'three/webgpu';
 import {
   Break, Discard, Fn, If, Loop, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, countTrailingZeros, dot, exp, float, inverseSqrt, int, length, log, max, min, mix, normalize, positionGeometry, reflect, smoothstep, sqrt, uint, uniform, uniformArray, varying, vec3, vec4,
 } from 'three/tsl';
-import { LOOSE, MOST } from './duke-blob.js';
+import { LOOSE, MOST } from './duke-orb.js';
 
 // How softly the parts run into one another, how far beyond itself one still draws the others to
 // it, and how far beyond them all the surface they make together may stand, in world units.
-const MELD = 0.105;
-const REACH = 0.42;
+export const MELD = 0.13;
+const REACH = 0.52;
 const REST = Math.exp(-REACH / MELD);
-const SWELL = 0.27;
+const SWELL = 0.33;
 // How much fatter three parts in one place are than one, which is as many as meet away from the ball.
 const CROWDED = MELD * Math.log(3);
 // The most steps a ray takes, the share of the distance it trusts, the least it moves on, in world
@@ -27,18 +27,18 @@ const STRIDE = 1.2;
 const NEAR = 0.4;
 // How bright the side that faces the eye is, against a glow of 1, and how much more it is in a
 // flood of light.
-const BURNS = 2.6;
-const FLOODED = 5;
+const BURNS = 1.9;
+const FLOODED = 2.6;
 // How much of the ball's light comes through a globule that passes before it, 1 all of it.
 const THROUGH = 0.8;
 
 const at = new Vector3();
 const centre = new Vector3();
-// The square that holds all that `camera` sees of the blob, laid through the blob's middle and facing
-// the camera: its own middle, across and up from the blob's, and half its width and height.
-export function squareOver(blob, camera) {
+// The square that holds all that `camera` sees of the orb, laid through the orb's middle and facing
+// the camera: its own middle, across and up from the orb's, and half its width and height.
+export function squareOver(orb, camera) {
   let [x0, x1, y0, y1] = [9, -9, 9, -9];
-  centre.copy(blob.middle).applyMatrix4(camera.matrixWorldInverse);
+  centre.copy(orb.middle).applyMatrix4(camera.matrixWorldInverse);
   const deep = Math.max(-centre.z, 1);
   const take = (x, y, z, r) => {
     at.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
@@ -50,20 +50,20 @@ export function squareOver(blob, camera) {
     y0 = Math.min(y0, at.y * share - wide);
     y1 = Math.max(y1, at.y * share + wide);
   };
-  for (let i = 0; i < blob.count; i++) {
-    const [h, s] = [blob.heads[i], blob.spans[i]];
+  for (let i = 0; i < orb.count; i++) {
+    const [h, s] = [orb.heads[i], orb.spans[i]];
     take(h.x, h.y, h.z, h.w + CROWDED);
     if (s.x || s.y || s.z) take(h.x + s.x, h.y + s.y, h.z + s.z, h.w * (s.w % 1) + CROWDED);
   }
   return { x: (x0 + x1) / 2 - centre.x, y: (y0 + y1) / 2 - centre.y, wide: (x1 - x0) / 2, tall: (y1 - y0) / 2 };
 }
 
-export function createMarch(blob, light, paint) {
-  const heads = uniformArray(blob.heads, 'vec4');
-  const spans = uniformArray(blob.spans, 'vec4');
+export function createMarch(orb, light, paint) {
+  const heads = uniformArray(orb.heads, 'vec4');
+  const spans = uniformArray(orb.spans, 'vec4');
   const count = uniform(1, 'int');
-  // How wide a pixel is at a distance of one, and the square the blob is in: its middle in the
-  // camera's own axes about the blob's middle, and half its size.
+  // How wide a pixel is at a distance of one, and the square the orb is in: its middle in the
+  // camera's own axes about the orb's middle, and half its size.
   const pixel = uniform(0.001);
   const boxAt = uniform(new Vector2());
   const boxHalf = uniform(new Vector2(1, 1));
@@ -100,7 +100,7 @@ export function createMarch(blob, light, paint) {
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   const inView = vec4(cameraViewMatrix.mul(vec4(middle, 1)).xyz.add(vec3(boxAt.add(positionGeometry.xy.mul(boxHalf)), 0)), 1);
   material.vertexNode = cameraProjectionMatrix.mul(inView);
-  const seenAt = varying(middle.add(vec4(vec3(boxAt.add(positionGeometry.xy.mul(boxHalf)), 0), 0).mul(cameraViewMatrix).xyz), 'dukeBlobAt');
+  const seenAt = varying(middle.add(vec4(vec3(boxAt.add(positionGeometry.xy.mul(boxHalf)), 0), 0).mul(cameraViewMatrix).xyz), 'dukeOrbAt');
 
   const seen = Fn(() => {
     const eye = cameraPosition;
@@ -176,7 +176,7 @@ export function createMarch(blob, light, paint) {
     loose.divAssign(sum);
     const n = normalize(out).toVar();
     const facing = clamp(dot(n, way).negate(), 0, 1).toVar();
-    // How far towards the eye it stands from the blob's middle, in the ball's own radii.
+    // How far towards the eye it stands from the orb's middle, in the ball's own radii.
     const front = dot(p.sub(middle), way).negate().div(radius).toVar();
     const lit = (day ? smoothstep(-0.62, 0.06, front.add(facing.mul(0.3))) : smoothstep(-0.42, -0.06, front.add(facing.mul(0.12)))).toVar();
     const edge = float(1).sub(facing).toVar();
@@ -194,10 +194,10 @@ export function createMarch(blob, light, paint) {
       const white = mix(vec3(1), paint.core, smoothstep(0.35, 1, edge).mul(0.55));
       return vec4(mix(mix(body, white, flood.mul(0.85)), globule, loose), cover);
     }
-    // All but flat with light, a little deeper where it turns away or stands further back, so that
-    // one horn reads before another.
+    // White with light where it faces the eye and the glow's own colour where it turns away or stands
+    // further back, so that it is round and one horn reads before another.
     const bright = glow.mul(BURNS).add(0.6).add(flood.mul(FLOODED)).toVar();
-    const burning = mix(paint.glow.mul(0.72), paint.core, smoothstep(-0.05, 0.62, facing).mul(0.75).add(smoothstep(-0.4, 1.1, front).mul(0.25))).mul(bright).toVar();
+    const burning = mix(paint.glow.mul(0.8), paint.core, smoothstep(0.22, 0.98, facing).mul(0.72).add(smoothstep(-0.2, 1.3, front).mul(0.28))).mul(bright).toVar();
     // A low flame is nearer the glow's colour, and a high one is all its own.
     burning.assign(mix(paint.glow.mul(bright).mul(facing.mul(0.4).add(0.7)), burning, smoothstep(0.5, 2.1, bright).mul(0.65).add(0.35)));
     // Behind, all but black glass: a very little of the light inside comes through where it is looked
@@ -206,7 +206,7 @@ export function createMarch(blob, light, paint) {
     glass.addAssign(paint.glow.mul(bright).mul(edge.pow(3.6)).mul(0.6));
     const colour = mix(glass, burning, lit).toVar();
     // A globule is out of the light, and only takes its colour from it: a deep green bead, brighter
-    // on the side the blob is on, that lets through a little of what is behind it.
+    // on the side the orb is on, that lets through a little of what is behind it.
     const free = smoothstep(0.55, 0.95, loose).toVar();
     const turned = clamp(dot(n, normalize(middle.sub(p))).mul(0.5).add(0.5), 0, 1);
     colour.assign(mix(colour, paint.metal.mul(glow.mul(0.4).add(0.07).add(flood.mul(1.1))).mul(turned.mul(turned).mul(1.1).add(facing.mul(0.4)).add(0.5)), free));
@@ -227,11 +227,11 @@ export function createMarch(blob, light, paint) {
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
 
-  // Lays the square over the blob for `camera`, `high` pixels high.
+  // Lays the square over the orb for `camera`, `high` pixels high.
   function lay(camera, high) {
-    count.value = blob.count;
+    count.value = orb.count;
     pixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / high;
-    const { x, y, wide, tall } = squareOver(blob, camera);
+    const { x, y, wide, tall } = squareOver(orb, camera);
     boxAt.value.set(x, y);
     boxHalf.value.set(wide, tall);
   }

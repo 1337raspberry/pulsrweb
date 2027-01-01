@@ -1,13 +1,13 @@
-// What is behind the reactor chamber's machinery: darkness with slow fog in it, lit by the blob. It
-// is laid through the room itself, on two shells round the blob, so that it moves as it should
-// when the camera does. By day it is a white room with a little of the blob's colour in the air.
+// What is behind the pipes of the `duke` look: darkness with slow fog in it, lit by the orb. It is laid
+// through the place itself, on two shells round the orb, so that it moves as it should when the
+// camera does. By day it is a white hall with a little of the orb's colour in the air.
 import { BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
 import {
   Fn, cameraPosition, cameraProjectionMatrixInverse, cameraWorldMatrix, clamp, dot, exp, float, length, max, mix, normalize, positionGeometry, smoothstep, sqrt, varying, vec3, vec4,
 } from 'three/tsl';
 import { mx_noise_float } from './noise.js';
 
-// How far from the blob each shell of fog is, how finely it is drawn, in folds to a unit, how fast
+// How far from the orb each shell of fog is, how finely it is drawn, in folds to a unit, how fast
 // it drifts, in units a second, and how much of the light it has.
 const SHELLS = [{ far: 8.5, folds: 0.17, drifts: 0.16, share: 1 }, { far: 17, folds: 0.1, drifts: 0.22, share: 0.6 }];
 // How bright the fog is against a glow of 1, and how much of that is there with no sound at all.
@@ -15,7 +15,7 @@ const LIT = 0.062;
 const REST = 0.07;
 // The same by day, when the air only takes a tint.
 const DAY_REST = 0.4;
-// How far a line of sight may keep from the blob before the fog on it has half the light.
+// How far a line of sight may keep from the orb before the fog on it has half the light.
 const SPREAD = 5.5;
 
 export function createFog(c, light, paint) {
@@ -30,7 +30,7 @@ export function createFog(c, light, paint) {
     const off = length(to.sub(way.mul(along))).toVar();
     const thick = float(0).toVar();
     SHELLS.forEach(({ far, folds, drifts, share }, i) => {
-      // Where the ray leaves the shell, behind the blob.
+      // Where the ray leaves the shell, behind the orb.
       const reach = along.add(sqrt(max(float(far * far).sub(off.mul(off)), 0))).toVar();
       const p = eye.add(way.mul(reach)).toVar();
       const q = p.mul(folds).add(vec3(c.time.mul(drifts * folds), c.time.mul(-0.02), i * 7.3)).toVar();

@@ -1,10 +1,9 @@
-// The lightning of the reactor chamber: on a hit a thin branching arc jumps from the end of a caged
-// pin, or from a dome, to the nearest part of the blob, and is gone within a tenth of a second or
-// so. Never a steady crackle: there is a pause after each, and only the hits that stand out throw
-// one.
+// The lightning of the `duke` look: on a hit a thin branching arc jumps from the mouth of a pipe that
+// burns high to the nearest part of the orb, and is gone within a tenth of a second or so. Never a
+// steady crackle: there is a pause after each, and only the hits that stand out throw one.
 import { AdditiveBlending, BufferGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Mesh, MeshBasicNodeMaterial, NormalBlending, Vector3 } from 'three/webgpu';
 import { Fn, attribute, exp, mix, positionLocal, varying, vec3, vec4 } from 'three/tsl';
-import { CAGES, DOMES, cageAt, domeAt } from './duke-sizes.js';
+import { POOL, RANKS } from './duke-sizes.js';
 
 // How many arcs there may be at once, the branches of each, and the points along an arc and a branch.
 const ARCS = 7;
@@ -26,9 +25,8 @@ const STRAYS = 0.15;
 const HALF_WIDTH = 0.1;
 // How long after a drop arcs jump from everywhere, and how far apart in time.
 const STORM = { lasts: 0.55, every: 0.07 };
-
-const TIPS = Array.from({ length: CAGES.count * 2 }, (_, i) => cageAt(i).tip);
-const TOPS = Array.from({ length: (DOMES.round + 1) * 2 }, (_, i) => domeAt(i));
+// How many of the pipes, counted from the innermost, they may leave.
+const NEAR = RANKS[0].count + RANKS[1].count;
 
 // A path from `from` to `to` through `out.length` points, each strayed from the one before it by
 // halves: the middle first, then the middles of the two parts, and so on. `out` holds Vector3s.
@@ -51,7 +49,7 @@ export function stray(from, to, out, share, random) {
   return out;
 }
 
-export function createArcs(light, paint, random) {
+export function createArcs(light, paint, ranks, random) {
   const EACH = POINTS + BRANCHES * TWIGS;
   const most = ARCS * EACH;
   const places = new Float32BufferAttribute(new Float32Array(most * 2 * 3), 3).setUsage(DynamicDrawUsage);
@@ -98,8 +96,8 @@ export function createArcs(light, paint, random) {
   const end = new Vector3();
   const spark = light.spark.value;
 
-  function lay(arc, blob) {
-    blob.nearest(arc.from, to);
+  function lay(arc, orb) {
+    orb.nearest(arc.from, to);
     arc.to.copy(to);
     stray(arc.from, to, arc.path, STRAYS, random);
     for (const twig of arc.twigs) {
@@ -113,16 +111,27 @@ export function createArcs(light, paint, random) {
       stray(root, end.add(root), twig.path, STRAYS * 1.3, random);
     }
   }
-  function strike(blob, power, dome = random() < 0.25) {
+  // The pipe an arc leaves: of a few picked at random from the two innermost ranks, the one that burns highest.
+  function pick() {
+    let best = 0;
+    let most = -1;
+    for (let i = 0; i < 6; i++) {
+      const k = Math.floor(random() * NEAR);
+      const burns = ranks.tops[k] > POOL + 0.4 ? ranks.burns[k] + random() * 0.2 : -1;
+      if (burns > most) { most = burns; best = k; }
+    }
+    return best;
+  }
+  function strike(orb, power) {
     const arc = arcs.find((a) => a.age >= a.lasts);
     if (!arc) return;
-    const list = dome ? TOPS : TIPS;
-    arc.from.set(...list[Math.floor(random() * list.length)]);
+    const k = pick();
+    arc.from.set(ranks.pipes[k].x, ranks.tops[k], ranks.pipes[k].z);
     arc.age = 0;
     arc.held = 0;
     arc.lasts = LASTS[0] + (LASTS[1] - LASTS[0]) * random();
     arc.power = power;
-    lay(arc, blob);
+    lay(arc, orb);
     spark.set(arc.from.x, arc.from.y, arc.from.z, power);
   }
 
@@ -146,20 +155,20 @@ export function createArcs(light, paint, random) {
 
   // `hit` and `beat` are the signals of those names, `ago` the seconds since the last drop and
   // `tight` how near the next seems.
-  function frame(dt, { hit, beat, ago, tight }, blob, eye) {
+  function frame(dt, { hit, beat, ago, tight }, orb, eye) {
     since += dt;
     const jump = Math.max(hit, beat);
     // The frame a hit lands on, and not those it fades over.
     if (jump > STRONG && jump > was + 0.12 && since > PAUSE && (beat > STRONG || random() < OFTEN)) {
       since = 0;
       const many = 1 + (random() < 0.45 ? 1 : 0) + (jump > 0.92 && random() < 0.4 ? 1 : 0);
-      for (let i = 0; i < many; i++) strike(blob, 0.7 + 0.5 * jump);
+      for (let i = 0; i < many; i++) strike(orb, 0.7 + 0.5 * jump);
     }
     was = jump;
-    // As a drop draws near the pins feel for the blob, now and then.
-    if (tight > 0.35 && random() < dt * 5 * tight) strike(blob, 0.55 * tight + 0.2, false);
-    if (ago === 0) { stormed = 0; for (let i = 0; i < 4; i++) strike(blob, 1.6, i > 2); }
-    else if (ago < STORM.lasts && (stormed += dt) > STORM.every) { stormed = 0; strike(blob, 1.4); }
+    // As a drop draws near the pipes feel for the orb, now and then.
+    if (tight > 0.35 && random() < dt * 5 * tight) strike(orb, 0.55 * tight + 0.2);
+    if (ago === 0) { stormed = 0; for (let i = 0; i < 4; i++) strike(orb, 1.6); }
+    else if (ago < STORM.lasts && (stormed += dt) > STORM.every) { stormed = 0; strike(orb, 1.4); }
     spark.w *= Math.exp(-dt / 0.045);
     let any = false;
     arcs.forEach((arc, k) => {
@@ -170,9 +179,9 @@ export function createArcs(light, paint, random) {
       }
       any = true;
       arc.held += dt;
-      if (arc.held > HOLDS) { arc.held = 0; lay(arc, blob); }
-      // Its end stays on the blob, which moves under it.
-      blob.nearest(arc.from, to).sub(arc.to);
+      if (arc.held > HOLDS) { arc.held = 0; lay(arc, orb); }
+      // Its end stays on the orb, which moves under it.
+      orb.nearest(arc.from, to).sub(arc.to);
       arc.path.forEach((p, i) => p.addScaledVector(to, i / (POINTS - 1)));
       for (const twig of arc.twigs) for (const p of twig.path) p.addScaledVector(to, twig.at / (POINTS - 1));
       arc.to.add(to);

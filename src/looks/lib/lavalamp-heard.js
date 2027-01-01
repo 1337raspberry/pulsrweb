@@ -1,7 +1,7 @@
 // How the lava lamp's wax hears the music, in the glass and once it is thrown out of it: how full
 // the live row is, and how long a horn each stretch of it asks for. Plain arithmetic; the
 // numbers to tune it by are in lavalamp-tune.js, and anything else that throws horns out hands in
-// its own (duke-blob.js).
+// its own (duke-orb.js).
 import { TUNE } from './lavalamp-tune.js';
 
 // A stretch's level is taken against its own loudest of late, which is forgotten in this many

@@ -1,9 +1,9 @@
-// The reactor chamber's colours, worked out of the palette once a frame, and the film its picture
-// is taken on. Everything is in linear light.
+// The colours of the `duke` look, worked out of the palette once a frame, and the film its picture is
+// taken on. Everything is in linear light.
 //
-// By night the blob burns in the palette's highest colour, whitening as it brightens, the glow
+// By night the orb burns in the palette's highest colour, whitening as it brightens, the glow
 // round it has the middle one, what the metal throws back is that colour deepened, and the fog far
-// off has the lowest. By day the room is the palette's own ground whitened, and the blob and
+// off has the lowest. By day the hall is the palette's own ground whitened, and the orb and
 // what it throws are in the palette's colours at full strength.
 import { Color } from 'three/webgpu';
 import { Fn, dot, exp, fract, max, screenCoordinate, sqrt, uniform, vec2, vec3 } from 'three/tsl';
@@ -22,7 +22,7 @@ const deepen = (c, by) => c.setRGB(c.r ** by, c.g ** by, c.b ** by);
 export function createPaint(c) {
   const day = c.light.value > 0.5;
   const [lowest, middle, highest] = c.stops;
-  // The blob's own colour, the glow's, what metal throws back, what far fog shows, and the room's
+  // The orb's own colour, the glow's, what metal throws back, what far fog shows, and the room's
   // ground.
   const paint = { core: uniform(new Color()), glow: uniform(new Color()), metal: uniform(new Color()), far: uniform(new Color()), room: uniform(new Color()), day, update };
   const other = new Color();

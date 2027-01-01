@@ -1,5 +1,5 @@
-// What the reactor chamber keeps time and light by: how long ago the last drop was, how near the
-// next seems, how far the camera is knocked and the picture flooded, and how brightly the blob
+// What the `duke` look keeps time and light by: how long ago the last drop was, how near the
+// next seems, how far the camera is knocked and the picture flooded, and how brightly the orb
 // burns. Plain arithmetic, one step a frame, in seconds.
 
 // Seconds since the last drop where there has been none, and the most it counts to.
@@ -7,7 +7,7 @@ export const LONG_AGO = 99;
 // The flood of light on a drop: it is whole on the drop's own frame, stands for the first of these
 // seconds and then eases off with the second as its time constant.
 export const FLOOD = { stands: 0.12, eases: 0.95 };
-// The shock runs out from the blob this fast, in world units a second, and is spent by so many
+// The shock runs out from the orb this fast, in world units a second, and is spent by so many
 // seconds.
 export const SHOCK = { speed: 13, lasts: 1.7 };
 // The camera is thrown back with this time constant, and is let go of between these two seconds.
@@ -15,7 +15,7 @@ const THROWN = 0.03;
 const RETURNS = [0.25, 2.6];
 // Nothing draws in again until the last drop has settled: between these seconds after it.
 const SETTLES = [2.5, 5];
-// The blob draws in with these time constants: towards a drop that seems near, and back out when
+// The orb draws in with these time constants: towards a drop that seems near, and back out when
 // none comes or once one has.
 const DRAWS_IN = 0.35;
 const LETS_GO = 0.12;
