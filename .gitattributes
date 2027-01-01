@@ -6,3 +6,7 @@
 *.bin binary
 *.png binary
 *.ico binary
+*.jar binary
+
+# Windows runs these only with its own line endings.
+*.bat text eol=crlf

@@ -13,6 +13,7 @@ npm run build          # into dist/
 npm run preview        # the built page on http://localhost:8138
 npm run wallpaper      # the desktop wallpaper, a folder with a project.json, into release/wallpaper/pulsr
 npm run phone          # the page for an app on a phone to open, into release/phone
+(cd android && ./gradlew assembleDebug)   # the Android app, page and all, into android/app/build/outputs/apk
 npm run check          # what CI runs before it deploys: the tests, then a build into a temporary folder
 npm test               # vitest run, all tests
 npx vitest run tests/settings.test.js          # one file
@@ -205,6 +206,16 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 
 - The page for an app on a phone (`vite.phone.config.js`) is the site's own, with its sound and its controls swapped for `src/phone/`, so whatever `main.js` newly asks of `capture` or of the controls needs a part in those two as well (a test holds to it for the sound).
 - What the page tells an app and what an app may ask of it are listed at the head of `src/phone/controls.js` and in its `window.phone`: a name there stays as it is, because the apps are built apart from the page and look for it.
+
+## The Android app
+
+- `android/` is the phone page with native screens round it (Kotlin, Compose). It needs JDK 17 or newer (`JAVA_HOME`) and the Android SDK (`ANDROID_HOME`); Gradle comes by its own wrapper. The build runs `vite.phone.config.js` itself and takes the looks' pictures and their list (`looks.mjs`) from the repo, so nothing of pulsr's is copied into that folder.
+- The app asks for no INTERNET permission and answers every address but its own with a 404, because it hears what the phone plays and has to be able to say that none of it leaves. The page is served under a made-up https address, because a web view gives WebGPU only to a secure one.
+- `tests/android.test.js` holds the names in `Show.kt` to those in `src/phone/controls.js`, because nothing else would notice one that had changed.
+- The phone's own sound comes from `Visualizer` in snapshots scaled up block by block; `Joined` and `Levels` put the stream and its loudness back. They are plain Java with no Android in them, so that recorded snapshots can be played through them on a computer.
+- A graphics driver may refuse a look and take the whole device down with it, which three only logs, so `Show` watches the page's console for it, opens the page again and puts on the last look that was seen drawn.
+- Libraries are held to what compiles against SDK 36 (the Compose BOM above all), and the Compose plugin to the Kotlin that the Android plugin brings, because the two must be the same version.
+- Logs: `adb logcat -s pulsr`. A debug build has `.debug` on its name, so it sits beside a released one.
 
 ## Tests and checking pictures
 

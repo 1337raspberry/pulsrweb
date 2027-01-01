@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- No INTERNET: the page comes out of the app, and nothing heard can leave it. -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <!-- To read the sound the phone is playing. -->
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+  <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+  <application android:label="pulsr" android:icon="@mipmap/icon" android:theme="@style/Dark" android:allowBackup="false" android:appCategory="audio">
+    <!-- A turn or a new size is the page's to follow, as being made again would lose the picture. -->
+    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+        android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
