@@ -17,6 +17,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "wallpaper": "vite build --config vite.wallpaper.config.js",
+    "phone": "vite build --config vite.phone.config.js",
     "test": "vitest run",
     "check": "node scripts/check.mjs",
     "desktop": "vite build && electron .",

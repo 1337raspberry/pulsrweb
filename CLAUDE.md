@@ -12,6 +12,7 @@ npm run dev            # vite on http://localhost:8137 (strict port)
 npm run build          # into dist/
 npm run preview        # the built page on http://localhost:8138
 npm run wallpaper      # the desktop wallpaper, a folder with a project.json, into release/wallpaper/pulsr
+npm run phone          # the page for an app on a phone to open, into release/phone
 npm run check          # what CI runs before it deploys: the tests, then a build into a temporary folder
 npm test               # vitest run, all tests
 npx vitest run tests/settings.test.js          # one file
@@ -199,6 +200,11 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - The spectrum a wallpaper is given means different things by system (`tuningFor` in `src/wallpaper/sound.js`): decibels squeezed into 0 to 1 on a Mac, plain loudness that follows the computer's volume on Windows. Tune one without the other, because read the wrong way the ridge comes out over twice as far from pulsr's own as a flat line.
 - A wallpaper look whose backdrop has a chart or ruler the ridge is laid over goes in `RULED` (`src/wallpaper/looks.js`), because the two part as soon as the camera stands further back.
 - A page cannot change the host's settings, so a look picked on the page is kept with the setting it was picked over (`lookOn`), and whichever changed last holds.
+
+## The phone page
+
+- The page for an app on a phone (`vite.phone.config.js`) is the site's own, with its sound and its controls swapped for `src/phone/`, so whatever `main.js` newly asks of `capture` or of the controls needs a part in those two as well (a test holds to it for the sound).
+- What the page tells an app and what an app may ask of it are listed at the head of `src/phone/controls.js` and in its `window.phone`: a name there stays as it is, because the apps are built apart from the page and look for it.
 
 ## Tests and checking pictures
 

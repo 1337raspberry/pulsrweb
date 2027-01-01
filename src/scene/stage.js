@@ -257,7 +257,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
 
   return {
     renderer, scene, camera, controls, backend, resolution, pixelRatio, fit, chains,
-    takeSize, takeResized, setScale, setFixedSize, setBackground, atFullSize, render, hold, showHeld, letGo, isHeld,
+    resize, takeSize, takeResized, setScale, setFixedSize, setBackground, atFullSize, render, hold, showHeld, letGo, isHeld,
     setFilters: view.setFilters, makeFilters: view.makeFilters, putFilters: view.putFilters, dropFilters: view.dropFilters, prepare: view.prepare, stopPreparing: view.stopPreparing, frameFilters: view.frameFilters,
     setFov: rig.setFov, setDrift: rig.setDrift, isDrifting: rig.isDrifting, setLayout: rig.setLayout, setLead: rig.setLead, setKnock: rig.setKnock, timesBack: rig.timesBack,
     getView: rig.getView, setView: rig.setView, roam: rig.roam, resetView: rig.resetView, showCover: rig.showCover, goLive: rig.goLive,
