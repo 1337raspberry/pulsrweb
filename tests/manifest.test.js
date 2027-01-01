@@ -76,7 +76,7 @@ function loadedWith(file, seen = new Set()) {
 
 test('the settings, the rolls and the control desk load no entry and no three.js', () => {
   const manifest = resolve(LOOKS, 'manifest.js');
-  for (const start of ['src/settings.js', 'src/roll.js', 'src/desk/index.js', 'src/ui/panel.js', 'src/ui/looks.js', 'src/ui/column.js', 'src/control/targets.js']) {
+  for (const start of ['src/settings.js', 'src/roll.js', 'src/desk/index.js', 'src/ui/looks.js', 'src/ui/column.js', 'src/control/targets.js']) {
     const loaded = [...loadedWith(resolve(HERE, '..', start))];
     expect(loaded, start).toContain(manifest);
     expect(loaded.filter((file) => file.startsWith('three')), start).toEqual([]);

@@ -79,8 +79,6 @@ const PEAK_ROOM = 1.5;
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('ridge');
-// A window too narrow for the looks beside the picture, as in looks.css.
-const NARROW = window.matchMedia('(max-width: 760px)');
 const query = new URLSearchParams(location.search);
 
 // Where the page is and what works there. `?as=firefox-linux` and the like show the page
@@ -155,8 +153,6 @@ let linkView = link.view;
 // Whether a link has brought a look: anything more than colours.
 const hasLook = (given) => Boolean(given.view) || Object.keys(given.values).some((name) => !['palette', 'colours'].includes(name));
 let linked = hasLook(link);
-// The output page's options are the desk, which is always open.
-let optionsOpen = OUTPUT;
 // The status line's buttons for `pause` and for looks that change by themselves, which
 // show whether each is on.
 let pauseKey = null;
@@ -284,12 +280,15 @@ const { status, intro, inputs, transport, diagnostics, list, looks, picker, page
       onEmpty: removeSlot,
       onRandom: pickAny,
       onShow(open) {
-        if (!open) {
-          choosing = false;
-          page.flag('choosing', false);
-        }
-        if (open) list.hide();
         page.flag('looks', open);
+        if (open) return;
+        choosing = false;
+        page.flag('choosing', false);
+        // A learn left waiting would tie the next pad or knob moved, out of sight, for good.
+        if (learning) {
+          learning = null;
+          panel?.showLearn('learn');
+        }
       },
     },
     picker: { onPicked: (list) => playFiles(list) },
@@ -316,8 +315,8 @@ function setView(view) {
   if (stage) stage.controls.enabled = staged;
   if (!staged) {
     status.hide();
-    setOptions(false);
     looks.hide();
+    list.hide();
     switchClear(false);
     hideUi(false);
   }
@@ -484,48 +483,17 @@ function startOrStop() {
   else begin(startRoute, startRoute === 'mic' && heardFrom === 'line' && lineInput ? lineInput : undefined);
 }
 
-function setOptions(open) {
-  optionsOpen = open;
-  if (open) panel?.show();
-  else {
-    panel?.hide();
-    list?.hide();
-    // A learn left waiting would tie the next pad or knob moved, out of sight, for good.
-    if (learning) {
-      learning = null;
-      panel?.showLearn('learn');
-    }
-  }
-  page.flag('options', open);
-}
-
-// The options open over the ridge on its own, and over the cover for tuning its look.
-function toggleOptions() {
+// The looks, which everything else there is to set is in as well, open over the ridge on its own, and
+// over the cover for tuning its look.
+function openLooks(how) {
   const view = page.view();
   if (clearing || (!onStage() && view !== 'cover')) return;
   if (view === 'live') page.flag('handled', true);
-  setOptions(!optionsOpen);
+  how();
 }
-
-// From the looks, the options open beside them, or in their place where the window is too
-// narrow for both.
-function optionsFromLooks() {
-  const narrow = looks.isOpen && NARROW.matches;
-  if (narrow) looks.hide();
-  if (!narrow || !optionsOpen) toggleOptions();
-}
-
-// The looks open wherever the options do.
-function toggleLooks() {
-  if (clearing || (!onStage() && page.view() !== 'cover')) return;
-  looks.toggle();
-}
-
-// The control list and the looks stand in the same place, so opening one closes the other.
-function toggleList() {
-  looks.hide();
-  list.toggle();
-}
+// At the presets, or where they were left.
+const toggleLooks = () => openLooks(looks.toggle);
+const toggleOptions = () => openLooks(looks.resume);
 
 // `payload` is what the source plays where it plays something of the visitor's: their files,
 // or for an input the device to listen through, where one is asked for.
@@ -766,13 +734,12 @@ function putBack(name) {
   if (name in brought && values[name] !== brought[name]) changeByHand({ [name]: brought[name] });
 }
 
-// The changes made in the options and the looks' panel since the look came on, to be taken back
-// one at a time.
+// The changes made by hand since the look came on, to be taken back one at a time.
 const undo = createUndo();
 const showUndo = () => panel?.showUndo(undo.any);
 
-// Changes settings by hand in the options, the looks' panel or the desk, as one change that can be
-// taken back. A preset is a whole look, which Shift+R goes back from.
+// Changes settings by hand in the panel or the desk, as one change that can be taken back. A preset
+// is a whole look, which Shift+R goes back from.
 function changeByHand(changes) {
   const before = { ...values };
   for (const [name, value] of Object.entries(changes)) setByHand(name, value);
@@ -1712,7 +1679,7 @@ async function copyLook() {
     history.replaceState(null, '', location.pathname + location.search + (text ? `#${text}` : ''));
     await navigator.clipboard.writeText(lookText());
   } catch {
-    notice = 'Could not copy: the look is in the options, under paste look';
+    notice = 'Could not copy: the look is under paste look, in the bank';
   }
   notify(notice);
   return notice.toLowerCase();
@@ -1983,8 +1950,8 @@ function switchClear(on = !clearing) {
   page.flag('clearing', on);
   stayAwake(on);
   if (on) {
-    setOptions(false);
     looks.hide();
+    list.hide();
     inputs.close();
     if (!document.fullscreenElement) {
       filledScreen = true;
@@ -2035,7 +2002,7 @@ function hideUi(on = !bare) {
 function bringBack(key) {
   if (key === 'i' && (page.view() !== 'live' || capture.kind !== 'microphone')) return false;
   hideUi(false);
-  return { p: optionsOpen, e: looks.isOpen, d: diagnostics.isOpen, i: inputs.isOpen }[key];
+  return { p: looks.isOpen, e: looks.isOpen, d: diagnostics.isOpen, i: inputs.isOpen }[key];
 }
 
 // A phone has no key to bring them back with, so there a tap on the picture does.
@@ -2220,8 +2187,8 @@ function applySplitclock() {
   } else {
     splitclock.off();
   }
-  // What is drawn changes as a new look does, and starts again at full resolution.
-  if (pace.reset()) scaleDue = 1;
+  // What is drawn changes as a new look does, and starts again at the most resolution there is.
+  if (pace.reset()) scaleDue = pace.scale;
 }
 
 // While the picture is blacked out or held, the status line says so and how to undo it,
@@ -2412,8 +2379,9 @@ async function learnMidi(target) {
   }
   const failed = await connectMidi();
   if (failed) return failed;
-  // Options closed while the browser asked leave nothing waiting.
-  if (!optionsOpen) return 'learn';
+  // The panel closed while the browser asked leaves nothing waiting. The output page's is the desk,
+  // which is always open.
+  if (!OUTPUT && !looks.isOpen) return 'learn';
   learning = target;
   return 'move a control… (press to cancel)';
 }
@@ -2516,9 +2484,17 @@ const HOLD_EASE = 0.5;
 let lastStamp = 0;
 // Lowers the resolution under a look that is too heavy to keep the picture moving.
 const pace = createPace();
+// Where the visitor has asked for less than full resolution, it starts lower.
+pace.limit(prefs.get('resolution', 1));
 // A resolution asked for, put on as the next frame starts: a change of resolution resizes
 // the canvas, which wipes it, so it is made before a frame is drawn rather than after.
-let scaleDue = null;
+let scaleDue = pace.scale;
+
+// The most of the screen's resolution to draw at, kept from one visit to the next.
+function setResolution(share) {
+  prefs.set('resolution', share);
+  if (pace.limit(share)) scaleDue = pace.scale;
+}
 
 // Once the camera is where this frame sees from: its uniforms, then the surroundings
 // pictures, which are drawn from it.
@@ -2568,8 +2544,8 @@ function frame(stamp) {
   stepWanted();
   // A new look is put on once its entries are here; until then the one that is on is drawn.
   const due = (staleLook || staleFilters) && arrived();
-  // A new look starts at full resolution, whatever the last one needed.
-  if (due && pace.reset()) scaleDue = 1;
+  // A new look starts at the most there is, whatever the last one needed.
+  if (due && pace.reset()) scaleDue = pace.scale;
   if (scaleDue !== null) {
     stage.setScale(scaleDue);
     scaleDue = null;
@@ -2859,15 +2835,16 @@ function start() {
   stage.controls.enabled = onStage();
   applyPalette();
   panel = makePanel({
-    values, onChange: (name, value) => changeByHand({ [name]: value }), onChanges: changeByHand, onUndo: takeBack, onRollPart: rollOne, onPreset: putUnder, onStepPreset: stepPreset, onStepPart: stepOne, onPutBack: putBack, onResetView: () => toFront(), onCopyLook: copyLook, onWild: setWild, onRoll: rollLook, onBack: unrollLook, onOptions: optionsFromLooks,
+    values, onChange: (name, value) => changeByHand({ [name]: value }), onChanges: changeByHand, onUndo: takeBack, onRollPart: rollOne, onPreset: putUnder, onStepPreset: stepPreset, onStepPart: stepOne, onPutBack: putBack, onResetView: () => toFront(), onCopyLook: copyLook, onWild: setWild, onRoll: rollLook, onBack: unrollLook,
     lookText, onPasteLook: pasteLook,
     bank: { onLoad: (n) => pick({ slot: n }), onSave: saveSlot, onNew: saveNew, onRemove: removeSlot, onRename: renameSlot, onExport: exportBank, onImport: importBank },
+    device: { resolution: prefs.get('resolution', 1), onResolution: setResolution, onFullScreen: fullScreen, onDiagnostics: () => diagnostics.toggle() },
     rolling: { locked, onLock: setLock, flat, onFlat: setFlat, chill, onChill: setChill, milky, onMilky: setMilky, auto, onAuto: setAuto },
     control: {
       heard, desktop: !!desktop, osc,
       ...(TAKES && { onPortrait: () => switchPortrait(), onTake: () => switchTake(), onTakeStart: startTake, onTakeStop: stopTake }),
       onDrop: () => setOffDrop(), onClear: () => switchClear(), onBlackout: () => switchBlackout(), onFreeze: () => switchFreeze(),
-      onConnect: async () => (await connectMidi()) ?? devicesText(), onLearn: learnMidi, onForget: forgetMidi, onOsc: listenOsc, onList: toggleList,
+      onConnect: async () => (await connectMidi()) ?? devicesText(), onLearn: learnMidi, onForget: forgetMidi, onOsc: listenOsc, onList: list.toggle,
       ...(desktop?.outputOffered && { onOutput: () => switchMode('output') }),
     },
   });
@@ -2908,7 +2885,7 @@ function start() {
   pauseKey = status.addKey('q', 'pause on silence', togglePause);
   pauseKey.press(values.pause);
   autoKey = status.addKey('a', 'auto', () => switchAuto());
-  autoKey.tip('changes the look by itself every so often. the options say how');
+  autoKey.tip('changes the look by itself every so often. random + auto in the options says how');
   autoKey.press(auto.mode !== 'off');
   status.addKey('p', 'options', toggleOptions);
   status.addKey('o', 'open files', openPicker);
@@ -3000,21 +2977,14 @@ function listenForKeys() {
     }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const key = event.key.toLowerCase();
-    // Up and down step through whichever of the options' lists was last picked: the
-    // presets, until another is. On one of those lists the keys are taken from the list
-    // itself, which would open it; a key held down steps once.
+    // Up and down step through whichever part of the look was last opened: the presets, until
+    // another is. A key held down steps once.
     const vertical = key === 'arrowup' || key === 'arrowdown';
-    const onList = event.target.closest?.('select');
-    const onOurs = Boolean(onList?.closest('#controls'));
-    if (event.repeat) {
-      if (vertical && onOurs) event.preventDefault();
-      return;
-    }
+    if (event.repeat) return;
     // Letters typed into a text or number field are the field's.
     if (fieldOwns(event.target)) return;
-    // The arrows belong to a list that is not the options', to a menu and to the options'
-    // sliders. R puts on a look at random, and with shift goes back to the one before.
-    // Neither that nor a step brings the status line back, so a look can be tried after
+    // The arrows belong to a list, to a menu and to a slider. R puts on a look at random, and
+    // with shift goes back to the one before. Neither that nor a step brings the status line back, so a look can be tried after
     // another with nothing over the picture.
     const arrows = !arrowsOwned(event.target);
     // Left and right go back and forward through the bank's slots, as [ and ] do. The
@@ -3023,7 +2993,7 @@ function listenForKeys() {
     let action = keyAction(event, { takes: TAKES, inspect: INSPECT, output: Boolean(desktop?.outputOffered), saving: SAVING });
     // The arrows count only where they are not a list's, a menu's or a slider's own.
     const arrowKey = key.startsWith('arrow');
-    if (arrowKey && !(vertical ? arrows || onOurs : arrows)) action = null;
+    if (arrowKey && !arrows) action = null;
     const stepping = vertical && action !== null;
     const banking = arrowKey && !vertical && action !== null;
     const slot = action?.startsWith('slot:') || action?.startsWith('keep:');

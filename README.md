@@ -82,7 +82,7 @@ the desktop app can send its picture straight into resolume, OBS, madmapper or w
 | `shift + 1 to 9, 0` | keeps the look in that slot |
 | `left, right` | the bank’s previous and next slot (also [ and ]) |
 | `E` | the looks: a picture of every preset, to pick from and keep in the bank, and of everything each part of a look can be |
-| `up, down` | the previous and next choice in the list or the part last picked: the presets, until another is picked |
+| `up, down` | the previous and next choice in the part of a look last opened: the presets, until another is |
 | `R` | a random look; with shift, back one |
 | `cmd or ctrl + Z` | takes back the last change made by hand |
 | `A` | auto on and off |
@@ -97,7 +97,7 @@ the desktop app can send its picture straight into resolume, OBS, madmapper or w
 | `U` | hides everything over the picture, and brings it back as it was |
 | `F` | full screen |
 | `shift + F` | clear screen; esc leaves |
-| `P` | the options |
+| `P` | the options: the same panel as the looks, where it was last left |
 | `Q` | pause on silence |
 | `S` | start or stop listening |
 | `I` | choose the sound input |

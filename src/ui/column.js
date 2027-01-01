@@ -1,21 +1,18 @@
-// The column down the side of the looks' sheet (looks.js), which makes of it a panel that stands
-// alone: every part of the look with what is on in it, a button that rolls it and one that locks it;
-// then the sliders, and how looks are rolled and change by themselves; and at the foot a random
-// look, the ways back and the way to everything else. What is picked here shows in the
-// sheet beside it: pictures, which are the sheet's own, or the options' own rows, which are made here.
-import { Pane } from 'tweakpane';
-import { OBJECTS, SETTINGS, shown } from '../settings.js';
+// The column down the side of the looks' sheet (looks.js), which makes of it the page's one panel:
+// every part of the look with what is on in it, a button that rolls it and one that locks it; then
+// the pages for everything else (pages.js); and at the foot a random look, the ways back and a copy of
+// the look. What is picked here shows in the sheet beside it: pictures, which are the sheet's own,
+// or a page of rows.
+import { SETTINGS } from '../settings.js';
 import { PARTS, partsOf } from '../parts.js';
 import { createPartButtons } from './part-buttons.js';
-import { autoRows, bindSetting, rollingRows, sliderFolders } from './rows.js';
+import { OBJECTS_PAGE, PAGES, createPages } from './pages.js';
 
 const SETTING = new Map(SETTINGS.map((s) => [s.name, s]));
 // What each part is called, where that is not its name.
 const SAID = { scene: SETTING.get('scene').label, filter2: SETTING.get('filter2').label };
-const SLIDERS = 'sliders';
-const ROLLING = 'random + auto';
-// The sliders that are over the folders of the rest.
-const FIRST = ['peak', 'speed', 'rows'];
+// The parts that the up and down keys step through: all but the objects, which are not one list.
+const STEPPED = new Set(PARTS.map(({ name }) => name).filter((name) => name !== OBJECTS_PAGE));
 // How long the copy button shows what happened, in ms.
 const COPIED_MS = 2000;
 
@@ -29,11 +26,12 @@ export function saidOf(part, values, wanted = null) {
   return there.length > 1 ? `${there.length} kinds` : (there[0]?.name ?? 'none');
 }
 
-// `looks` is the sheet, `help` the page's bubble (help.js) and the rest as createPanel (panel.js) has
-// it, with `onRoll()` for a random look, `onBack()` for the one before and `onOptions()` for the
-// options.
-export function createColumn({ looks, help, values, onChange, onPutBack, onRollPart, onUndo, onRoll, onBack, onCopyLook, onOptions, onWild, rolling: rolled }) {
-  const explain = help.beside(looks.sheet, 'right');
+// `looks` is the sheet and `help` the page's bubble (help.js). `onRollPart(part)` rolls one part of the
+// look (src/parts.js), `onStepPreset(by)` steps through the presets and `onStepPart(part, by)` through
+// another part, `onUndo()` takes back the last change made by hand, `onRoll()` is for a random look and
+// `onBack()` for the one before. The rest is for the pages of rows.
+export function createColumn({ looks, help, values, onRollPart, onStepPreset, onStepPart, onUndo, onRoll, onBack, onCopyLook, onResetView, rolling: rolled, ...rest }) {
+  const rowPages = createPages({ ...rest, values, rolling: rolled, explain: help.beside(looks.sheet, 'right') });
   let locked = [...rolled.locked];
   let wanted = null;
   const buttons = createPartButtons({ locked, onRoll: onRollPart, onLock: rolled.onLock });
@@ -51,7 +49,7 @@ export function createColumn({ looks, help, values, onChange, onPutBack, onRollP
     rows.set(name, { row, open, said });
     return row;
   }
-  const parts = make('div', { className: 'parts' }, ...PARTS.map((part) => addRow(part.name, part)), make('hr'), addRow(SLIDERS), addRow(ROLLING));
+  const parts = make('div', { className: 'parts' }, ...PARTS.map((part) => addRow(part.name, part)), make('hr'), ...PAGES.map((name) => addRow(name)));
 
   function showParts() {
     for (const part of partsOf(values, locked)) {
@@ -84,71 +82,14 @@ export function createColumn({ looks, help, values, onChange, onPutBack, onRollP
       clearTimeout(copied);
       copied = setTimeout(() => { button.textContent = 'copy look'; }, COPIED_MS);
     }),
-    press('all options', 'the options, with everything else there is. the P key', () => onOptions()));
-
-  // ---- the pages of rows ----
-
-  // Each is made the first time it is opened, as `{ refresh() }`.
-  const made = new Map();
-  function rowsPage(name, fill) {
-    return () => {
-      const container = make('div', { className: 'rows' });
-      const pane = new Pane({ container });
-      // Tweakpane writes into this copy; changes reach the page only through onChange.
-      const model = { ...values };
-      let refreshing = false;
-      const bind = (parent, s, index, only = null) => bindSetting(parent, model, s, {
-        index, only, onChange, onPutBack, isRefreshing: () => refreshing, explain, pickable: () => {},
-      });
-      const limit = fill(pane, bind, model, container);
-      made.set(name, {
-        refresh() {
-          refreshing = true;
-          try {
-            Object.assign(model, values);
-            limit?.();
-            pane.refresh();
-          } finally {
-            refreshing = false;
-          }
-        },
-      });
-      return container;
-    };
-  }
-  // How looks are rolled and change, as last shown, for a page of it that is made later.
-  const rollingNow = { wild: false, flat: rolled.flat, chill: rolled.chill, milky: rolled.milky };
-  let autoNow = { ...rolled.auto };
-  let rollRows = null;
-  let auto = null;
-  const pages = new Map([
-    ['objects', rowsPage('objects', (pane, bind, model, container) => {
-      const bindings = OBJECTS.map((name) => [name, bind(pane, SETTING.get(name))]);
-      const none = make('p', { textContent: 'changes nothing in this look' });
-      container.append(none);
-      return () => {
-        for (const [name, binding] of bindings) binding.hidden = !shown(model, name);
-        none.hidden = bindings.some(([, binding]) => !binding.hidden);
-        pane.hidden = !none.hidden;
-      };
-    })],
-    [SLIDERS, rowsPage(SLIDERS, (pane, bind, model) => {
-      for (const name of FIRST) bind(pane, SETTING.get(name));
-      return sliderFolders(pane, bind, model, true).limit;
-    })],
-    [ROLLING, rowsPage(ROLLING, (pane) => {
-      rollRows = rollingRows(pane, { ...rolled, onWild }, explain);
-      auto = autoRows(pane, { auto: autoNow, onAuto: rolled.onAuto }, explain);
-      rollRows.show(rollingNow);
-    })],
-  ]);
+    press('reset view', 'puts the camera back at the front view. the V key', () => onResetView()));
 
   // ---- keeping up with the look ----
 
   function show() {
     if (!looks.isOpen) return;
     showParts();
-    made.get(looks.at)?.refresh();
+    rowPages.pages.get(looks.at)?.refresh();
     looks.showParts();
   }
   // A change of look moves many settings one after another, so they are shown once, after the last.
@@ -162,20 +103,32 @@ export function createColumn({ looks, help, values, onChange, onPutBack, onRollP
     });
   }
 
-  looks.addColumn({ element: make('div', { className: 'side' }, parts, foot), rows: pages });
+  looks.addColumn({ element: make('div', { className: 'side' }, parts, foot), rows: rowPages.pages });
+
+  // The part that the up and down keys step through: the one last opened.
+  let picked = 'preset';
 
   return {
+    ...rowPages,
     refresh,
+    // Moves the picked part `by` choices on, round at either end.
+    step(by) {
+      if (picked === 'preset') onStepPreset(by);
+      else onStepPart(picked, by);
+      // Kept in sight once the sheet has been shown as it is now.
+      queueMicrotask(looks.follow);
+    },
     // The sheet is at the page `name`.
     turned(name) {
       help.hide();
+      if (STEPPED.has(name)) picked = name;
       for (const [each, { row, open }] of rows) {
         row.classList.toggle('current', each === name);
         open.setAttribute('aria-current', String(each === name));
       }
       rows.get(name)?.row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       showParts();
-      made.get(name)?.refresh();
+      rowPages.pages.get(name)?.refresh();
     },
     showWanted(next) {
       wanted = next?.preset ?? null;
@@ -186,14 +139,6 @@ export function createColumn({ looks, help, values, onChange, onPutBack, onRollP
       buttons.show(locked);
     },
     showUndo(any) { undo.disabled = !any; },
-    showRolling(change) {
-      Object.assign(rollingNow, change);
-      rollRows?.show(rollingNow);
-    },
-    showAuto(next) {
-      autoNow = { ...next };
-      auto?.show(autoNow);
-    },
   };
 }
 

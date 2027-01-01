@@ -2,7 +2,7 @@
 // off, a drop by hand, chill mode, milky mode, tap the tempo and hand the beat back to the music, with the tempo
 // shown; then how auto changes the look, what a random look leaves alone, whether it keeps
 // out of the 3D scenes, and whether it goes further. The choices and their words are the
-// options' (src/ui/panel.js "random + auto"); everything acts on the output page.
+// options' (src/ui/pages.js "random + auto"); everything acts on the output page.
 import { LOCKS } from '../roll.js';
 import { AUTO_EVERY, AUTO_MODES, AUTO_UNITS } from '../auto.js';
 

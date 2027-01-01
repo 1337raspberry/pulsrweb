@@ -1,4 +1,4 @@
-/* The two small buttons on the row of a part of the look (part-buttons.js), in the options and
+/* The two small buttons on the row of a part of the look (part-buttons.js), in the looks' panel and
    in the control desk. Faint until they are wanted, and a lock that is on stays lit. */
 .part-buttons { display: inline-flex; flex: none; align-items: center; margin-right: 2px; }
 .part-buttons button {

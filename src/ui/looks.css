@@ -7,8 +7,6 @@
   display: flex; font-size: 12px; border: 1px solid var(--edge);
   background: color-mix(in srgb, var(--background) 86%, transparent); backdrop-filter: blur(6px);
 }
-/* Beside the options, where they are open. */
-body.options #looks:not(.first) { width: min(640px, calc(100vw - 336px)); }
 #looks .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 #looks button:where(:not(.rows *, .part-buttons *)) { padding: 0; border: 0; border-radius: 0; background: none; color: inherit; opacity: 1; }
 #looks header { padding: 10px 14px 8px; border-bottom: 1px solid var(--edge); }
@@ -127,15 +125,14 @@ body.options #looks:not(.first) { width: min(640px, calc(100vw - 336px)); }
 body.looks #tips { display: none; }
 
 /* A window with little height has its rows closer together, so that the column need not scroll. */
-@media (max-height: 720px) {
+@media (max-height: 790px) {
   #looks .part { height: 35px; }
   #looks .short { height: 26px; }
 }
 
-/* A window too narrow for the sheet beside the picture has it over the lower part instead,
-   with the options put away while it is up. */
+/* A window too narrow for the sheet beside the picture has it over the lower part instead. */
 @media (max-width: 760px) {
-  #looks, body.options #looks:not(.first) { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 56vh; border-width: 1px 0 0; z-index: 1; flex-direction: column; }
+  #looks { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 56vh; border-width: 1px 0 0; z-index: 1; flex-direction: column; }
   #looks .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #looks .small .grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
   /* The column is a row along the top, to swipe, and its buttons are along the foot. Only the part that
@@ -145,7 +142,7 @@ body.looks #tips { display: none; }
   #looks .parts { flex: none; display: flex; overflow-x: auto; padding: 0; border-bottom: 1px solid var(--edge); }
   #looks .part { flex: none; height: 42px; padding-right: 0; }
   #looks .open { padding-inline: 11px !important; }
-  #looks .open b { max-width: 14ch; }
+  #looks .open b { max-width: 16ch; }
   #looks .part:not(.current) .part-buttons { display: none; }
   #looks .part-buttons { margin-right: 8px; }
   #looks .part-buttons button { width: 26px; height: 32px; padding: 9px 6px; }
@@ -153,7 +150,7 @@ body.looks #tips { display: none; }
   #looks hr { flex: none; margin: 0; border: 0; border-left: 1px solid var(--edge); }
   #looks .does { order: 2; grid-template-columns: repeat(5, auto); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
   #looks .does .main-one { grid-column: auto; }
-  body.looks :is(#controls, #status, #tips) { display: none !important; }
+  body.looks :is(#status, #tips) { display: none !important; }
   #looks.first { inset: 0; width: 100%; height: auto; margin: 0; border: 0; }
   #looks.first .side { display: none; }
   #looks.first .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }

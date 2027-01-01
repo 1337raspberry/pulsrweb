@@ -17,7 +17,7 @@ const given = process.argv.slice(2).find((arg) => arg.endsWith('.pdf'));
 const out = path.resolve(given ?? path.join(ROOT, 'release', `pulsr-control-list-${version}.pdf`));
 
 // The app's own list says where to send on the computer it runs on; this one cannot.
-const where = 'In the desktop app, “osc in” in the options starts listening, on port 9000 unless changed. Its control list shows the port and the address to send to.';
+const where = 'In the desktop app, “osc in”, under control in the options, starts listening, on port 9000 unless changed. Its control list shows the port and the address to send to.';
 const page = `<!doctype html>
 <html lang="en">
 <head>

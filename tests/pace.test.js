@@ -83,3 +83,21 @@ test('a screen that is itself slower than 60 a second is not a slow look', () =>
     expect(run(pace, screen * 2, 30)[0]).toBeLessThan(1);
   }
 });
+
+test('held to less than full resolution it starts there, and a slow look still goes lower', () => {
+  const pace = createPace();
+  expect(pace.limit(0.75)).toBe(true);
+  expect(pace.scale).toBe(0.75);
+  expect(pace.limit(0.75)).toBe(false);
+  run(pace, 40, 30);
+  expect(pace.scale).toBeLessThan(0.75);
+  expect(pace.reset()).toBe(true);
+  expect(pace.scale).toBe(0.75);
+  // Whatever was kept from another visit, it is never more than full or less than the least.
+  pace.limit(5);
+  expect(pace.scale).toBe(1);
+  pace.limit(0);
+  expect(pace.scale).toBe(LEAST_SCALE);
+  pace.limit('half');
+  expect(pace.scale).toBe(1);
+});

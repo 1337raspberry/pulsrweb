@@ -136,7 +136,7 @@ export function createLooks({ parent = document.body, onPick, onSlot, onKeep, on
 
   function makePage(name) {
     const rows = column?.rows.get(name);
-    const made = rows ? { name, rows: true, shelf: shelfOf(rows()) } : { name, sections: [], cards: new Map(), nothing: make('p', { hidden: true }), seen: null };
+    const made = rows ? { name, rows: true, shelf: shelfOf(rows.element) } : { name, sections: [], cards: new Map(), nothing: make('p', { hidden: true }), seen: null };
     pages.set(name, made);
     if (rows) return made;
     made.shelf = shelfOf(made.nothing);
@@ -415,6 +415,8 @@ export function createLooks({ parent = document.body, onPick, onSlot, onKeep, on
   return {
     sheet,
     show: () => show(),
+    // Opens it where it was left, at the presets to begin with, or closes it.
+    resume: () => (sheet.hidden ? show(page?.name) : hide()),
     // Asks for the look to start with.
     choose: () => show(PRESET, true),
     hide,
@@ -432,8 +434,8 @@ export function createLooks({ parent = document.body, onPick, onSlot, onKeep, on
       if (!sheet.hidden && page.name === name) hide();
       else show(name);
     },
-    // Puts a column beside the pages: its `element`, and `rows`, a function for each page of rows,
-    // by name, that makes what is on it. Called before the sheet is first opened.
+    // Puts a column beside the pages: its `element`, and `rows`, the pages of rows by name, each with its
+    // `element`. Called before the sheet is first opened.
     addColumn(next) { column = next; },
     // Brings the preset `name` into sight, whatever the find box was asking for.
     goTo(name) {

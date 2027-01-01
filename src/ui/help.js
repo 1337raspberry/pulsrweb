@@ -1,5 +1,5 @@
 // What a setting does, in a bubble beside its name while the pointer is on it. There is one
-// bubble for the whole page, which the options and the looks' panel both use.
+// bubble for the whole page.
 
 // How much room, in pixels, the bubble needs beside a panel. With less it goes over the name.
 const ROOM = 200;

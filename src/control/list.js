@@ -1,6 +1,6 @@
 // The control list: every key, what a controller does before anything is tied to it, every
 // OSC address, and the name and range of every setting a message can move. The page shows
-// it as a sheet beside the options, which can be printed, each release carries it as a
+// it as a sheet beside the looks' panel, which can be printed, each release carries it as a
 // PDF, and the README carries the same list.
 import { SETTINGS } from '../settings.js';
 import { ACTIONS, PAD_SLOTS } from './targets.js';
@@ -11,7 +11,7 @@ export const KEYS = [
   ['shift + 1 to 9, 0', 'keeps the look in that slot'],
   ['left, right', 'the bank’s previous and next slot (also [ and ])'],
   ['E', 'the looks: a picture of every preset, to pick from and keep in the bank, and of everything each part of a look can be'],
-  ['up, down', 'the previous and next choice in the list or the part last picked: the presets, until another is picked'],
+  ['up, down', 'the previous and next choice in the part of a look last opened: the presets, until another is'],
   ['R', 'a random look; with shift, back one'],
   ['cmd or ctrl + Z', 'takes back the last change made by hand'],
   ['A', 'auto on and off'],
@@ -26,7 +26,7 @@ export const KEYS = [
   ['U', 'hides everything over the picture, and brings it back as it was'],
   ['F', 'full screen'],
   ['shift + F', 'clear screen; esc leaves'],
-  ['P', 'the options'],
+  ['P', 'the options: the same panel as the looks, where it was last left'],
   ['Q', 'pause on silence'],
   ['S', 'start or stop listening'],
   ['I', 'choose the sound input'],
@@ -119,7 +119,7 @@ export function listMarkup({ osc = true, where = '', version = '', buttons = [] 
     '<h3>keys</h3>',
     table(KEYS),
     '<h3>midi</h3>',
-    lines(['“connect midi” in the options starts listening. Before anything is tied:']),
+    lines(['“connect midi”, under control in the options, starts listening. Before anything is tied:']),
     table(MIDI),
     lines([`Learn ties a pad, a key or a button to any of: ${TIES.join(', ')}; to a slot; or to any setting. It ties a knob or a fader to any slider or list.`]),
   ];

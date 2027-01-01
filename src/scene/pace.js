@@ -3,7 +3,8 @@
 // watches how long frames take and says what share of the full resolution to draw at: 1
 // until a look runs under 60 frames a second, then less, since most of a frame's cost is
 // paid per pixel. It only ever goes down while a look is on, so it cannot hunt back and
-// forth; `reset` puts it back to full for the next look.
+// forth; `reset` puts it back for the next look. `limit` holds it to a share of the full
+// resolution from the start, for a computer that is to have less to do.
 
 // Frames slower than this, in ms, are what it acts on: under 60 a second, whose frames take
 // 16.7, with room for a clock that wobbles. A screen that goes faster is left to: a look
@@ -28,6 +29,8 @@ const JUDGED = 12;
 const WORTH = 0.06;
 
 export function createPace() {
+  // The most it draws at, and what it draws at now.
+  let most = 1;
   let scale = 1;
   let skip = SETTLE;
   let times = [];
@@ -56,14 +59,21 @@ export function createPace() {
     return scale;
   }
 
-  // Back to full resolution, for a new look. Returns whether the scale has changed.
+  // Back to the most there is, for a new look. Returns whether the scale has changed.
   function reset() {
-    const changed = scale !== 1;
-    scale = 1;
+    const changed = scale !== most;
+    scale = most;
     skip = SETTLE;
     times = [];
     return changed;
   }
 
-  return { feed, reset, get scale() { return scale; } };
+  // Draws at no more than `share` from now on. Returns whether the scale has changed.
+  function limit(share) {
+    // What was kept from another visit may be no number at all.
+    most = Math.min(1, Math.max(LEAST_SCALE, share)) || 1;
+    return reset();
+  }
+
+  return { feed, reset, limit, get scale() { return scale; } };
 }

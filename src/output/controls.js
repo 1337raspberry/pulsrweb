@@ -163,7 +163,7 @@ export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
 
   // The control list, the looks and the file chooser belong to the desk.
   const list = { show() {}, hide() {}, toggle() {}, refresh() {} };
-  const looks = { isOpen: false, show() {}, choose() {}, goTo() {}, hide() {}, toggle() {}, showPreset() {}, showBank() {}, showWanted() {} };
+  const looks = { isOpen: false, show() {}, choose() {}, goTo() {}, hide() {}, toggle() {}, resume() {}, showPreset() {}, showBank() {}, showWanted() {} };
   const picker = { open() {} };
 
   // The view is published; the flags that show or hide controls are kept, and the one the
@@ -252,9 +252,6 @@ export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
 
     const panel = {
       kept,
-      show() {},
-      hide() {},
-      toggle() {},
       step() {},
       refresh: () => publish('values', { ...args.values }),
       showBank: (slots, on) => publish('bank', { slots, on }),

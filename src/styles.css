@@ -245,15 +245,15 @@ body.resting[data-view="live"] { cursor: none; }
 body.resting[data-view="live"] #status:not(.hold) { opacity: 0; pointer-events: none; }
 /* Clear screen: the picture and nothing else, whatever the pointer does. */
 body.clearing { cursor: none; }
-body.clearing :is(#status, #tips, #controls, #help, #panel, #inputs, #list, #looks) { display: none !important; }
+body.clearing :is(#status, #tips, #help, #panel, #inputs, #list, #looks) { display: none !important; }
 body.clearing.dropping::after { content: none; }
 /* The controls out of the way: whatever is over the picture is out of sight and otherwise left as
    it is, so that it comes back the same. It is `visibility`, as a sheet that is not laid out
    forgets how far down it was. */
-body.bare :is(#status, #tips, #controls, #help, #panel, #inputs, #list, #looks, #safe), body.bare :is(#controls, #panel, #list, #looks) * { visibility: hidden !important; pointer-events: none !important; }
+body.bare :is(#status, #tips, #help, #panel, #inputs, #list, #looks, #safe), body.bare :is(#panel, #list, #looks) * { visibility: hidden !important; pointer-events: none !important; }
 body.bare.resting { cursor: none; }
 /* The first pick of a look has the page to itself. */
-body.choosing :is(#status, #tips, #controls, #help, #panel, #inputs, #list, #safe) { display: none !important; }
+body.choosing :is(#status, #tips, #help, #panel, #inputs, #list, #safe) { display: none !important; }
 /* Portrait: the picture is a phone video's shape, as large as fits the window, and the
    parts a video app covers are shaded over it while a look is being found. */
 body.portrait { --frame-h: min(100vh, calc(100vw * 16 / 9)); }
@@ -312,12 +312,8 @@ body:not(.handled):not(.files) #status:not(.hold) { display: none; }
 /* With files the line is up from the start, for the seek bar, and the nudge sits above it. */
 body.files #tips { bottom: 96px; }
 
-/* The control panel, and the same rows in the looks' panel, in the page's colours. */
-#controls {
-  position: fixed; top: 12px; right: 12px; width: min(300px, calc(100vw - 24px));
-  max-height: calc(100vh - 72px); overflow-y: auto;
-}
-:is(#controls, #looks .rows) {
+/* The rows of sliders, boxes and lists in the looks' panel, in the page's colours. */
+#looks .rows {
   --tp-base-background-color: color-mix(in srgb, var(--background) 88%, transparent);
   --tp-base-shadow-color: transparent;
   --tp-base-border-radius: 0;
@@ -342,38 +338,29 @@ body.files #tips { bottom: 96px; }
   --tp-label-foreground-color: color-mix(in srgb, var(--text) 75%, transparent);
   --tp-groove-foreground-color: color-mix(in srgb, var(--text) 10%, transparent);
 }
-/* Leaves the lower half to the diagnostics while they are open. */
-body:has(#panel:not([hidden])) #controls { max-height: calc(50vh - 12px); }
-
 /* An open list is drawn by the system, which on Windows and Linux takes each choice's
    colours from the page. The list itself is see-through, so left alone its choices would
    be the palette's text on the system's own white. Both colours are stated instead: the
    palette's text on the palette's background. */
-:is(#controls, #looks .rows) select :is(option, optgroup) { background-color: var(--background); color: var(--text); }
-
-/* The list the up and down keys step through: its name is lit and marked. A heading in a
-   list is a choice that cannot be picked. */
-#controls [data-list] .tp-lblv_l { cursor: pointer; }
-#controls [data-list].picked .tp-lblv_l { color: var(--c1); }
-#controls [data-list].picked .tp-lblv_l::before { content: '↕ '; }
-#controls select option:disabled { color: color-mix(in srgb, var(--text) 55%, transparent); }
+#looks .rows select :is(option, optgroup) { background-color: var(--background); color: var(--text); }
 
 /* What a setting does, in a bubble beside its panel while the pointer is on its label, or over the
    label where there is no room. */
-:is(#controls, #looks) .explained { cursor: help; }
+#looks .explained { cursor: help; }
 /* A button that switches something stays lit while it is on. */
-#controls button[aria-pressed="true"] { background-color: var(--tp-button-background-color-active); color: var(--c1); }
+#looks .rows button[aria-pressed="true"] { background-color: var(--tp-button-background-color-active); color: var(--c1); }
 #help {
-  position: fixed; transform: translateY(-50%); max-width: min(260px, calc(100vw - 340px)); padding: 6px 10px;
+  position: fixed; transform: translateY(-50%); max-width: min(260px, calc(100vw - 24px)); padding: 6px 10px;
   font-size: 12px; line-height: 1.4; color: var(--text); pointer-events: none; z-index: 2;
   background: color-mix(in srgb, var(--background) 94%, var(--text));
   border: 1px solid color-mix(in srgb, var(--text) 35%, transparent);
 }
 #help.over { transform: translateY(-100%); }
 
-/* The control list: a sheet down the left, across from the options, to read while tying. */
+/* The control list: a sheet down the right, beside the looks' panel, to read while tying, and over
+   the edge of the panel where there is no room for both. */
 #list {
-  position: fixed; top: 12px; left: 12px; bottom: 60px; width: min(46em, calc(100vw - 336px)); overflow-y: auto;
+  position: fixed; top: 12px; right: 12px; bottom: 60px; width: min(46em, max(360px, calc(100vw - 676px))); overflow-y: auto; z-index: 1;
   padding: 0 14px 14px; font-size: 12px; user-select: text; cursor: auto;
   border: 1px solid color-mix(in srgb, var(--text) 25%, transparent);
   background: color-mix(in srgb, var(--background) 86%, transparent); backdrop-filter: blur(6px);
@@ -393,9 +380,9 @@ body:has(#panel:not([hidden])) #controls { max-height: calc(50vh - 12px); }
 #list code { font: inherit; color: var(--c1); }
 #list header span { display: flex; gap: 1.5ch; }
 #list footer { margin-top: 1.6em; opacity: 0.7; }
-/* A window too narrow for both: the sheet takes the width, over the options. */
+/* A window too narrow for both: the sheet takes the width. */
 @media (max-width: 760px) {
-  #list { width: calc(100vw - 24px); z-index: 1; }
+  #list { width: calc(100vw - 24px); z-index: 2; }
   #list th { white-space: normal; }
 }
 

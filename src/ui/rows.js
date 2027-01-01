@@ -1,12 +1,13 @@
-// A setting's row in a tweakpane pane, as the options, the looks' panel and the control desk all
-// show it: a slider, a box or a list, with what it does on hover and, for a slider, a right click
-// on its name that puts it back as the look had it. The rows for how a random look is rolled
-// and how the look changes by itself are here too, as the options and the looks' panel both have them.
+// A setting's row in a tweakpane pane, as the looks' panel and the control desk both show it: a
+// slider, a box or a list, with what it does on hover and, for a slider, a right click on its name
+// that puts it back as the look had it. The panel's sliders in their folders, and its rows for how a
+// random look is rolled and how the look changes by itself, are here too.
 import { SETTINGS, allowed } from '../settings.js';
 import { AUTO_EVERY, AUTO_MODES, AUTO_UNITS } from '../auto.js';
 
-// The folders of sliders, in order.
-const FOLDERS = ['music reactivity', 'motion', 'shape', 'depth', 'camera', 'lens'];
+// The folders of sliders, in order, and whether each starts open. The first has the ones to reach for.
+const MAIN = 'main tweaks';
+const FOLDERS = [[MAIN, true], ['music reactivity', true], ['motion', false], ['shape', false], ['depth', false], ['camera', false], ['lens', false]];
 
 // A heading in a list of choices, over the group named `label`: a choice that cannot be
 // picked. Its value is one no setting has.
@@ -56,15 +57,16 @@ export function bindSetting(parent, model, s, { index, only = null, onChange, on
   return binding;
 }
 
-// Every slider but those at the top of the options, in `parent`, a folder for each kind, open
-// or not. `bind(folder, s, index, only)` adds a row, and `model` is what the rows are bound to.
-// The scene limits which way the rows may flow: `limit()` builds that row again if its
-// choices have changed.
-export function sliderFolders(parent, bind, model, expanded) {
+// Every slider, in `pane`, a folder for each kind. What a change of look leaves be (`sticky`) is about
+// the device and is not among them. `bind(folder, s, index, only)` adds a row, and `model` is what the
+// rows are bound to. The scene limits which way the rows may flow: `limit()` builds that row
+// again if its choices have changed.
+export function sliderFolders(pane, bind, model) {
   let flow = null;
-  for (const title of FOLDERS) {
-    const folder = parent.addFolder({ title, expanded });
-    for (const s of SETTINGS.filter((each) => each.folder === title)) {
+  for (const [title, expanded] of FOLDERS) {
+    const folder = pane.addFolder({ title, expanded });
+    const its = title === MAIN ? (s) => s.group === 'basic' && s.kind === 'number' : (s) => s.folder === title && !s.sticky;
+    for (const s of SETTINGS.filter(its)) {
       if (s.name !== 'flow') bind(folder, s);
       else flow = { folder, s, only: allowed(model, s.name), binding: bind(folder, s, undefined, allowed(model, s.name)) };
     }
@@ -107,8 +109,7 @@ export function rollingRows(parent, rolled, explain) {
 }
 
 // How the look changes by itself: to what, how often and counted in what. `auto` is how that stands
-// and `onAuto(auto)` is told of a change. `show(auto)` shows it as it is now, and `lists` are the rows that
-// are lists.
+// and `onAuto(auto)` is told of a change. `show(auto)` shows it as it is now.
 export function autoRows(parent, { auto, onAuto }, explain) {
   const model = { ...auto };
   let showing = false;
@@ -123,7 +124,6 @@ export function autoRows(parent, { auto, onAuto }, explain) {
     explain(row.element, help);
   }
   return {
-    lists: { mode: rows[0][0].element, unit: rows[2][0].element },
     show(next) {
       Object.assign(model, next);
       showing = true;

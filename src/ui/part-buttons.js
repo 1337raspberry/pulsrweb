@@ -1,6 +1,6 @@
 // Two small buttons on the row of a part of the look: one rolls that part alone, the other
-// locks it, so that it stays as it is while the rest is rolled. The options, the looks' panel and the
-// control desk all put them on their rows.
+// locks it, so that it stays as it is while the rest is rolled. The looks' panel and the control desk
+// both put them on their rows.
 import { PARTS, isLocked } from '../parts.js';
 
 const DICE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h12v12H2zM4 4v2h2V4zM10 4v2h2V4zM7 7v2h2V7zM4 10v2h2v-2zM10 10v2h2v-2z"/></svg>';

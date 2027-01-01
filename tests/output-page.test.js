@@ -162,7 +162,7 @@ test('the remote controls publish what the real ones would show', () => {
   expect(publisher.state.control).toMatchObject({ midi: 'midi: nothing plugged in', learn: 'learn' });
   panel.refresh();
   expect(publisher.state.values).toEqual({ gain: 1, palette: 'mono' });
-  for (const name of ['show', 'hide', 'toggle', 'step']) expect(() => panel[name](1)).not.toThrow();
+  expect(() => panel.step(1)).not.toThrow();
 
   // What the desk changes through the panel's callbacks is published as well.
   panel.kept.lock('shape', true);
