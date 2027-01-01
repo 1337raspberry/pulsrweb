@@ -24,6 +24,6 @@ version with a `v` in front, or the workflow's first job fails.
    `gh run watch <run-id>`.
 8. When the macOS job is cancelled because GitHub's macOS runners are short,
    `gh run rerun <run-id> --failed` builds only the failed jobs again, into the same draft.
-9. When every job is green, the draft has one `.dmg`, one `.exe`, two `.deb`, two `.rpm`, a
+9. When every job is green, the draft has one `.dmg`, one `.exe`, two `.deb`, two `.rpm`, one `.apk`, a
    `.sha256` beside each, and the control list PDF. Say so, and leave publishing the draft to
    the maintainer.

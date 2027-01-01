@@ -215,6 +215,8 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - The phone's own sound comes from `Visualizer` in snapshots scaled up block by block; `Joined` and `Levels` put the stream and its loudness back. They are plain Java with no Android in them, so that recorded snapshots can be played through them on a computer.
 - A graphics driver may refuse a look and take the whole device down with it, which three only logs, so `Show` watches the page's console for it, opens the page again and puts on the last look that was seen drawn.
 - Libraries are held to what compiles against SDK 36 (the Compose BOM above all), and the Compose plugin to the Kotlin that the Android plugin brings, because the two must be the same version.
+- The version is `package.json`'s, and the number Android goes by is worked out from it (`app/build.gradle.kts`), because that has to grow with every release.
+- The release workflow builds the app in one job and signs it in another that runs none of the project's code, because a signing key that got out could not be changed: a phone takes updates only from the same one.
 - Logs: `adb logcat -s pulsr`. A debug build has `.debug` on its name, so it sits beside a released one.
 
 ## Tests and checking pictures

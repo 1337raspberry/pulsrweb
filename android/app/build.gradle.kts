@@ -29,6 +29,11 @@ abstract class CarryPulsr : DefaultTask() {
         run.exec { commandLine("node", root.file("android/looks.mjs").asFile.path, out.file("looks.json").asFile.path) }
     }
 }
+// The version is the desktop app's. Android goes by a number that has to grow: 0.4.0-rc2 is 40002, and 0.4.0 itself 40099.
+val version = Regex("\"version\": \"([^\"]+)\"").find(providers.fileContents(layout.projectDirectory.file("../../package.json")).asText.get())!!.groupValues[1]
+val (major, minor, patch, trial) = Regex("""(\d+)\.(\d+)\.(\d+)(?:-\D*(\d+))?""").matchEntire(version)!!.destructured
+val count = ((major.toInt() * 100 + minor.toInt()) * 100 + patch.toInt()) * 100 + (trial.toIntOrNull() ?: 99)
+
 val carryPulsr = tasks.register<CarryPulsr>("carryPulsr") {
     val root = rootDir.parentFile
     repo.set(root)
@@ -46,8 +51,8 @@ android {
         // Android 10.
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = count
+        versionName = version
     }
     buildTypes {
         // A name of its own, so that a build for trying things out sits beside a released one.
