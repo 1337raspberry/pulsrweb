@@ -79,6 +79,28 @@ test('every motion comes round, is short enough to be set large, and can be lett
   expect(seen.size).toBe(MOTIONS.length);
 });
 
+test('the motions come in an order of their own each sitting, and none comes again before the rest have', () => {
+  // The first `count` motions of a sitting.
+  const motions = (count) => {
+    const sitting = createSitting();
+    const seen = [];
+    for (let t = 0; seen.length < count; t += 1 / 30) {
+      const { number, title } = sitting.update({ dt: 1 / 30, beats: 0, quiet: false, heard: [0.5, 0.5, 0.5], drop: false });
+      if (number > seen.length) seen.push(title);
+    }
+    return seen;
+  };
+  const length = MOTIONS.length;
+  const orders = Array.from({ length: 12 }, () => motions(length * 2));
+  for (const order of orders) {
+    expect(new Set(order.slice(0, length)).size).toBe(length);
+    expect(new Set(order.slice(length)).size).toBe(length);
+    expect(order[length]).not.toBe(order[length - 1]);
+  }
+  expect(new Set(orders.map((order) => order.join())).size).toBe(orders.length);
+  expect(new Set(orders.map(([first]) => first)).size).toBeGreaterThan(3);
+});
+
 test('results, hertz and decibels', () => {
   expect(resultOf([1, 1, 0]).word).toBe('CARRIED');
   expect(resultOf([2, 0, 1]).word).toBe('TIED');

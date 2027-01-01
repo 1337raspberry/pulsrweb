@@ -19,7 +19,6 @@ export const MOTIONS = [
   'NOTHING', 'EVERYTHING', 'MEMORY WIPE', 'LOVE', 'PENDULUM PROCESSORY', 'ARM THE PROLETARIAT',
   'DELAY DENY DEPOSE', 'EGALITE',
 ];
-const STRIDE = 11; // how far on through the list the next motion is; shares no factor with its length
 
 // Seconds, unless they say beats.
 const ROUND_BEATS = 8; // from one motion to the next
@@ -51,9 +50,10 @@ export function resultOf(cast) {
   return { word: ayes ? 'TIED' : 'NO OPINION', leans: ABSTAIN };
 }
 
-// The council. `update({ dt, beats, quiet, heard, drop })` once a frame: `beats` a running
-// count, `heard` the loudness of bass, middle and treble (0 to 1). What it gives back is kept
-// and changed in place:
+// The council. The motions are put in an order from `random`, as from a shuffled pack: all of
+// them come up before any comes again.
+// `update({ dt, beats, quiet, heard, drop })` once a frame: `beats` a running count, `heard` the
+// loudness of bass, middle and treble (0 to 1). What it gives back is kept and changed in place:
 //   phase     'waiting' (no music yet, or none now), 'open' or 'voted'
 //   number, title   the motion
 //   answers   what each bench's slab says now (wavering while it is open)
@@ -64,7 +64,7 @@ export function resultOf(cast) {
 //   locked    seconds left of a locked room
 //   record    past votes, newest first
 //   tempo     beats a minute, or 0 while they are too uneven to tell
-export function createSitting() {
+export function createSitting({ random = Math.random } = {}) {
   const state = {
     phase: 'waiting', number: 0, title: 'WAITING FOR MUSIC', answers: [ABSTAIN, ABSTAIN, ABSTAIN], landed: [-1, -1, -1], lean: [0, 0, 0],
     result: null, across: null, locked: 0, record: [], tempo: 0,
@@ -76,7 +76,8 @@ export function createSitting() {
   let round = 0;
   let counted = 0;
   let beatsBefore = null;
-  let title = STRIDE * 3;
+  let pack = []; // the motions still to come, the next one last
+  let motion = null;
   let sinceBand = BAND_REST;
   let dropped = false;
   let cast = [ABSTAIN, ABSTAIN, ABSTAIN];
@@ -85,9 +86,22 @@ export function createSitting() {
   let sinceBeat = 0;
   let quietFor = 0;
 
+  // The next motion. A pack just shuffled does not start with the motion the last one ended on.
+  function draw(last) {
+    if (pack.length === 0) {
+      pack = [...MOTIONS];
+      for (let i = pack.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [pack[i], pack[j]] = [pack[j], pack[i]];
+      }
+      if (pack.at(-1) === last) [pack[0], pack[pack.length - 1]] = [pack.at(-1), pack[0]];
+    }
+    return pack.pop();
+  }
+
   function put() {
-    title = (title + STRIDE) % MOTIONS.length;
-    state.title = MOTIONS[title];
+    motion = draw(motion);
+    state.title = motion;
     state.number += 1;
     state.phase = 'open';
     state.result = null;
