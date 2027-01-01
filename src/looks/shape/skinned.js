@@ -297,7 +297,9 @@ export default {
 
     return [{
       object: group,
-      ready: ({ renderer }) => layOut(renderer),
+      // The metal is left to the first frame: its shaders are still being made when the look is made
+      // ready, so nothing would come out, and it is drawn only once at a size.
+      ready: () => layOut(),
       frame: ({ dt, renderer, gradient }, ridge) => {
         page.frame();
         ears.update(ridge, dt);
