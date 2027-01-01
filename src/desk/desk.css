@@ -75,9 +75,9 @@ label.row select { flex: 1; }
 #seek-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-variant-numeric: tabular-nums; }
 #seek-bar { flex: 1; min-width: 0; accent-color: var(--c1); }
 
-/* The pictures of the looks cover the lower row. */
+/* The pictures of the looks cover the settings beside the look's own column. */
 #desk #looks {
-  position: absolute; inset: 0; grid-area: 2 / 1 / 3 / -1; width: auto; height: auto; z-index: 1;
+  position: absolute; inset: 0; grid-area: 2 / 3 / 3 / -1; width: auto; height: auto; z-index: 1;
   background: var(--region); backdrop-filter: none; border: 1px solid var(--rule);
 }
 

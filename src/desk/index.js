@@ -68,7 +68,7 @@ function start() {
   const preview = createPreview(context);
   const control = createControl(context);
   const looks = createDeskLooks(context);
-  const columns = [notices, createSound(context), createOutput(context), createShow(context), control, createPads(context), createSettings({ ...context, onPresets: looks.toggle }), looks];
+  const columns = [notices, createSound(context), createOutput(context), createShow(context), control, createPads(context), createSettings({ ...context, onPart: looks.swap }), looks];
 
   // The state loop: changes are gathered as they arrive and shown once a frame.
   let changed = new Set();

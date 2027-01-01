@@ -1,11 +1,12 @@
 // The desk's three columns of settings: the look; music and motion; shape and camera. Each
 // is a tweakpane pane with every folder open, built from SETTINGS as the options panel
 // builds its rows (src/ui/rows.js), so a setting looks and behaves the same in either. A
-// change is sent to the output page, and the rows follow the values it publishes. Copy look
+// change is sent to the output page, and the rows follow the values it publishes. A part of the look
+// is a button with what is on written on it, which opens the pictures (looks.js). Copy look
 // and paste look sit at the top of the look column. The cover's made-up signal has nothing
 // to do with a show, so its settings are left out.
 import { Pane } from 'tweakpane';
-import { SETTINGS, offered, shown } from '../settings.js';
+import { SETTINGS, allowed, offered, shown } from '../settings.js';
 import { createPartButtons } from '../ui/part-buttons.js';
 import { bindSetting } from '../ui/rows.js';
 
@@ -45,16 +46,16 @@ export function deskColumns() {
   return Object.fromEntries(Object.entries(COLUMNS).map(([column, sections]) => [column, sections.flatMap((s) => s.names)]));
 }
 
-// `link` is the channel to the output page, and `onPresets()` opens the pictures of the
-// presets. Returns `{ render(state, changed) }`. The panes
+// `link` is the channel to the output page, and `onPart(part)` opens the pictures of a part of
+// the look, the presets among them. Returns `{ render(state, changed) }`. The panes
 // are built when the page's values first arrive, since a row needs a value to show.
-export function createSettings({ link, onPresets }) {
+export function createSettings({ link, onPart }) {
   let built = null;
   return {
     render(state, changed) {
       if (!state.values) return;
       const first = !built;
-      built ??= build(link, state.values, onPresets);
+      built ??= build(link, state.values, onPart);
       if (first || changed.has('rolling')) built.showLocked(state.rolling?.locked ?? []);
       if (first || changed.has('undo')) built.showUndo(state.undo);
       if (first || changed.has('values') || changed.has('wanted')) built.refresh(state.values, state.wanted?.preset);
@@ -62,7 +63,7 @@ export function createSettings({ link, onPresets }) {
   };
 }
 
-function build(link, values, onPresets) {
+function build(link, values, onPart) {
   // Tweakpane writes into this copy; changes reach the page only as actions sent to it.
   const model = { ...values };
   // Set while the rows catch up with the page's values, so that does not echo back.
@@ -102,12 +103,11 @@ function build(link, values, onPresets) {
   const taking = panes.look.addButton({ title: 'undo', disabled: true }).on('click', () => link.send('undo'));
   taking.element.title = 'takes back the last change made here, one at a time. cmd or ctrl + Z';
 
-  // The preset's row is a button with its name on it, which opens the pictures of them all.
-  function presetRow(parent) {
-    const s = SETTING.get('preset');
-    const row = parent.addButton({ label: s.label, title: model.preset }).on('click', () => onPresets());
+  // A part's row: a button with what is on written on it, which opens the pictures.
+  function partRow(parent, s) {
+    const row = parent.addButton({ label: s.label, title: model[s.name] }).on('click', () => onPart(s.name));
     explain(row.element, s.help);
-    partButtons.dress(row.element, 'preset');
+    partButtons.dress(row.element, s.name);
     return row;
   }
 
@@ -119,7 +119,7 @@ function build(link, values, onPresets) {
       const parent = title ? panes[column].addFolder({ title, expanded: true }) : panes[column];
       if (title) folders.set(title, parent);
       if (title === 'objects') partButtons.dress(parent.element, 'objects');
-      for (const name of names) rows.set(name, { parent, binding: name === 'preset' ? presetRow(parent) : bind(parent, SETTING.get(name), undefined, offered(model, name)) });
+      for (const name of names) rows.set(name, { parent, binding: name === 'preset' || PARTS.includes(name) ? partRow(parent, SETTING.get(name)) : bind(parent, SETTING.get(name), undefined, allowed(model, name)) });
     }
   }
   // Builds the row for `name` again in its place, offering `only` (all its own choices if null).
@@ -130,19 +130,21 @@ function build(link, values, onPresets) {
     rows.set(name, { parent, binding: bind(parent, SETTING.get(name), index, only) });
   }
 
-  // Each look list, and the flow, offers only what suits the rest of the look, as the options
-  // do; `built` is what each was last built with, null for all of it. What makes no difference
-  // to the look is left out.
-  const limited = [...PARTS, 'flow'];
-  const built = new Map(limited.map((name) => [name, offered(model, name)]));
+  // What makes no difference to the look is left out, and the flow offers only the ways the scene takes;
+  // `flows` is what it was last built with.
+  let flows = allowed(model, 'flow');
   function showLimits() {
-    for (const name of limited) {
-      const only = offered(model, name);
-      if (String(only) === String(built.get(name))) continue;
-      rebind(name, only);
-      built.set(name, only);
+    const only = allowed(model, 'flow');
+    if (String(only) !== String(flows)) {
+      rebind('flow', only);
+      flows = only;
     }
-    for (const name of PARTS) rows.get(name).binding.hidden = !shown(model, name);
+    for (const name of PARTS) {
+      const row = rows.get(name).binding;
+      row.title = model[name];
+      row.hidden = !shown(model, name);
+      partButtons.limit(name, offered(model, name)?.length === 1);
+    }
     let any = false;
     for (const name of OBJECTS) {
       const { binding } = rows.get(name);
