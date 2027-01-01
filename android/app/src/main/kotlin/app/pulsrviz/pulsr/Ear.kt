@@ -51,7 +51,7 @@ abstract class Listener(name: String, private val give: (FloatArray, Int, Int) -
 }
 
 /** Hears the room or the phone's own sound and hands it on as the page takes it: 48 kHz, left and right by turns, as base64 text. */
-class Ear(private val context: Context, private val onSound: (String) -> Unit, private val onStart: () -> Unit, private val onEnd: () -> Unit) {
+class Ear(private val context: Context, private val onSound: (String, Float) -> Unit, private val onStart: () -> Unit, private val onEnd: () -> Unit) {
     /** How loud the last moment was, 0 to 1: for the meter alone, as it changes many times a second. */
     var level by mutableFloatStateOf(0f)
         private set
@@ -121,7 +121,7 @@ class Ear(private val context: Context, private val onSound: (String) -> Unit, p
             }
             Unit
         }
-        mine = if (which == Source.ROOM) Room(context, ::take, ended) else Mix(::take, ended)
+        mine = if (which == Source.ROOM) Room(context, ::take, ended) else Mix(context, ::take, ended)
         listener = mine
         mine.start()
     }
@@ -156,7 +156,7 @@ class Ear(private val context: Context, private val onSound: (String) -> Unit, p
         }
         // Falls slower than it rises, so that the meter does not flicker.
         level = max(min(peak, 1f), level * 0.85f)
-        onSound(text)
+        onSound(text, if (source == Source.PHONE) PHONE_BEHIND else ROOM_BEHIND)
     }
 
     private val watch = object : Runnable {
@@ -174,6 +174,9 @@ class Ear(private val context: Context, private val onSound: (String) -> Unit, p
         private val TAKEN = Note("the microphone didn’t start. something else may be using it, like a call")
         private val SILENT = Note("nothing is coming through. is it playing?", Source.ROOM)
         private const val WATCH_MS = 1000L
+        /** How far behind the newest the picture is to read, in seconds, to glide over the sound coming in lumps: the phone's own comes in small ones. */
+        private const val PHONE_BEHIND = 0.015f
+        private const val ROOM_BEHIND = 0.03f
         /** How long nothing is heard before it is worth saying so, and the peak under which it is nothing. */
         private const val PATIENCE_MS = 6000L
         private const val SILENCE = 0.0005f

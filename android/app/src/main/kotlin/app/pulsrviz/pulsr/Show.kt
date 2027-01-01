@@ -188,7 +188,7 @@ class Show(private val context: Context) {
     fun roll() = say("roll()")
     fun back() = say("back()")
     fun front() = say("front()")
-    fun hear(sound: String) { if (ready) view?.evaluateJavascript("window.hear&&hear('$sound')", null) }
+    fun hear(sound: String, behind: Float) { if (ready) view?.evaluateJavascript("window.hear&&hear('$sound',$behind)", null) }
 
     private companion object {
         const val HOST = "pulsr.invalid"

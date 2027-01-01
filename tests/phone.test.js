@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { SWAPPED } from '../vite.phone.config.js';
-import { createHeard, WIDTH } from '../src/phone/heard.js';
+import { HOLD, createHeard, WIDTH } from '../src/phone/heard.js';
 import { createCapture } from '../src/phone/sound.js';
 import { createRemoteControls } from '../src/output/controls.js';
 import { defaults } from '../src/settings.js';
@@ -77,6 +77,18 @@ test('sound is only taken while the page listens', async () => {
   const before = frames.length;
   window.hear(note(440, 0, 4800));
   expect(frames).toHaveLength(before);
+});
+
+test('an app says how far behind its sound the picture is to read', async () => {
+  const capture = createCapture({ onFrames() {} });
+  expect(capture.heardAfter).toBe(0);
+  await capture.testSignal();
+  window.hear(note(440, 0, 480));
+  expect(capture.heardAfter).toBe(HOLD);
+  window.hear(note(440, 480, 480), 0.015);
+  expect(capture.heardAfter).toBe(0.015);
+  capture.stop();
+  expect(capture.heardAfter).toBe(0);
 });
 
 test('a phone’s controls have the same keys as the output page’s', () => {

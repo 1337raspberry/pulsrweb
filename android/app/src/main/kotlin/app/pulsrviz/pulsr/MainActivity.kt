@@ -29,7 +29,7 @@ enum class Sheet { SOURCES, OPTIONS, ADVANCED, LICENCES }
 class Pulsr(private val activity: MainActivity) {
     val choices = Choices(activity)
     val show = Show(activity)
-    val ear = Ear(activity, onSound = { show.hear(it) }, onStart = ::started, onEnd = ::ended)
+    val ear = Ear(activity, onSound = { sound, behind -> show.hear(sound, behind) }, onStart = ::started, onEnd = ::ended)
 
     var place by mutableStateOf(Place.START)
         private set

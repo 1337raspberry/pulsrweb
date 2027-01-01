@@ -1,7 +1,9 @@
 package app.pulsrviz.pulsr
 
+import android.content.Context
 import android.media.audiofx.Visualizer
 import android.util.Log
+import androidx.core.content.edit
 import java.util.concurrent.locks.LockSupport
 
 /**
@@ -9,7 +11,9 @@ import java.util.concurrent.locks.LockSupport
  * moment, 8 bits a sample and each block scaled up to its own peak, so they are asked for often enough to overlap,
  * joined up (`Joined`), and their loud and quiet put back (`Levels`).
  */
-class Mix(give: (FloatArray, Int, Int) -> Unit, ended: (Throwable) -> Unit) : Listener("mix", give, ended) {
+class Mix(context: Context, give: (FloatArray, Int, Int) -> Unit, ended: (Throwable) -> Unit) : Listener("mix", give, ended) {
+    private val kept = context.getSharedPreferences("sound", Context.MODE_PRIVATE)
+
     override fun listen() {
         val visualizer = Visualizer(0)
         try {
@@ -28,12 +32,16 @@ class Mix(give: (FloatArray, Int, Int) -> Unit, ended: (Throwable) -> Unit) : Li
 
     private fun read(visualizer: Visualizer, rate: Int) {
         val joined = Joined(rate.toDouble()) { x, count -> hand(FloatArray(count) { x[it].toFloat() }, count, rate) }
+        // How this phone plays sound takes a few seconds to find, so it begins from what was found the last time.
+        var size = kept.getInt("size", 0)
+        var ahead = kept.getInt("ahead", -1)
+        joined.begin(size, ahead)
         val loud = Visualizer.MeasurementPeakRms()
         val now = ByteArray(visualizer.captureSize)
         val before = ByteArray(now.size)
         var freshAt = System.nanoTime()
         var saidAt = freshAt
-        var asked = 0
+        var quiet = false
         var refused = 0
         while (open) {
             val got = visualizer.getWaveForm(now)
@@ -45,18 +53,25 @@ class Mix(give: (FloatArray, Int, Int) -> Unit, ended: (Throwable) -> Unit) : Li
             }
             refused = 0
             if (!now.contentEquals(before)) {
-                if (asked++ % READING_EVERY == 0 && visualizer.getMeasurementPeakRms(loud) != Visualizer.SUCCESS) loud.mRms = 0
-                joined.take(at, now, loud.mRms / 100.0)
+                val read = visualizer.getMeasurementPeakRms(loud) == Visualizer.SUCCESS
+                joined.take(at, now, if (read) loud.mRms / 100.0 else Double.NaN)
                 now.copyInto(before)
                 freshAt = at
-            } else if (at - freshAt > QUIET_NS) {
+                quiet = false
+            } else if (at - freshAt > if (quiet) STILL_NS else QUIET_NS) {
+                quiet = true
                 if (visualizer.getMeasurementPeakRms(loud) != Visualizer.SUCCESS) loud.mRms = -9600
                 joined.quiet(at, loud.mRms / 100.0)
                 freshAt = at
             }
-            if (BuildConfig.DEBUG && at - saidAt > 5_000_000_000) {
+            if (at - saidAt > 5_000_000_000) {
                 saidAt = at
-                Log.i(TAG, "joined ${joined.joins}, broken ${joined.breaks}")
+                if (joined.ahead() >= 0 && (joined.size() != size || joined.ahead() != ahead)) {
+                    size = joined.size()
+                    ahead = joined.ahead()
+                    kept.edit { putInt("size", size).putInt("ahead", ahead) }
+                }
+                if (BuildConfig.DEBUG) Log.i(TAG, "joined ${joined.joins}, broken ${joined.breaks}, blocks of ${joined.size()}, read ${joined.ahead()} ahead")
             }
             LockSupport.parkNanos(PAUSE_NS)
         }
@@ -65,10 +80,10 @@ class Mix(give: (FloatArray, Int, Int) -> Unit, ended: (Throwable) -> Unit) : Li
     private companion object {
         /** Between one snapshot and the next. */
         const val PAUSE_NS = 3_000_000L
-        /** The loudness reading changes only once in a block of 40 ms, so not every snapshot asks for it. */
-        const val READING_EVERY = 3
         /** With nothing fresh for this long, the sound has stopped. */
         const val QUIET_NS = 90_000_000L
+        /** How much silence then goes in at a time. */
+        const val STILL_NS = 10_000_000L
         /** How many times in a row it may be refused, a fifth of a second apart. */
         const val MOST_REFUSED = 10
     }
