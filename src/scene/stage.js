@@ -9,7 +9,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { canvasSize, fitTo } from './view-math.js';
 import { COVER_FOV, createRig } from './rig.js';
 import { createChains, drawnAfresh, unstored } from './chain.js';
-import { isWebKit, keepMemory, layAgain, losesMemoryless } from './webkit.js';
+import { freshShaders, isWebKit, keepMemory, layAgain, losesMemoryless } from './webkit.js';
 
 // A picture drawn into a texture (`rtt`) is drawn with a material of its own, handed the
 // context of the material that first read it. That context carries the reader's own vertex
@@ -52,6 +52,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     keepMemory(renderer.backend.device, GPUTextureUsage.TRANSIENT_ATTACHMENT ?? 0);
   }
   if (backend === 'webgpu' && isWebKit(navigator.userAgent)) {
+    freshShaders(renderer.backend.device);
     // Asking for the context makes it.
     renderer.getContext();
     layAgain(canvas);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { isWebKit, keepMemory, losesMemoryless } from '../src/scene/webkit.js';
+import { freshShaders, isWebKit, keepMemory, losesMemoryless } from '../src/scene/webkit.js';
 
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
@@ -43,4 +43,48 @@ test('a device kept from memoryless textures makes the same textures with memory
     { label: 'plain', usage: 16 | 4 },
   ]);
   expect(asked.usage).toBe(16 | 32);
+});
+
+test('no copy of a shader goes into more than a few pipelines', () => {
+  let shaders = 0;
+  const pipelines = [];
+  const make = (descriptor) => {
+    pipelines.push(descriptor);
+    return descriptor;
+  };
+  const device = {
+    createShaderModule: ({ code }) => ({ code, number: shaders++ }),
+    createRenderPipeline: make,
+    createRenderPipelineAsync: make,
+    createComputePipeline: make,
+    createComputePipelineAsync: make,
+  };
+  freshShaders(device);
+  // three describes every shader in the same object, and empties it after each.
+  const described = {};
+  const shaderOf = (code) => {
+    described.code = code;
+    const shader = device.createShaderModule(described);
+    described.code = '';
+    return shader;
+  };
+  const shared = shaderOf('shared');
+  const asked = { label: 'pass', vertex: { module: shared, entryPoint: 'main' } };
+  for (let i = 0; i < 100; i++) {
+    const fragment = { module: shaderOf(`own ${i}`), entryPoint: 'main' };
+    device[i % 2 ? 'createRenderPipeline' : 'createRenderPipelineAsync']({ ...asked, fragment });
+  }
+  const uses = new Map();
+  for (const { label, vertex, fragment } of pipelines) {
+    expect(label).toBe('pass');
+    expect([vertex.module.code, vertex.entryPoint]).toEqual(['shared', 'main']);
+    uses.set(vertex.module, (uses.get(vertex.module) ?? 0) + 1);
+    uses.set(fragment.module, (uses.get(fragment.module) ?? 0) + 1);
+  }
+  expect(Math.max(...uses.values())).toBeLessThanOrEqual(16);
+  expect(pipelines.map(({ fragment }) => fragment.module.code)).toEqual(Array.from({ length: 100 }, (_, i) => `own ${i}`));
+  expect(asked.vertex.module).toBe(shared);
+  // One made some other way is left as it is.
+  const other = { compute: { module: { code: 'other' }, entryPoint: 'main' } };
+  expect(device.createComputePipeline(other)).toEqual(other);
 });
