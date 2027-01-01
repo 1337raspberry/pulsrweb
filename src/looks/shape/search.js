@@ -110,7 +110,7 @@ export default {
       pen.decal('barcode', x + 0.05, y + 0.105, 0.05, [FIRST, FIRST, FIRST]);
       pen.decal('loudtri', x + 0.523, y + 0.945, 0.092, [FIRST, FIRST, SECOND]);
       pen.text('UNBROKEN LINEAGE WILL NOT CREATE LIGHT', x + 0.866, y + 0.115, 0.0235, { turn: 1 });
-      pen.text('FORCIBLE CREATION OF PLEASURE', x + 0.91, y + 0.115, 0.0235, { turn: 1 });
+      pen.text('FORCIBLE CREATION OF ENLIGHTEN', x + 0.91, y + 0.115, 0.0235, { turn: 1 });
       pen.ink(SECOND);
       for (let i = 0; i < 4; i++) pen.box(x + 0.835 + i * 0.026, y + 0.8, 0.018, 0.018);
       pen.ink(FIRST);

@@ -34,7 +34,7 @@ const POSTERS = [
     ctx.fillStyle = SECOND;
     ctx.fillRect(0, h * 0.45, w, h * 0.19);
     ctx.fillStyle = FIRST;
-    fill(ctx, 'ONE CHILD', w, h * 0.475, 0.92, h * 0.14, { face: 'tight' });
+    fill(ctx, 'ONE SMALL KEYRING', w, h * 0.475, 0.92, h * 0.14, { face: 'tight' });
     small(ctx, 'LAST SEEN WITHIN EARLIER DIMENSIONS', w / 2, h * 0.71, h * 0.024, { align: 'centre' });
     for (let i = 0; i < 12; i++) {
       if (i === 3 || i === 7 || i === 8) continue;
@@ -72,7 +72,7 @@ const POSTERS = [
       ctx.save();
       ctx.translate(w * x + h * 0.04, h * 0.92);
       ctx.rotate(-Math.PI / 2);
-      letter(ctx, x < 0.5 ? 'ABOLISH' : 'THE MONARCHY', { x: 0, y: 0, size: h * 0.085, face: 'tight' });
+      letter(ctx, x < 0.5 ? 'SWEATY' : 'LASER', { x: 0, y: 0, size: h * 0.085, face: 'tight' });
       ctx.restore();
     }
   },
@@ -184,8 +184,8 @@ const POSTERS = [
     ctx.fillRect(0, 0, w, h * 0.08);
     ctx.fillRect(0, h * 0.92, w, h * 0.08);
     ctx.fillStyle = FIRST;
-    fill(ctx, 'FORCED', w, h * 0.16, 0.94, h * 0.26);
-    fill(ctx, 'FEMINISATION', w, h * 0.5, 0.94, h * 0.26, { face: 'block' });
+    fill(ctx, 'SHAKY', w, h * 0.16, 0.94, h * 0.26);
+    fill(ctx, 'HANDS', w, h * 0.5, 0.94, h * 0.26, { face: 'block' });
     small(ctx, 'WHY DID I WRITE THIS', w / 2, h * 0.86, h * 0.03, { align: 'centre' });
   },
   // The night itself.
@@ -193,9 +193,9 @@ const POSTERS = [
     ctx.fillStyle = SECOND;
     for (let k = -10; k < 26; k += 2) shape(ctx, [(k / 16) * w, 0], [((k + 1) / 16) * w, 0], [((k + 7) / 16) * w, h], [((k + 6) / 16) * w, h]);
     ctx.fillStyle = FIRST;
-    fill(ctx, 'UNCLEAR', w, h * 0.07, 0.95, h * 0.33);
-    fill(ctx, 'INSTRUCTIONS', w, h * 0.47, 0.94, h * 0.14, { face: 'tight' });
-    fill(ctx, 'FOR ABORTION', w, h * 0.66, 0.95, h * 0.27, { face: 'block' });
+    fill(ctx, 'SIMPLE', w, h * 0.07, 0.95, h * 0.33);
+    fill(ctx, 'INSTRUCTION', w, h * 0.47, 0.94, h * 0.14, { face: 'tight' });
+    fill(ctx, 'FOR SANDWICH', w, h * 0.66, 0.95, h * 0.27, { face: 'block' });
   },
 ];
 

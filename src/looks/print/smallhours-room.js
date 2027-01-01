@@ -47,7 +47,7 @@ export const MESSAGES = [
   ['NIGHTBUS', 'IT IS THE SAME VIDEO'],
   ['EXAM 2MORO', 'I AM REVISING. THIS IS REVISING'],
   ['ARCHIE', 'BONKERS FOR THOSE GONKERS'],
-  ['LONELY 16', 'HI. NO REASON'],
+  ['epic rocker', 'heyo whats up'],
   ['SAM', 'BED'],
 ];
 const TICKER = 'TEXT YOUR MESSAGE TO THE SCREEN. IT WILL NOT CHANGE ANYTHING   ***   REQUEST LINE: 3 CALLERS WAITING.   ***   MESSAGES COST MORE THAN YOU THINK   ***   ASK THE PERSON ASLEEP BEFORE YOU PHONE   ***   ';
@@ -207,7 +207,7 @@ export function paintRoom(ctx, w, h) {
     ctx.fill();
     shape(paper(0.12, 0.2), [[-0.03, 0.062], [-0.052, 0.1], [0.005, 0.066]]);
     shape(paper(0.12, 0.2), [[0.02, 0.03], [-0.004, -0.012], [0.045, 0.026]]);
-    write(paper(0.98), 'i wanna die', -0.105, -0.108, 0.02, { stretch: 1.3 });
+    write(paper(0.98), 'u can do anything', -0.105, -0.108, 0.02, { stretch: 1.3 });
   });
   // The timetable for revising.
   poster(0.565, -0.075, 0.25, 0.17, 0.05, (wide, high) => {
@@ -289,7 +289,7 @@ export function paintRoom(ctx, w, h) {
   rounded(paper(0.07), GLASS.x - GLASS.w / 2 - 0.022, GLASS.y - GLASS.h / 2 - 0.02, GLASS.w + 0.044, GLASS.h + 0.04, 0.03);
   for (const from of [left + 0.035, right - 0.255]) for (let i = 0; i < 28; i++) fill(paper(0.02), from + i * 0.008, foot + 0.018, 0.004, 0.034);
   for (let i = 0; i < 4; i++) { rounded(paper(0.34), -0.135 + i * 0.03, foot + 0.018, 0.02, 0.009, 0.003); }
-  write(paper(0.62), 'SERNY', -0.075, foot + 0.041, 0.0125, { face: 'wide', align: 'center' });
+  write(paper(0.62), 'GOODBOX', -0.075, foot + 0.041, 0.0125, { face: 'wide', align: 'center' });
   // The recorder, which nobody has ever set.
   const [from, under, to, over] = RECORDER;
   rounded(paper(0.28), from, under, to - from, over - under - 0.004, 0.006);

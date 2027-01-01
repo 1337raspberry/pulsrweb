@@ -46,13 +46,13 @@ export const THREAD = [
   { by: 'low_pass', big: true, says: [''], after: 2 },
   { by: 'sunbeam2k', big: true, says: ['p good tbh. needs more lens flares tho'], after: 6 },
   { by: 'curve_tool', says: ['whats a lens flare?'], after: 3 },
-  { by: 'sunbeam2k', says: ['nm whats a lens flare w/ u? LKMFAO'], after: 6 },
+  { by: 'sunbeam2k', says: ['nm whats a lens flare w/ u? LOL'], after: 6 },
   { by: 'grey carpet', big: true, says: ['idgi'], after: 1 },
   { by: 'low_pass', big: true, says: ['ok i made it bigger :woof:'], after: 1 },
   { by: 'kettle', says: ['thats too big, see u on complaints department'], after: 14 },
   { by: 'buffering', says: ["it hasn't loaded yet."], after: 11 },
-  { by: 'curve_tool', big: true, says: ['@MODS HE BROKE THE SITE FFS'], after: 2 },
-  { by: 'nightwyrm', big: true, says: ['mine is hand drawn. with a mouse. i cant afford photoshop'], after: 8 },
+  { by: 'curve_tool', big: true, says: ['@MODS HE BROKE THE SITE PLEASE FIX'], after: 2 },
+  { by: 'nightwyrm', big: true, says: ['mine is hand drawn. with a mouse. i cant afford the fancy software'], after: 8 },
   { by: 'grey carpet', says: ['i cant afford anything'], after: 1 },
   { by: 'eyedropper', big: true, says: ['imagine having a hand drawn sig xfd'], after: 5 },
   { by: 'kettle', says: ["everyone's signature is over the limit now.", 'i made a chart but the chart is over the limit'], after: 21 },
@@ -63,12 +63,12 @@ export const THREAD = [
   { by: 'Guest', says: ['how do i delete my account'], after: 7 },
   { by: 'nightwyrm', big: true, says: ['fr thou how sick is my dragon sig'], after: 4 },
   { by: 'buffering', says: ['what dragon'], after: 19 },
-  { by: 'curve_tool', big: true, says: ['MODS FIX THE FUCKING SITE'], after: 2, note: 'user was banned for this post' },
+  { by: 'curve_tool', big: true, says: ['@MODS FIX THE SITE PLEASE'], after: 2, note: 'user was banned for this post' },
   { by: 'kettle', says: ["thread moved out of 'graphics' into 'other graphics'"], after: 1 },
-  { by: 'grey carpet', big: true, says: ['i dont wanna be around anymore tbh'], after: 6 },
+  { by: 'grey carpet', big: true, says: ['guys lets just chill'], after: 6 },
   { by: 'curve_tool_2', says: ['folks im new here'], after: 3 },
   { by: 'sunbeam2k', says: ['happy 30,000th post kettle :woof:'], after: 2 },
-  { by: 'kettle', big: true, says: ['thank you. the limit is still 400x92. fix your fuckin sig'], after: 1 },
+  { by: 'kettle', big: true, says: ['thank you. the limit is still 400x92. fix your sig'], after: 1 },
   { by: 'buffering', says: ["ok it loaded. it's a photo of like a turtle or something? 6/10"], after: 33 },
   { by: 'sunbeam2k', big: true, says: ['i added a second lens flare behind the first one'], after: 4 },
   { by: 'kettle', says: ["i'm locking this"], after: 2 },
@@ -252,8 +252,8 @@ export function dots(ctx, text, x, y) {
 // green the letters with an edge a dot wide round them. The first are the strips' own (the
 // `bars` signature has one to a band) and stand against the canvas's right edge.
 export const STRIPS = [
-  'POST ENJOYER', '$$$ MONEYBAGS $$$', 'WIKI MAINTAINER', 'NEVER LEAVES CD', 'LUESER', 'TEAM YETI', 'LUESHI POSTER', 'TAG MAINTAINER',
-  'HE STAND RIGHT THERE', 'LISTEN HERE STEAKHEAD', 'DUDE TOOK A SWORD A TASER MADE', 'WANNA SEE A DEAD ALIEN', 'BLANKPOSTER', 'BLANKQUOTER', 'GAYMER', 'RIKASA APPRECIATOR',
+  'POST ENJOYER', '$$$ MONEYBAGS $$$', 'WIKI MAINTAINER', 'NEVER LEAVES CD', 'LUE ENJOYER', 'TEAM YETI', 'TEAM LUESHIWANG', 'TAG MAINTAINER',
+  'HE STAND RIGHT THERE', 'LISTEN HERE STEAKHEAD', 'pipe mania poster', 'WANNA SEE A DEAD ALIEN', 'BLANKPOSTER', 'BLANKQUOTER', 'MEGA GAMER', 'RIKASA APPRECIATOR',
 ];
 export const LINES = [
   ...STRIPS, 'v7 final final 2', 'do not hotlink', 'rendered in 4 hours', 'grey carpet', 'sunbeam2k // made of light', 'curve_tool - 100% scalable',

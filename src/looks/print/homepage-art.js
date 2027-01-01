@@ -22,10 +22,10 @@ export const NOTICE = [236, 76];
 
 export const RUNNING = '*** WELCOME TO MY PAGE ***   THIS PAGE IS BEST HEARD   ***   LAST UPDATED: SOON   ***   DO NOT PRESS BACK   ***   NEW!! MORE CATS   ***   MY OTHER PAGE IS ALSO THIS PAGE   ';
 const GUESTS = [
-  ['STRANGER', 'HELP'], ['CAT FAN', 'I CAME FOR THE CATS'], ['STEVE', 'MY EYES FEEL FUNNY'], ['ANON', 'FIRST'], ['ANON', 'CLOSE ENOUGH'], ['xXxSePhRioTHLoRD99xXx', 'loser'],
+  ['STRANGER', 'HELP'], ['CAT FAN', 'I CAME FOR THE CATS'], ['STEVE', 'MY EYES FEEL FUNNY'], ['ANON', 'FIRST'], ['ANON', 'CLOSE ENOUGH'], ['xXxSaRpHiOtHHLoRD99xXx', 'loser'],
   ['CAT FAN', 'STILL NO CAT'], ['VELVET PAPI', 'HAILS'], ['ANON', 'THIRD'], ['STRANGER', 'HOW DO I LEAVE'],
 ];
-const LINKS = ['PICS OF CLEO (CAT)', 'PICS OF LUCY (CAT)', 'ENDOFTHEINTER.NET', 'COMPUTER STOP PLEASE', 'SECRET PAGE'];
+const LINKS = ['PICS OF CLEO (CAT)', 'PICS OF LUCY (CAT)', 'PULSRVIZ.APP', 'COMPUTER STOP PLEASE', 'SECRET PAGE'];
 const BUTTONS = [['MADE BY', 'HAND'], ['ANY', 'BROWSER'], ['640', 'WIDE'], ['LOUD', 'SITE'], ['NO', 'FRAMES'], ['FREE', 'PIXELS'], ['I LOVE', 'HTML'], ['56K', 'OK'], ['CAT', 'INSIDE'], ['VOTE', 'LATER']];
 
 // A small navvy with a shovel, in two attitudes, a letter to a colour.

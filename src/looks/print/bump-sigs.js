@@ -88,6 +88,10 @@ const TYPED = {
   l: [[[3, -3.4], [3, 6]], [[1.4, -3.4], [3, -3.4]], slab(3, 6, 2.2)],
   p: [[[1, 0], [1, 8.8]], [[0, 0], [1, 0]], bowl(3.2, 3, 2.6), slab(1, 8.8)],
   s: [[[5, 1], [4, 0.2], [2, 0.1], [0.9, 1], [1.2, 2.4], [4.6, 3.6], [5.2, 4.8], [4.2, 5.9], [1.8, 5.9], [0.7, 4.9]]],
+  a: [[[1, 1], [2, 0.2], [3.4, 0.1], [4.4, 0.8], [4.6, 1.8], [4.6, 5.2], [5.2, 5.9], [6, 5.9]], [[4.6, 2.7], [2.2, 2.8], [0.8, 3.6], [0.6, 4.8], [1.4, 5.9], [2.8, 5.9], [4.6, 4.7]]],
+  c: [bowl(3.1, 3, 2.8, 0.9, 0.12), [[5.3, 0.1], [5.3, 1.6]]],
+  r: [[[1.6, 0], [1.6, 6]], [[0.2, 0], [1.6, 0]], [[1.6, 2.2], [2.8, 0.7], [4.2, 0.1], [5.6, 0.6]], slab(1.6, 6, 1.7)],
+  y: [[[0.9, 0], [3.1, 5.6]], [[5.3, 0], [3.1, 5.6], [2, 8], [0.4, 8.5]], slab(0.9, 0, 1.2), slab(5.3, 0, 1.2)],
 };
 function typewriter(ctx, text, x, y, size) {
   ctx.lineCap = 'round';
@@ -145,7 +149,7 @@ function paintNames(ctx, w, h) {
   set('swoosh', 'CURVE', { face: 'wide', weight: 0.32, track: 0.03, stretch: 0.62, lean: 0.3 }, 180);
   set('tribal', 'NIGHTWYRM', { face: 'wide', weight: 0.17, track: 0.12, stretch: 0.42, lean: 0.12, thorns: true }, 120);
   ctx.strokeStyle = '#f00';
-  typewriter(ctx, 'nothing helps', 24, row('grim') + 96, 15);
+  typewriter(ctx, 'grey carpet', 24, row('grim') + 96, 15);
   dragon(ctx, NAME_TALL / 2, row('dragon') + NAME_TALL / 2, NAME_TALL / 128);
   ctx.globalCompositeOperation = 'source-over';
 }

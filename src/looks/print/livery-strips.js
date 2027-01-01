@@ -55,7 +55,7 @@ export function paintMarks(ctx, h) {
   // Along the head.
   plate(GREEN, 0.05, 0.008, 0.66, 0.046, [0, 0.022, 0, 0.022]);
   say('PULSR', 0.08, 0.044, 0.026, 'wide', BLUE);
-  say('BUILT FOR HIGH AUTISM', 0.36, 0.041, 0.019, 'tight', BLUE);
+  say('BUILT FOR HYPER RACING', 0.36, 0.041, 0.019, 'tight', BLUE);
   decal('barcode', 0.82, 0.008, 0.0012);
   decal('cautionbar', 1.05, 0.02, 0.0019);
   decal('address', 1.68, 0.012, 0.0014);

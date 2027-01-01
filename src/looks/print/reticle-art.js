@@ -55,7 +55,7 @@ export function drawArt(pen) {
   const l = -e + 0.085;
   const title = 0.052 * small;
   pen.ink(FOURTH).text('RETICLE', l, t - 0.085 - title, title, { face: 'wide', weight: 0.13 });
-  pen.text('SWORN BEARER TO PAY OUTER LIMIT OF VIOLENCE', l, t - 0.112 - title, 0.0088);
+  pen.text('SWORN BEARER TO PAY OUTER LIMIT OF SORCERY', l, t - 0.112 - title, 0.0088);
   pen.text('NON TRANSFERRABLE ON PENALTY OF MASS CORONAL EXCURSION', l, t - 0.1265 - title, 0.0088);
   pen.ink(SECOND).text('NO. 0117 048', l, t - 0.158 - title, 0.0135, { face: 'tight', track: 0.12 });
   pen.ink(FIRST).box(l, t - 0.172 - title, 0.2 * small, pen.hair);
