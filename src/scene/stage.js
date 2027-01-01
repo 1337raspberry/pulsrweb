@@ -75,7 +75,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   const resolution = uniform(new Vector2(1, 1));
   const pixelRatio = uniform(1);
   // How much narrower and taller than it was drawn a shape that fills the picture is made,
-  // for shaders: 1 and 1 but at a fixed size taller than the shape was drawn for.
+  // for shaders: 1 and 1 but at a fixed size, or on an upright page, taller than it was drawn for.
   const fit = uniform(new Vector2(1, 1));
 
   // The share of the screen's own resolution the picture is drawn at, each way.
@@ -87,13 +87,18 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   let resized = false;
   // Whether the page has given the canvas another size that it has not taken yet.
   let sizeDue = false;
+  // Whether the picture was taller than it is wide at its last size, or null before it had one.
+  let stood = null;
+
+  // The page's own size where it is upright, which is framed as a fixed size of that shape is.
+  const standing = () => (canvas.clientHeight > canvas.clientWidth ? { width: canvas.clientWidth || 1, height: canvas.clientHeight } : null);
 
   // Dragging moves the camera; the rig sets the controls up and hands the camera to them
   // between its own moves.
   const controls = new OrbitControls(camera, canvas);
   const rig = createRig(camera, {
     controls,
-    shape: () => ({ width: canvas.clientWidth || 1, height: canvas.clientHeight || 1, fixed, tall: fit.value.y }),
+    shape: () => ({ width: canvas.clientWidth || 1, height: canvas.clientHeight || 1, fixed, standing: standing(), tall: fit.value.y }),
   });
 
   // The backing store follows the CSS size, or the fixed size where one is set, which is
@@ -111,7 +116,14 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     camera.updateProjectionMatrix();
     resolution.value.set(size.width, size.height);
     pixelRatio.value = size.ratio;
-    rig.turn();
+    const { wide, tall } = fitTo(fixed ?? standing());
+    fit.value.set(wide, tall);
+    // A page turned on its side, or back, is brought to the front view for its new shape.
+    const stands = size.height > size.width;
+    const turned = stood !== null && stands !== stood;
+    stood = stands;
+    if (turned) rig.refit();
+    else rig.turn();
     resized = true;
   }
 
@@ -142,8 +154,6 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   // brings the camera to the front view for the new shape.
   function setFixedSize(size) {
     fixed = size ? { width: size.width, height: size.height } : null;
-    const { wide, tall } = fitTo(fixed);
-    fit.value.set(wide, tall);
     resize();
     rig.refit();
   }

@@ -82,6 +82,8 @@ export default {
   // Seen from a gantry low over the coolant, looking down the dock and a little up at what
   // stands at the end of it.
   layout: { sleeve: false, azimuth: 4, tilt: 2, framing: 22, target: [-0.4, 8.2, -5], reach: SEEN, orbit: { azimuth: [-24, 24], polar: [66, 92] } },
+  // It fills an upright screen as it is.
+  stays: true,
   build: (s) => {
     const { ripples } = s.more;
     const { renderer } = s;

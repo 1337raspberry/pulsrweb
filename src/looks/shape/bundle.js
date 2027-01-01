@@ -33,6 +33,8 @@ export default {
   // Square on and level, with the picture's height in view and the camera held there,
   // so the strands stay lined up with the backdrop's axes.
   layout: { sleeve: false, tilt: 0, framing: TALL, target: [0, 0, 0], orbit: { azimuth: [0, 0], polar: [90, 90] } },
+  // It fills an upright screen as it is.
+  stays: true,
   // The first braid travels to the right, the second to the left.
   copies: 2,
   place: ({ along, height, row, cuts, phase, resolution, copy }) => {

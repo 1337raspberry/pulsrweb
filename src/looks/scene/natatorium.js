@@ -121,6 +121,8 @@ export default {
   // Seen from over the end of the pool, a little to one side of the middle, with the wet
   // deck at the picture's foot and the tubes over the ridge at its head.
   layout: { sleeve: false, azimuth: 7, tilt: 8, framing: 18, target: [-0.3, 3.5, -5], reach: SEEN, orbit: { azimuth: [-34, 34], polar: [62, 87] } },
+  // It fills an upright screen as it is.
+  stays: true,
   build: (s) => {
     const { ripples, world } = s.more;
     const hall = hallOf(s);

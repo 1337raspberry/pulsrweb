@@ -40,6 +40,7 @@ export function rigLayout(of) {
   const own = layoutOf(of);
   return {
     depth: (of.rows - 1) * of.spacing, sleeve: own.sleeve, framing: own.framing, target: own.target, orbit: own.orbit, spin: own.spin, sway: own.sway, fits: own.fits, reach: own.reach, azimuth: own.azimuth, nearest: own.nearest, furthest: own.furthest, upright: own.upright, knock: own.knock,
+    stays: Boolean(listedAs('shape', of.shape).stays || listedAs('scene', of.scene).stays),
     tilt: own.tilt ?? of.tilt, ownTilt: own.tilt !== undefined,
   };
 }

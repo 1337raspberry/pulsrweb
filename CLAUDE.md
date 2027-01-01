@@ -64,6 +64,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - A look being rehearsed ahead must not disturb what the look that is on shows.
 - An entry that keeps state at module level goes in `PANEL_LEFT_OUT` (roll.js), because the splitclock (`src/splitclock/`) draws several looks at once and two copies would share that state; a roll test finds one that is missing.
 - A shape that draws in place of the ridge says `ridge: false`, and `page: true` too if it fills the whole picture, because the lists then leave out the line and the tint (and the backdrop), which change nothing there, and a roll lands on it only by starting from its own preset.
+- A shape or scene that fills an upright screen as it is says `stays: true`, because the camera stands back from every other open layout there to keep the ends of the ridge in the picture, and what already fills it comes out small.
 - What the flat pictures use goes in `src/looks/print/`, not `lib/`, because everything in `lib/` is sent with the page, while `print/` comes only with the first flat picture opened (`vite.config.js`). `src/looks/entries.js` leaves both folders out by name, because it takes every other one for a slot.
 - A look's own wording for a shared label (`src/looks/print/decals.js`) goes in `says` on its entry, because every look with that label draws it from the same place.
 - What a look needs worked out from its settings goes in `src/scene/look-setup.js`, not `main.js`, because the page's own look and the splitclock's panes both use it and must agree.

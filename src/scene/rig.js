@@ -56,15 +56,18 @@ const LEAD_SECONDS = 0.25;
 // have, its width following the camera's aspect. The sleeve's framing depends only on the
 // picture's proportions at any size well over a pixel.
 const NOMINAL_HEIGHT = 1000;
+// The shape of picture, width over height, a layout's own upright view is made for.
+const UPRIGHT_FOR = 9 / 16;
 
 // Places `camera`, a PerspectiveCamera. `controls`, if given, are OrbitControls on it, which
 // the rig sets up and hands the camera to between its own moves. `shape()` says what the
 // camera draws for: `{ width, height }`, its size in CSS pixels, `fixed`, a size it is drawn
-// at whatever the page's ({ width, height } in pixels) or null, and `tall`, how much taller
-// than it was drawn a shape that fills it is made (1 where it is not). Without `shape` the
+// at whatever the page's ({ width, height } in pixels) or null, `standing`, the page's size
+// where it follows that and is upright, or null, and `tall`, how much taller than it was
+// drawn a shape that fills it is made (1 where it is not). Without `shape` the
 // picture is taken to be the camera's aspect, at no fixed size.
 export function createRig(camera, { controls = null, shape = null } = {}) {
-  const shaped = shape ?? (() => ({ width: NOMINAL_HEIGHT * camera.aspect, height: NOMINAL_HEIGHT, fixed: null, tall: 1 }));
+  const shaped = shape ?? (() => ({ width: NOMINAL_HEIGHT * camera.aspect, height: NOMINAL_HEIGHT, fixed: null, standing: null, tall: 1 }));
   camera.fov = COVER_FOV;
   camera.updateProjectionMatrix();
 
@@ -151,9 +154,15 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
 
   // The front pose: on the sleeve, framed so a row is as wide on screen as the poster.
   function home() {
-    const { width, height, fixed, tall } = shaped();
-    // A shape that fills the picture grows with it; any other is stood back from.
-    if (!sleeve) return { ...front, framing: openFraming * (fits ? tall : upright ? 1 : tallBy(fixed)) };
+    const { width, height, fixed, standing, tall } = shaped();
+    if (!sleeve) {
+      // On a page, what fills a tall picture as it is stays where it is.
+      const taller = fixed ?? (laid?.stays ? null : standing);
+      // A page may be narrower than an upright view was made for.
+      const narrower = !fixed && standing ? Math.max(1, (UPRIGHT_FOR * height) / width) : 1;
+      // A shape that fills the picture grows with it; any other is stood back from.
+      return { ...front, framing: openFraming * (fits ? tall : upright ? narrower : tallBy(taller)) };
+    }
     return { ...front, framing: (WIDTH * height) / posterWidth(width, height) };
   }
 
@@ -243,6 +252,7 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
   // drawn from, as a share of its own distance, and how much higher and further to the right both
   // it and what it looks at are, in world units; `upright` is the front view for a picture taller
   // than it is wide, whichever of `azimuth`, `framing`, `target` and `knock` are others there;
+  // `stays` leaves the camera where it is on an upright page, for what fills a tall picture as it is;
   // `reach` is how far past the target, in world units, it is seen; `sway` is how the camera drifts about it, where that is not as elsewhere (`driftPose`).
   function setLayout(layout) {
     upright = Boolean(layout.upright) && standsUp();
@@ -301,10 +311,11 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
   }
 
   // Brings the camera to the front view for a picture that has changed shape: a layout
-  // that fills the picture has its target and framing from the picture's shape.
+  // that fills the picture has its target and framing from the picture's shape. On the cover
+  // the camera follows the front view by itself.
   function refit() {
     if (laid) setLayout(laid);
-    resetView();
+    if (!covering) resetView();
   }
 
   // Fits the camera to a picture that has changed shape, as a panel's does when it moves,

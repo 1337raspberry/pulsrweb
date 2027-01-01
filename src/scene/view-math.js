@@ -11,7 +11,7 @@ export function canvasSize(clientWidth, clientHeight, devicePixelRatio, scale = 
   };
 }
 
-// Open layouts are framed for a landscape screen. On a fixed size taller than that, the
+// Open layouts are framed for a landscape screen. On a picture taller than that, the
 // camera stands back by this much so most of a row's width stays in the picture, while
 // the ridge still fills more of the height than a whole-width fit would give it.
 const FRAMED_FOR = 16 / 10;
@@ -22,7 +22,7 @@ export function tallBy(size) {
   return aspect >= FRAMED_FOR ? 1 : (FRAMED_FOR / aspect) ** TALL_FIT;
 }
 
-// A shape that fills the picture is drawn for a 16:9 one. On a fixed size taller than that
+// A shape that fills the picture is drawn for a 16:9 one. On a picture taller than that
 // it is made narrower by `wide` and taller by `tall`: the same area in the picture's own
 // proportions, so its lines and peaks keep their size on screen.
 const DRAWN_FOR = 16 / 9;

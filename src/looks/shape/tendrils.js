@@ -128,6 +128,8 @@ export default {
   ridge: false,
   page: true,
   layout: FLAT,
+  // It fills an upright screen as it is.
+  stays: true,
   place: ({ along, height }) => vec3(along, height, 0),
   extras(c) {
     const group = new Group();

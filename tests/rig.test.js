@@ -26,12 +26,13 @@ function fakeControls() {
   };
 }
 
-// A rig on a picture whose shape can be changed, live in `layout`, moved on frame by frame.
-async function rigOn(layout, { drift = false, controls = null } = {}) {
+// A rig on a picture whose shape can be changed, live in `layout`, moved on frame by frame. On a
+// `page` an upright picture is framed for its shape.
+async function rigOn(layout, { drift = false, controls = null, page = false } = {}) {
   const { createRig } = await import('../src/scene/rig.js');
   const picture = { width: 1280, height: 800 };
   const camera = new PerspectiveCamera(30, picture.width / picture.height, 1, 1000);
-  const rig = createRig(camera, { controls, shape: () => ({ ...picture, fixed: null, tall: 1 }) });
+  const rig = createRig(camera, { controls, shape: () => ({ ...picture, fixed: null, standing: page && picture.height > picture.width ? { ...picture } : null, tall: 1 }) });
   let now = performance.now();
   const frames = (n) => {
     for (let i = 0; i < n; i++) {
@@ -134,6 +135,21 @@ describe('a camera in a picture that changes shape', () => {
     frames(120);
     expect(seen().azimuth).toBeCloseTo(20, 1);
     expect(rig.turn()).toBe(false);
+  });
+
+  test('on an upright page an open layout is stood back from, unless it stays, and a wide page has it as it was', async () => {
+    for (const [layout, times] of [[OPEN, (1.6 / 0.5) ** 0.7], [{ ...OPEN, stays: true }, 1], [{ ...OPEN, upright: { framing: 12.7 } }, 0.5625 / 0.5]]) {
+      const { rig, frames, reshape, seen } = await rigOn(layout, { page: true });
+      const wide = seen().distance;
+      reshape(400, 800);
+      rig.refit();
+      frames(120);
+      expect(seen().distance / wide).toBeCloseTo(times, 2);
+      reshape(1000, 800);
+      rig.refit();
+      frames(120);
+      expect(seen().distance).toBeCloseTo(wide, 4);
+    }
   });
 
   // Started afresh, the drift eases in from nothing over seconds, and its sway from side to

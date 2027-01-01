@@ -193,6 +193,8 @@ export default {
   // The ridge and its line are not drawn: the emblem stands in for them.
   ridge: false,
   layout: { sleeve: false, azimuth: 9, tilt: 5, framing: 13.9, target: [0, -0.15, 0], orbit: { azimuth: [-60, 60], polar: [45, 125] } },
+  // It fills an upright screen as it is.
+  stays: true,
   // The rows are laid out as the plain ridge's are, though nothing of them shows.
   place: ({ along, height, row, WIDTH }) => vec3(along.sub(0.5).mul(WIDTH), height, row.z),
   extras: (c) => {
