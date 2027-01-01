@@ -228,11 +228,19 @@ function rollObjects(scene, random) {
   }));
 }
 
+// Each preset's own look, worked out when first asked for and not to be changed: a roll goes
+// through all of them several times.
+const owned = new Map();
+function ownOf(preset) {
+  if (!owned.has(preset)) owned.set(preset, Object.freeze(defaults(preset)));
+  return owned.get(preset);
+}
+
 // The presets of `list` that every held setting fits: the held scene is the preset's
 // own, and a held slot is one the preset's scene takes.
 function presetsFitting(list, held) {
   return list.filter((preset) => {
-    const { scene } = defaults(preset);
+    const { scene } = ownOf(preset);
     if (Object.hasOwn(held, 'scene') && held.scene !== scene) return false;
     return FITS.every((name) => {
       if (!Object.hasOwn(held, name)) return true;
@@ -245,15 +253,15 @@ function presetsFitting(list, held) {
 // One of `presets`, each of the scenes they are in as likely as any other, however many of
 // them are in it.
 function pickByScene(presets, random) {
-  const scene = pick([...new Set(presets.map((preset) => defaults(preset).scene))], random);
-  const among = presets.filter((preset) => defaults(preset).scene === scene);
+  const scene = pick([...new Set(presets.map((preset) => ownOf(preset).scene))], random);
+  const among = presets.filter((preset) => ownOf(preset).scene === scene);
   return among.length > 1 ? pick(among, random) : among[0];
 }
 
 // Every setting as `preset` has it, its own colours included, with what is held as it
 // is and now and then a filter added where the preset leaves room for one.
 function rollPreset(preset, random, held) {
-  const look = { ...defaults(preset), ...held };
+  const look = { ...ownOf(preset), ...held };
   if (random() >= FILTERED || Object.hasOwn(held, 'filter')) return look;
   const none = plainOf('filter');
   if (look.filter === none) {
@@ -282,7 +290,7 @@ export function roll(random = Math.random, wild = false, held = {}, { flat = fal
     if (fits.length) return { ...rollPreset(kind < AS_IS.scenic ? pickByScene(fits, random) : pick(fits, random), random, held), whole: true };
   }
   if (wild) {
-    const fits = presetsFitting(IN_PLACE, held).filter((preset) => !Object.hasOwn(held, 'shape') || held.shape === defaults(preset).shape);
+    const fits = presetsFitting(IN_PLACE, held).filter((preset) => !Object.hasOwn(held, 'shape') || held.shape === ownOf(preset).shape);
     if (fits.length && random() < PICTURED) return assemble(random, wild, held, flat, pick(fits, random));
   }
   return assemble(random, wild, held, flat);
@@ -295,7 +303,7 @@ function assemble(random, wild, held, flat, picture = null) {
   const scene = picture ? NO_SCENE : rollScene(random, wild, held, flat);
   const own = picture ? { preset: picture, kept: HEARD } : Object.hasOwn(OWN_STAGING, scene) ? OWN_STAGING[scene] : null;
   const preset = own ? own.preset : staging;
-  const base = defaults(preset);
+  const base = ownOf(preset);
   const hold = (name, make) => (Object.hasOwn(held, name) ? held[name] : make());
   const palette = pick(PALETTES, random);
   const colours = pick(palette.gradients, random).name;

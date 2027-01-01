@@ -68,7 +68,8 @@ test('every value rolled is one the options offer', () => {
 
 // Where an entry that is at `home` in one place may be rolled: the scenes of the presets that
 // have it.
-const homesOf = (setting, name) => new Set(byName.preset.choices.map((preset) => defaults(preset)).filter((look) => look[setting] === name).map((look) => look.scene));
+const OWN = byName.preset.choices.map((preset) => defaults(preset));
+const homesOf = (setting, name) => new Set(OWN.filter((look) => look[setting] === name).map((look) => look.scene));
 
 test('an entry made for one preset or scene is rolled only there', () => {
   const kept = { line: LISTED.line, backdrop: LISTED.backdrop, filter: LISTED.filter, filter2: LISTED.filter };
