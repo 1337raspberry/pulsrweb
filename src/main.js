@@ -2506,6 +2506,7 @@ function placed(camera) {
 function frame(stamp) {
   // What the last frame changed goes to the desk as this one starts: one message a frame.
   publisher?.flush();
+  stage.takeSize();
   if (waiting.size > 0) applyWaiting();
   if (turned.size > 0) applyTurned();
   if (frozen) {

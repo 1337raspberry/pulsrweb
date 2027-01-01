@@ -168,6 +168,7 @@ function frame(stamp) {
   if (since < least * (1 - EARLY)) return;
   // Kept in step with the rate asked for, unless it has fallen a whole frame behind.
   drawnAt = since < least * 2 ? drawnAt + least : stamp;
+  stage.takeSize();
   follow();
   const clock = stamp / 1000;
   const going = pace(clock);

@@ -85,6 +85,8 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
   let fixed = null;
   // Set by a resize, which wipes the canvas, until takeResized() reads it.
   let resized = false;
+  // Whether the page has given the canvas another size that it has not taken yet.
+  let sizeDue = false;
 
   // Dragging moves the camera; the rig sets the controls up and hands the camera to them
   // between its own moves.
@@ -113,6 +115,15 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     resized = true;
   }
 
+  // Takes the page's new size, if it has one. Called as a frame starts, before anything is drawn:
+  // the page tells of a new size only once its frame is drawn, and a canvas wiped then is shown
+  // empty. Until the next frame the picture is stretched to fit instead.
+  function takeSize() {
+    if (!sizeDue) return;
+    sizeDue = false;
+    resize();
+  }
+
   // Whether the canvas has been resized, and so wiped, since this was last asked.
   function takeResized() {
     const was = resized;
@@ -137,14 +148,14 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
     rig.refit();
   }
 
-  new ResizeObserver(resize).observe(canvas);
+  new ResizeObserver(() => { sizeDue = true; }).observe(canvas);
   // A pixel-ratio query matches only one ratio, so it is renewed after each change.
   function watchRatio() {
     const query = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
     query.addEventListener(
       'change',
       () => {
-        resize();
+        sizeDue = true;
         watchRatio();
       },
       { once: true },
@@ -234,7 +245,7 @@ export async function createStage(canvas, { forceWebGL = false, onLost } = {}) {
 
   return {
     renderer, scene, camera, controls, backend, resolution, pixelRatio, fit, chains,
-    resize, takeResized, setScale, setFixedSize, setBackground, atFullSize, render, hold, showHeld, letGo, isHeld,
+    takeSize, takeResized, setScale, setFixedSize, setBackground, atFullSize, render, hold, showHeld, letGo, isHeld,
     setFilters: view.setFilters, makeFilters: view.makeFilters, putFilters: view.putFilters, dropFilters: view.dropFilters, prepare: view.prepare, stopPreparing: view.stopPreparing, frameFilters: view.frameFilters,
     setFov: rig.setFov, setDrift: rig.setDrift, isDrifting: rig.isDrifting, setLayout: rig.setLayout, setLead: rig.setLead, setKnock: rig.setKnock,
     getView: rig.getView, setView: rig.setView, roam: rig.roam, resetView: rig.resetView, showCover: rig.showCover, goLive: rig.goLive,
