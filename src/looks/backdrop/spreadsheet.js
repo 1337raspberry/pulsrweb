@@ -5,7 +5,7 @@
 // is the same sheet in a dark theme. The selected cell follows the loudest band on a beat.
 import { CanvasTexture, Color, LinearFilter, SRGBColorSpace } from 'three/webgpu';
 import { texture } from 'three/tsl';
-import { SERIES, seriesColour, sheetLayout } from '../lib/chartbox.js';
+import { SERIES, desktopFor, seriesColour, sheetLayout } from '../lib/chartbox.js';
 
 const SANS = '-apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 // The sheet is redrawn this many times a second, and drawn with at most this many canvas
@@ -41,6 +41,7 @@ export default {
     sheet.magFilter = LinearFilter;
 
     let layout = null;
+    let seenFrom = 1;
     // Where along the spectrum the selected cell is, 0 to 1; it sits in the newest column.
     let selected = 0.3;
     let beatsSeen = -1;
@@ -50,20 +51,24 @@ export default {
     const shown = (colour) => scratch.copy(colour).convertLinearToSRGB().toArray();
     const linear = (colour) => colour.toArray();
 
-    // Matches the canvas to the screen. Says whether its size changed.
-    function fit() {
+    // Matches the canvas to the screen, and the chart to how far back the ridge is seen from.
+    // Says whether either changed.
+    function fit(back = 1) {
       const ratio = pixelRatio.value || 1;
-      const width = Math.max(resolution.value.x / ratio, 2);
-      const height = Math.max(resolution.value.y / ratio, 2);
-      const scale = Math.min(ratio, FINEST);
-      const across = Math.round(width * scale);
-      const down = Math.round(height * scale);
-      if (layout && canvas.width === across && canvas.height === down) return false;
-      // A texture keeps the size it was first drawn at, so a new size needs a new one.
-      sheet.dispose();
-      canvas.width = across;
-      canvas.height = down;
-      layout = sheetLayout(width, height);
+      const scale = Math.min(ratio, FINEST) / ratio;
+      const across = Math.max(Math.round(resolution.value.x * scale), 2);
+      const down = Math.max(Math.round(resolution.value.y * scale), 2);
+      const sized = layout && canvas.width === across && canvas.height === down;
+      if (sized && back === seenFrom) return false;
+      seenFrom = back;
+      if (!sized) {
+        // A texture keeps the size it was first drawn at, so a new size needs a new one.
+        sheet.dispose();
+        canvas.width = across;
+        canvas.height = down;
+      }
+      const { width, height } = desktopFor(across, down);
+      layout = sheetLayout(width, height, back);
       return true;
     }
 
@@ -334,7 +339,7 @@ export default {
     return {
       colour: texture(sheet, uv).rgb,
       frame: ({ dt, shared }) => {
-        const resized = fit();
+        const resized = fit(shared.timesBack);
         // On a beat the selection jumps to the band the spectrum peaks in.
         const s = shared.signals;
         if (beatsSeen >= 0 && s.beats.value !== beatsSeen) selected = Math.min(Math.max(s.peakAt?.value ?? 0, 0), 0.999);

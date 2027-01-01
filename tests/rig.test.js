@@ -190,3 +190,10 @@ describe('a camera knocked from its place', () => {
     expect(camera.position.distanceTo(at)).toBeLessThan(1e-6);
   });
 });
+
+test('says how much further back the front view stands on an upright page', async () => {
+  const { rig, reshape } = await rigOn(OPEN, { page: true });
+  expect(rig.timesBack()).toBe(1);
+  reshape(440, 956);
+  expect(rig.timesBack()).toBeCloseTo((1.6 / (440 / 956)) ** 0.7, 5);
+});

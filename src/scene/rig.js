@@ -166,6 +166,11 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
     return { ...front, framing: (WIDTH * height) / posterWidth(width, height) };
   }
 
+  // How many times as far back the front view stands as the layout's own framing has it, for a
+  // picture taller than that was made for. What is drawn flat behind the ridge to line up with
+  // it is drawn smaller by as much.
+  const timesBack = () => (sleeve || fits ? 1 : home().framing / openFraming);
+
   // Whether the picture is taller than it is wide.
   function standsUp() {
     const { width, height, fixed } = shaped();
@@ -515,6 +520,6 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
 
   return {
     camera, controls, target, lead,
-    setLayout, turn, refit, reshape, setFov, showCover, goLive, setDrift, isDrifting, setLead, setKnock, setBack, getView, setView, roam, resetView, place, release,
+    setLayout, turn, refit, reshape, setFov, showCover, goLive, setDrift, isDrifting, setLead, setKnock, timesBack, setBack, getView, setView, roam, resetView, place, release,
   };
 }

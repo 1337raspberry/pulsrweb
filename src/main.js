@@ -2574,6 +2574,7 @@ function frame(stamp) {
     dropAhead();
   }
   shared.still.value = reducedMotion.matches ? 1 : 0;
+  shared.timesBack = stage.timesBack();
   // What each part of the look is told once a frame.
   const palette = findPalette(values.palette);
   const tick = { seconds, dt, heard: sounding, shared, values, camera: stage.camera, renderer: stage.renderer, palette, gradient: findGradient(palette, values.colours), setColours };

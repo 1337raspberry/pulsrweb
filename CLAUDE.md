@@ -78,6 +78,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - The baked 3D noise table repeats every 32 cells, not 16, because most calls are 2D slices (`vec3(x, 1.7, z)`) and a 16-period slice holds only 256 cells, which skewed the noise's spread visibly.
 - Blurs use `gaussianBlur` from `lib/blur.js`, which pairs neighbouring taps into one filtered read where that is exact.
 - A backdrop drawn on a 2D canvas takes its ground as `#${background.value.getHexString()}` with no conversion, because three's `getHexString()` already converts to sRGB and converting again washes the ground out.
+- The spreadsheet is laid out on a desktop of one size (`desktopFor` in `lib/chartbox.js`) and scaled to the picture, never in the screen's own pixels, because on a phone its bars took up half the screen and cut the peaks off. What is drawn flat for the ridge to line up with also shrinks by `shared.timesBack`, because the camera stands further back from an upright picture.
 - The `traces` shape scales each lane by its band's recent loudest, because the ridge's shaping (`floorCut`, `gamma`) leaves quiet bands near zero.
 - Colours handed to a node material are linear sRGB, three's working space: a colour picked by eye in sRGB needs converting, with `toLinear` from `lib/filter-kit.js` in a shader, or `** 2.2` per channel (near enough) for a plain constant.
 - `smoothstep(a, b, x)` with `a` above `b` is undefined in GLSL, so the WebGL 2 fallback may draw it differently: write `smoothstep(b, a, x).oneMinus()`.

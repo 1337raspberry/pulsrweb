@@ -14,9 +14,25 @@ export const PALER = 0.45;
 // foot at the lower edge (see the `vlookup` preset's layout).
 const PLOT = { above: 0.2, below: 0.28, across: 1.18 };
 
-// Everything's place on a screen `width` by `height` CSS pixels, in CSS pixels from the top
-// left: the bars' heights, the grid's cells, the chart's box and the plot area inside it.
-export function sheetLayout(width, height) {
+// The desktop the sheet is laid out on has as many pixels as this one, in the shape of the
+// picture it is drawn in.
+const DESKTOP = { width: 1440, height: 900 };
+
+// The desktop's size, in its own pixels, for a picture `across` by `down` (in any unit). The
+// sheet is laid out on it and then scaled to the picture, so that it looks like a spreadsheet
+// on an ordinary desktop at every size: laid out in the screen's own pixels, its bars took up
+// half of a phone and its lettering was lost on a large screen.
+export function desktopFor(across, down) {
+  const scale = Math.sqrt((DESKTOP.width * DESKTOP.height) / (Math.max(across, 1) * Math.max(down, 1)));
+  return { width: Math.max(across, 1) * scale, height: Math.max(down, 1) * scale };
+}
+
+// Everything's place on a desktop `width` by `height` pixels (desktopFor), in its pixels from
+// the top left: the bars' heights, the grid's cells, the chart's box and the plot area inside it.
+// The ridge is seen from `back` times as far away as on a picture wider than it is tall, and the
+// plot area is smaller by as much.
+export function sheetLayout(width, height, back = 1) {
+  const tall = height / back;
   const narrow = width < 620;
   const menu = 30;
   const tools = narrow ? 0 : 36;
@@ -38,10 +54,10 @@ export function sheetLayout(width, height) {
   const pad = { left: 44, right: 20, top: 42, bottom: 62 };
   const least = { x: header + 8 + pad.left, y: gridTop + 6 + pad.top };
   const most = { x: width - 6 - pad.right, y: gridBottom - 6 - pad.bottom };
-  const left = Math.round(Math.max(width / 2 - (height * PLOT.across) / 2, least.x));
-  const right = Math.round(Math.max(Math.min(width / 2 + (height * PLOT.across) / 2, most.x), left + 40));
-  const top = Math.round(Math.max(height / 2 - height * PLOT.above, least.y));
-  const bottom = Math.round(Math.max(Math.min(height / 2 + height * PLOT.below, most.y), top + 40));
+  const left = Math.round(Math.max(width / 2 - (tall * PLOT.across) / 2, least.x));
+  const right = Math.round(Math.max(Math.min(width / 2 + (tall * PLOT.across) / 2, most.x), left + 40));
+  const top = Math.round(Math.max(height / 2 - tall * PLOT.above, least.y));
+  const bottom = Math.round(Math.max(Math.min(height / 2 + tall * PLOT.below, most.y), top + 40));
   const plot = { x: left, y: top, width: right - left, height: bottom - top };
   const box = { x: left - pad.left, y: top - pad.top, width: plot.width + pad.left + pad.right, height: plot.height + pad.top + pad.bottom };
 
