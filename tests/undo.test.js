@@ -21,6 +21,14 @@ test('a change that changed nothing is not kept, and one that changed several is
   expect(undo.take()).toEqual({ scene: 'none', line: 'neon' });
 });
 
+test('a change of palette keeps its colours with it, though the new one has some of the same name', () => {
+  const undo = createUndo();
+  undo.note({ palette: 'nord', colours: 'white', gain: 1 }, { palette: 'gotham', colours: 'white', gain: 1 }, 0);
+  expect(undo.take()).toEqual({ palette: 'nord', colours: 'white' });
+  undo.note({ palette: 'nord', colours: 'white' }, { palette: 'nord', colours: 'aurora' }, 10);
+  expect(undo.take()).toEqual({ colours: 'white' });
+});
+
 test('a slider dragged is one change, and dragged again later another', () => {
   const undo = createUndo();
   undo.note({ gain: 1 }, { gain: 1.1 }, 0, 'gain');

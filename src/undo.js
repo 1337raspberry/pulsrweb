@@ -8,9 +8,12 @@ const MOST = 60;
 // apart than this, in ms, are one change.
 const TOGETHER_MS = 700;
 
-// The settings that differ between two looks, each with its value in the first.
+// The settings that differ between two looks, each with its value in the first. A palette put on
+// starts at its own first colours, so one that changed has its colours with it, even where both
+// palettes have colours of that name.
 function changedFrom(before, after) {
-  return Object.fromEntries(Object.entries(before).filter(([name, value]) => after[name] !== value));
+  const repainted = after.palette !== before.palette;
+  return Object.fromEntries(Object.entries(before).filter(([name, value]) => after[name] !== value || (repainted && name === 'colours')));
 }
 
 export function createUndo() {
