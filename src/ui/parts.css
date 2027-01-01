@@ -1,0 +1,16 @@
+/* The two small buttons on the row of a part of the look (part-buttons.js), in the options and
+   in the control desk. Faint until they are wanted, and a lock that is on stays lit. */
+.part-buttons { display: inline-flex; flex: none; align-items: center; margin-right: 2px; }
+.part-buttons button {
+  width: 17px; height: 20px; padding: 3px 1.5px; border: 0; border-radius: 0; background: none !important;
+  color: var(--text); opacity: 0.45; cursor: pointer; line-height: 0;
+}
+.part-buttons svg { width: 14px; height: 14px; fill: currentColor; }
+.part-buttons button:is(:hover, :focus-visible) { color: var(--c1); opacity: 1; outline: none; }
+.part-buttons button[aria-pressed="true"] { color: var(--c1); opacity: 1; }
+.part-buttons button:disabled { opacity: 0.15; color: var(--text); cursor: default; }
+/* The label beside them keeps to one line in the room they leave. */
+.tp-lblv:has(> .part-buttons) > .tp-lblv_l { min-width: 0; padding-right: 2px; overflow: hidden; white-space: nowrap; }
+/* On a folder's head they stand over the bar that opens it. */
+.tp-fldv:has(> .part-buttons) { position: relative; }
+.tp-fldv > .part-buttons { position: absolute; top: 0; right: 24px; z-index: 1; }

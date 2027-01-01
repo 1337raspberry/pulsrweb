@@ -13,6 +13,7 @@ export const KEYS = [
   ['E', 'the looks: a picture of every preset, to pick from and keep in the bank'],
   ['up, down', 'the previous and next choice in the list last picked in the options: the presets, until another is picked'],
   ['R', 'a random look; with shift, back one'],
+  ['cmd or ctrl + Z', 'takes back the last change made by hand in the options'],
   ['A', 'auto on and off'],
   ['T', 'the next palette'],
   ['G', 'the next colours'],

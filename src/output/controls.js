@@ -202,6 +202,8 @@ export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
 
     const kept = {
       putBack: (name) => args.onPutBack(name),
+      undo: () => args.onUndo(),
+      rollPart: (name) => args.onRollPart(name),
       toFront: () => args.onResetView(),
       pasteLook: (text) => args.onPasteLook(text),
       save: (n) => args.bank.onSave(n),
@@ -260,6 +262,8 @@ export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
       showWanted: (wanted) => publish('wanted', wanted),
       showAuto: (auto) => showRolling({ auto: { ...auto } }),
       showMilky: (on) => showRolling({ milky: on }),
+      showLocked: (locked) => showRolling({ locked: [...locked] }),
+      showUndo: (any) => publish('undo', Boolean(any)),
       showMidi: (text) => control({ midi: text }),
       showLearn: (text) => control({ learn: text }),
       // The options have no place for the tempo; the desk shows it beside tap.
@@ -270,6 +274,7 @@ export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
     panel.refresh();
     panel.showSwitches({});
     panel.showWanted(null);
+    panel.showUndo(false);
     return panel;
   }
 

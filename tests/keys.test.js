@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { ARROWS_OWNED, FIELD, QUIET_KEYS, arrowsOwned, fieldOwns, keyAction } from '../src/control/keys.js';
+import { ARROWS_OWNED, FIELD, QUIET_KEYS, arrowsOwned, fieldOwns, keyAction, undoes } from '../src/control/keys.js';
 
 const plain = { takes: false, inspect: false };
 const k = (key, extra = {}) => keyAction({ key, code: '', shiftKey: false, ...extra }, plain);
@@ -72,4 +72,14 @@ test('the arrows belong to a list, a menu and a slider, in the single window and
     expect(source, file).toMatch(/arrowsOwned\(/);
     expect(source, file).not.toMatch(/'select, menu/);
   }
+});
+
+test('cmd or ctrl + Z takes back a change, and in a field is the field\'s', () => {
+  expect(undoes({ key: 'z', metaKey: true })).toBe(true);
+  expect(undoes({ key: 'Z', ctrlKey: true })).toBe(true);
+  expect(undoes({ key: 'z' })).toBe(false);
+  expect(undoes({ key: 'z', metaKey: true, shiftKey: true })).toBe(false);
+  expect(undoes({ key: 'z', metaKey: true, altKey: true })).toBe(false);
+  expect(undoes({ key: 'x', metaKey: true })).toBe(false);
+  expect(undoes({ key: 'z', metaKey: true, target: inside('textarea') })).toBe(false);
 });

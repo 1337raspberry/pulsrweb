@@ -1,4 +1,5 @@
 @import './ui/looks.css';
+@import './ui/parts.css';
 :root {
   --background: #000000; --text: #bbbbbb; --c1: #ffffff; --c2: #ffffff; --c3: #ffffff;
   --mono: "Berkeley Mono", "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;

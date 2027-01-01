@@ -8,6 +8,7 @@ import { SETTINGS, allowed, offered, shown } from '../settings.js';
 import { LOCKS } from '../roll.js';
 import { AUTO_EVERY, AUTO_MODES, AUTO_UNITS } from '../auto.js';
 import { targets } from '../control/targets.js';
+import { createPartButtons } from './part-buttons.js';
 import { bindSetting } from './rows.js';
 
 const FOLDERS = ['music reactivity', 'motion', 'shape', 'depth', 'camera', 'lens'];
@@ -18,7 +19,9 @@ const COLOURS = SETTINGS.find((s) => s.name === 'colours');
 const PRESET = SETTINGS.find((s) => s.name === 'preset');
 
 // `onPresets()` opens the pictures of the presets, and `onStepPreset(by)` steps through them.
-export function createPanel({ values, onChange, onPresets, onStepPreset, onPutBack, onResetView, onCopyLook, onWild, lookText, onPasteLook, bank, rolling: rolled, control }) {
+// `onRollPart(part)` rolls one part of the look (src/parts.js) and `onUndo()` takes back the last
+// change made here.
+export function createPanel({ values, onChange, onPresets, onStepPreset, onRollPart, onUndo, onPutBack, onResetView, onCopyLook, onWild, lookText, onPasteLook, bank, rolling: rolled, control }) {
   const container = document.createElement('div');
   container.id = 'controls';
   document.body.append(container);
@@ -103,9 +106,14 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onPutBa
     changing = name;
     try { onChange(name, value); } finally { changing = null; }
   }
-  const bind = (parent, s, index, only = null) => bindSetting(parent, model, s, {
-    index, only, onChange: changed, onPutBack, isRefreshing: () => refreshing, explain, pickable,
-  });
+  const partButtons = createPartButtons({ locked: rolled.locked, onRoll: onRollPart, onLock: rolled.onLock });
+  const bind = (parent, s, index, only = null) => {
+    const binding = bindSetting(parent, model, s, {
+      index, only, onChange: changed, onPutBack, isRefreshing: () => refreshing, explain, pickable,
+    });
+    partButtons.dress(binding.element, s.name, only?.length === 1);
+    return binding;
+  };
 
   function presetRow() {
     const row = pane.addButton({ label: PRESET.label, title: values.preset }).on('click', () => onPresets());
@@ -113,6 +121,7 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onPutBa
     row.element.classList.toggle('picked', picked === PRESET.name);
     row.element.addEventListener('pointerdown', () => pick(PRESET.name));
     explain(row.element, PRESET.help);
+    partButtons.dress(row.element, PRESET.name);
     return row;
   }
   // The look picked and still being made, `{ preset, slot }`, or null.
@@ -134,6 +143,7 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onPutBa
   const lookBindings = new Map(parts.map((s) => [s.name, bind(look, s, undefined, built.get(s.name))]));
   // How many of each thing are in the scene: only those it takes are offered.
   const objectsFolder = look.addFolder({ title: 'objects', expanded: false });
+  partButtons.dress(objectsFolder.element, 'objects');
   const objectBindings = new Map(SETTINGS.filter((x) => x.group === 'objects').map((s) => [s.name, bind(objectsFolder, s)]));
   // The flow's row under 'more', which the scene limits as it does the look's lists: where
   // it is, and the choices it was last built with.
@@ -165,6 +175,9 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onPutBa
     objectsFolder.hidden = !any;
   }
   showLimits();
+  const taking = pane.addButton({ title: 'undo', disabled: true }).on('click', () => onUndo());
+  taking.element.title = 'takes back the last change made here, one at a time. cmd or ctrl + Z';
+  const showUndo = (any) => { taking.disabled = !any; };
   // Not part of a look: how far the R key's roll of a random one goes, and whether it
   // keeps out of the scenes; whether the music sets off drops; and whether every look is folded.
   const rolling = { wild: false, flat: rolled.flat, chill: rolled.chill, milky: rolled.milky };
@@ -248,9 +261,20 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onPutBa
   // ---- what a random look leaves alone, and looks that change by themselves ----
   const rollFolder = pane.addFolder({ title: 'random + auto', expanded: false });
   const keeping = Object.fromEntries(Object.keys(LOCKS).map((name) => [name, rolled.locked.includes(name)]));
+  const keepRows = [];
   for (const name of Object.keys(LOCKS)) {
-    const lock = rollFolder.addBinding(keeping, name, { label: `keep ${name}` }).on('change', (event) => rolled.onLock(name, event.value));
+    const lock = rollFolder.addBinding(keeping, name, { label: `keep ${name}` }).on('change', (event) => { if (!refreshing) rolled.onLock(name, event.value); });
     explain(lock.element, `a random look leaves the ${name} as ${name.endsWith('s') ? 'they are' : 'it is'}`);
+    keepRows.push(lock);
+  }
+  // What is locked, here and on the rows of the look.
+  function showLocked(locked) {
+    const was = refreshing;
+    refreshing = true;
+    for (const name of Object.keys(keeping)) keeping[name] = locked.includes(name);
+    for (const row of keepRows) row.refresh();
+    partButtons.show(locked);
+    refreshing = was;
   }
   const auto = { ...rolled.auto };
   const list = (choices) => choices.map((c) => ({ text: c, value: c }));
@@ -401,5 +425,5 @@ export function createPanel({ values, onChange, onPresets, onStepPreset, onPutBa
   };
 
   hide();
-  return { show, hide, toggle, refresh, step, pickPresets, showWanted, showBank, showAuto, showMilky, showMidi, showLearn, showSwitches };
+  return { show, hide, toggle, refresh, step, pickPresets, showWanted, showBank, showAuto, showMilky, showLocked, showUndo, showMidi, showLearn, showSwitches };
 }

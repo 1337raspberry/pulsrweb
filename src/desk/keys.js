@@ -3,7 +3,7 @@
 // what opens or shows something acts in the desk. Clear screen and full screen belong to
 // the single window and do nothing here. Keys pressed while the projector has focus are
 // passed on to the desk and go through `deskKeydown` too.
-import { arrowsOwned, fieldOwns, keyAction } from '../control/keys.js';
+import { arrowsOwned, fieldOwns, keyAction, undoes } from '../control/keys.js';
 
 // The desk records no takes and has no sheet view, so those keys mean nothing here. It is
 // output mode, so shift+O goes back from it.
@@ -75,7 +75,11 @@ export function deskKey(action, desk) {
 // the desk has open, and `seekBy(seconds)`, which moves through a file. Returns whether the
 // key was the desk's, so that the caller can stop its default.
 export function deskKeydown(press, desk) {
-  // Shortcuts with a modifier are the app's and the system's.
+  if (undoes(press)) {
+    desk.send('undo');
+    return true;
+  }
+  // Any other shortcut with a modifier is the app's or the system's.
   if (press.metaKey || press.ctrlKey || press.altKey) return false;
   // A key held down acts once.
   if (press.repeat) return false;

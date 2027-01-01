@@ -6,6 +6,7 @@
 // to do with a show, so its settings are left out.
 import { Pane } from 'tweakpane';
 import { SETTINGS, offered, shown } from '../settings.js';
+import { createPartButtons } from '../ui/part-buttons.js';
 import { bindSetting } from '../ui/rows.js';
 
 // How long the copy button shows what happened, in ms.
@@ -51,9 +52,12 @@ export function createSettings({ link, onPresets }) {
   let built = null;
   return {
     render(state, changed) {
-      if (!state.values || !(changed.has('values') || changed.has('wanted'))) return;
+      if (!state.values) return;
+      const first = !built;
       built ??= build(link, state.values, onPresets);
-      built.refresh(state.values, state.wanted?.preset);
+      if (first || changed.has('rolling')) built.showLocked(state.rolling?.locked ?? []);
+      if (first || changed.has('undo')) built.showUndo(state.undo);
+      if (first || changed.has('values') || changed.has('wanted')) built.refresh(state.values, state.wanted?.preset);
     },
   };
 }
@@ -78,24 +82,32 @@ function build(link, values, onPresets) {
     if (!select) return;
     for (const n of headings) select.options[n].disabled = true;
   }
-  const bind = (parent, s, index, only = null) => bindSetting(parent, model, s, {
-    index,
-    only,
-    onChange: (name, value) => link.send('set', name, value),
-    onPutBack: (name) => link.send('putBack', name),
-    isRefreshing: () => refreshing,
-    explain,
-    pickable,
-  });
+  const partButtons = createPartButtons({ onRoll: (part) => link.send('rollPart', part), onLock: (name, on) => link.send('lock', name, on) });
+  function bind(parent, s, index, only = null) {
+    const binding = bindSetting(parent, model, s, {
+      index,
+      only,
+      onChange: (name, value) => link.send('set', name, value),
+      onPutBack: (name) => link.send('putBack', name),
+      isRefreshing: () => refreshing,
+      explain,
+      pickable,
+    });
+    partButtons.dress(binding.element, s.name, only?.length === 1);
+    return binding;
+  }
 
   const panes = Object.fromEntries(Object.entries(PANE_IN).map(([column, id]) => [column, new Pane({ container: document.getElementById(id) })]));
   const look = copyAndPaste(panes.look, link);
+  const taking = panes.look.addButton({ title: 'undo', disabled: true }).on('click', () => link.send('undo'));
+  taking.element.title = 'takes back the last change made here, one at a time. cmd or ctrl + Z';
 
   // The preset's row is a button with its name on it, which opens the pictures of them all.
   function presetRow(parent) {
     const s = SETTING.get('preset');
     const row = parent.addButton({ label: s.label, title: model.preset }).on('click', () => onPresets());
     explain(row.element, s.help);
+    partButtons.dress(row.element, 'preset');
     return row;
   }
 
@@ -106,6 +118,7 @@ function build(link, values, onPresets) {
     for (const { title, names } of sections) {
       const parent = title ? panes[column].addFolder({ title, expanded: true }) : panes[column];
       if (title) folders.set(title, parent);
+      if (title === 'objects') partButtons.dress(parent.element, 'objects');
       for (const name of names) rows.set(name, { parent, binding: name === 'preset' ? presetRow(parent) : bind(parent, SETTING.get(name), undefined, offered(model, name)) });
     }
   }
@@ -159,7 +172,11 @@ function build(link, values, onPresets) {
     look.show();
   }
 
-  return { refresh };
+  return {
+    refresh,
+    showLocked: (locked) => partButtons.show(locked),
+    showUndo: (any) => { taking.disabled = !any; },
+  };
 }
 
 // Copy look and paste look, at the top of the look column's pane. The look as text is the

@@ -57,6 +57,11 @@ export function keyAction({ key, code, shiftKey }, { takes = false, inspect = fa
   return (shiftKey && pair[1]) || pair[0];
 }
 
+// True for cmd or ctrl + Z, which takes back a change made by hand. In a field it is the field's own.
+export function undoes({ key, metaKey, ctrlKey, altKey, shiftKey, target }) {
+  return Boolean(metaKey || ctrlKey) && !altKey && !shiftKey && String(key).toLowerCase() === 'z' && !fieldOwns(target);
+}
+
 // True when the key belongs to the element it was typed in.
 export function fieldOwns(target) {
   return Boolean(target?.closest?.(FIELD));

@@ -57,6 +57,8 @@ export const ACTIONS_IN = {
   tapOff: args(),
   switch: args(text, flag),
   putBack: args(text),
+  undo: args(),
+  rollPart: args(text),
   diagnostics: args(),
 };
 

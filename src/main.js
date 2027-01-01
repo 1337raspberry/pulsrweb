@@ -15,6 +15,8 @@ import { createRidgeMesh, WIDTH as ROW_WIDTH } from './scene/ridge-mesh.js';
 import { LAYOUTS, OBJECTS, PRESET_COLOURS, SETTINGS, allowed, decode, defaults, encode, fitted, inUse, nowCalled, offered, readLook, resettled, writeLook } from './settings.js';
 import { findPalette, findGradient } from './palettes.js';
 import { deal } from './milky.js';
+import { basedOn, rollPart } from './parts.js';
+import { createUndo } from './undo.js';
 import { LOCKS, ROLLED, ROLLED_WILD, anyPreset, lockedNames, roll, rollView } from './roll.js';
 import { createBank, readBank, writeBank } from './bank.js';
 import { createPrefs } from './prefs.js';
@@ -24,7 +26,7 @@ import { createTaps } from './tempo.js';
 import { readTarget, targets, valueAt } from './control/targets.js';
 import { createMapping, createMidi, createPresses, keyOf } from './control/midi.js';
 import { routeOsc } from './control/osc-route.js';
-import { QUIET_KEYS, arrowsOwned, fieldOwns, keyAction } from './control/keys.js';
+import { QUIET_KEYS, arrowsOwned, fieldOwns, keyAction, undoes } from './control/keys.js';
 import { createWaiting } from './control/waiting.js';
 import { listedAs } from './looks/manifest.js';
 import { entryOf, fetchEntries, fetchRest, fetched } from './looks/entries.js';
@@ -748,11 +750,38 @@ const EVERYTHING = new Set(SETTINGS.map((s) => s.name));
 const brought = {};
 function keepBrought() {
   Object.assign(brought, values);
+  undo.put();
+  showUndo();
 }
 
 // Puts a setting back as the look brought it.
 function putBack(name) {
-  if (name in brought && values[name] !== brought[name]) set(name, brought[name]);
+  if (name in brought && values[name] !== brought[name]) changeByHand({ [name]: brought[name] });
+}
+
+// The changes made in the options since the look came on, to be taken back one at a time.
+const undo = createUndo();
+const showUndo = () => panel?.showUndo(undo.any);
+
+// Changes settings by hand in the options or the desk, as one change that can be taken back. A
+// preset is a whole look, which Shift+R goes back from.
+function changeByHand(changes) {
+  const before = { ...values };
+  for (const [name, value] of Object.entries(changes)) setByHand(name, value);
+  if ('preset' in changes) return;
+  const [only, ...rest] = Object.keys(changes);
+  undo.note(before, values, performance.now(), rest.length === 0 && SETTING.get(only)?.kind === 'number' ? only : null);
+  showUndo();
+}
+
+// Takes back the newest of those changes. Gives whether there was one.
+function takeBack() {
+  const was = undo.take();
+  if (!was) return false;
+  // In the order the settings are in, as a scene limits what comes after it.
+  for (const { name } of SETTINGS) if (Object.hasOwn(was, name)) setByHand(name, was[name]);
+  showUndo();
+  return true;
 }
 
 // The one way a setting changes: from the panel, a key or the link. A change of preset
@@ -1452,7 +1481,7 @@ function applyPalette() {
 // The palette after the one in use, in the order the list has them.
 function nextPalette() {
   const { choices } = SETTING.get('palette');
-  setByHand('palette', choices[(choices.indexOf(findPalette(values.palette).name) + 1) % choices.length]);
+  changeByHand({ palette: choices[(choices.indexOf(findPalette(values.palette).name) + 1) % choices.length] });
 }
 
 // The preset `by` places along the list from the one in use, or from the one still being
@@ -1466,7 +1495,7 @@ function stepPreset(by, put = pick) {
 function nextColours() {
   const gradients = findPalette(values.palette).gradients;
   const i = gradients.indexOf(findGradient(findPalette(values.palette), values.colours));
-  set('colours', gradients[(i + 1) % gradients.length].name);
+  changeByHand({ colours: gradients[(i + 1) % gradients.length].name });
 }
 
 // Every setting and the camera's view as they stood before each roll, the newest last,
@@ -1540,6 +1569,7 @@ function setLock(name, on) {
   if (!Object.hasOwn(LOCKS, name)) return;
   locked = on ? [...new Set([...locked, name])] : locked.filter((other) => other !== name);
   prefs.set('locked', locked);
+  panel?.showLocked(locked);
   // A look made ahead was rolled without this.
   dropAhead();
 }
@@ -1547,7 +1577,7 @@ function setLock(name, on) {
 // Keeps the look and the view as they are now, for Shift+R to go back to.
 function remember() {
   dropWanted();
-  passed.push({ values: { ...values }, over: laidOver, view: stage.getView() });
+  passed.push({ values: { ...values }, over: laidOver, view: stage.getView(), undo: undo.all() });
   if (passed.length > MOST_PASSED) passed.shift();
 }
 
@@ -1599,9 +1629,31 @@ function unrollLook() {
   // In milky mode it has the fold it had, if it had one.
   layOver(milky && before.over.length > 0 ? before.over : nextOver(values));
   keepBrought();
+  undo.put(before.undo);
+  showUndo();
   stage.setView(before.view);
   // The look gone back to has a whole turn before a look that changes by itself replaces it.
   autoTimer.reset();
+}
+
+// Puts `preset` under what is locked, in place of the whole look. With nothing locked but what
+// it stands in, which is its own, it is picked as any preset is.
+function putUnder(preset) {
+  if (!locked.some((name) => name !== 'scene' && name !== 'shape')) {
+    pick({ preset });
+    return;
+  }
+  const next = basedOn(preset, values, locked);
+  remember();
+  openLook(readLook(writeLook(next, null)), STICKY, rolledOver(next));
+  autoTimer.reset();
+}
+
+// One part of the look at random (a name from PARTS), the rest left as it is.
+function rollOne(name) {
+  const next = rollPart(name, values, { flat });
+  if (next.preset) putUnder(next.preset);
+  else if (Object.keys(next).length > 0) changeByHand(next);
 }
 
 function togglePause() {
@@ -2257,16 +2309,18 @@ function nudge(name) {
 }
 
 // Sets `name` to `value` as it arrived from outside, if it is a value the setting can take.
-function setTo(name, value) {
+// `change` is told of it as the settings to change, where it can be taken back.
+function setTo(name, value, change = null) {
+  const put = (to) => (change ? change({ [name]: to }) : setByHand(name, to));
   const s = SETTING.get(name);
   if (!s) return;
   value = nowCalled(name, value);
   if (s.kind === 'number') {
-    if (typeof value === 'number' && Number.isFinite(value)) setByHand(name, Math.min(s.max, Math.max(s.min, value)));
+    if (typeof value === 'number' && Number.isFinite(value)) put(Math.min(s.max, Math.max(s.min, value)));
   } else if (s.kind === 'boolean') {
-    setByHand(name, value === true || value === 'true' || (typeof value === 'number' && value >= 0.5));
+    put(value === true || value === 'true' || (typeof value === 'number' && value >= 0.5));
   } else if ((s.choices ?? s.choicesFor(values.palette)).includes(value)) {
-    setByHand(name, value);
+    put(value);
   }
 }
 
@@ -2602,7 +2656,7 @@ function linkDesk(opening) {
     log,
     hello: () => publisher.whole(),
     // Settings move once a frame, to the newest value sent, as messages from the network do.
-    set: (name, value) => waiting.put(`set:${name}`, () => setTo(name, value)),
+    set: (name, value) => waiting.put(`set:${name}`, () => setTo(name, value, changeByHand)),
     // A setting named as a target is pressed, as a controller's pad presses it.
     run: (target) => {
       const to = readTarget(target);
@@ -2783,7 +2837,7 @@ function start() {
   stage.controls.enabled = onStage();
   applyPalette();
   panel = makePanel({
-    values, onChange: setByHand, onPresets: toggleLooks, onStepPreset: stepPreset, onPutBack: putBack, onResetView: () => toFront(), onCopyLook: copyLook, onWild: (on) => { wild = on; dropAhead(); },
+    values, onChange: (name, value) => changeByHand({ [name]: value }), onChanges: changeByHand, onUndo: takeBack, onRollPart: rollOne, onPreset: putUnder, onPresets: toggleLooks, onStepPreset: stepPreset, onPutBack: putBack, onResetView: () => toFront(), onCopyLook: copyLook, onWild: (on) => { wild = on; dropAhead(); },
     lookText, onPasteLook: pasteLook,
     bank: { onLoad: (n) => pick({ slot: n }), onSave: saveSlot, onNew: saveNew, onRemove: removeSlot, onRename: renameSlot, onExport: exportBank, onImport: importBank },
     rolling: { locked, onLock: setLock, flat, onFlat: setFlat, chill, onChill: setChill, milky, onMilky: setMilky, auto, onAuto: setAuto },
@@ -2917,6 +2971,11 @@ function listenForKeys() {
     step: (direction) => panel?.step(direction),
   };
   window.addEventListener('keydown', (event) => {
+    if (undoes(event)) {
+      event.preventDefault();
+      takeBack();
+      return;
+    }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const key = event.key.toLowerCase();
     // Up and down step through whichever of the options' lists was last picked: the

@@ -273,6 +273,10 @@ test('the desk\'s keys: lists keep their arrows, and a key from elsewhere goes t
   expect(deskKeydown({ key: '!', code: 'Digit1', shiftKey: true }, desk)).toBe(true);
   expect(desk.sent).toEqual([['run', 'do:roll'], ['run', 'do:back'], ['save', 1]]);
   desk.sent.length = 0;
+  expect(deskKeydown({ key: 'z', code: 'KeyZ', metaKey: true }, desk)).toBe(true);
+  expect(deskKeydown({ key: 'z', code: 'KeyZ', ctrlKey: true, target: typedIn('[contenteditable]') }, desk)).toBe(false);
+  expect(desk.sent).toEqual([['undo']]);
+  desk.sent.length = 0;
   // Shift+O goes back to the single window, and O alone opens files.
   expect(deskKeydown({ key: 'O', code: 'KeyO', shiftKey: true }, desk)).toBe(true);
   expect(deskKeydown({ key: 'o', code: 'KeyO' }, desk)).toBe(true);

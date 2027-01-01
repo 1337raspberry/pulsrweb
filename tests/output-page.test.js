@@ -79,7 +79,7 @@ function panelArgs(calls = []) {
   const note = (name) => (...args) => { calls.push([name, ...args]); return `${name} done`; };
   return {
     values: { gain: 1, palette: 'mono' },
-    onChange: note('change'), onPutBack: note('putBack'), onResetView: note('resetView'), onCopyLook: note('copyLook'),
+    onChange: note('change'), onPutBack: note('putBack'), onUndo: note('undo'), onRollPart: note('rollPart'), onResetView: note('resetView'), onCopyLook: note('copyLook'),
     onWild: note('wild'), lookText: () => 'look', onPasteLook: note('pasteLook'),
     bank: { onLoad: note('load'), onSave: note('save'), onNew: note('new'), onRemove: note('remove'), onRename: note('rename'), onExport: note('export'), onImport: note('import') },
     rolling: { locked: ['scene'], onLock: note('lock'), flat: false, onFlat: note('flat'), chill: false, onChill: note('chill'), milky: false, onMilky: note('milky'), auto: { mode: 'off', every: 20, unit: 'seconds' }, onAuto: note('auto') },
@@ -177,6 +177,16 @@ test('the remote controls publish what the real ones would show', () => {
   expect(calls).toContainEqual(['wild', true]);
   expect(calls).toContainEqual(['chill', true]);
   expect(calls).toContainEqual(['milky', true]);
+  panel.kept.undo();
+  panel.kept.rollPart('line');
+  expect(calls).toContainEqual(['undo']);
+  expect(calls).toContainEqual(['rollPart', 'line']);
+  // Whether there is a change to take back, and what is locked, as the page has them.
+  expect(publisher.state.undo).toBe(false);
+  panel.showUndo(true);
+  expect(publisher.state.undo).toBe(true);
+  panel.showLocked(['line']);
+  expect(publisher.state.rolling.locked).toEqual(['line']);
   // Milky mode can be turned on from a controller too, so it is the page that says it is on.
   expect(publisher.state.rolling.milky).toBe(false);
   panel.showMilky(true);
