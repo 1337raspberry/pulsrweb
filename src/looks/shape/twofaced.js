@@ -10,8 +10,10 @@ import { FLAT, createEars, createPage, sheetOf } from '../print/print.js';
 import { letter, measure } from '../print/lettering.js';
 
 const PLEATS = 24;
-// The quiet word and the loud one. Of one length, so that a half-turned line is still a word.
-const PAIRS = [['LOSS', 'SCRY'], ['FEAR', 'GONE'], ['HIDE', 'TEAR'], ['COLD', 'RIOT']];
+// The quiet word and the loud one. Of one length, so that a half-turned line is still a word. The
+// pleats turn one by one, so the last letters of either may stand alone: they must not spell
+// anything unmeant.
+const PAIRS = [['FEAR', 'GONE'], ['HIDE', 'TEAR'], ['COLD', 'RIOT']];
 // The strips across the page, in heights: the small print along the foot and the ruler between
 // the two lines. What is left is shared by the lines, the upper having this much of it.
 const FOOT = 0.05;
