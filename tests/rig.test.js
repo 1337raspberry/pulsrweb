@@ -27,12 +27,12 @@ function fakeControls() {
 }
 
 // A rig on a picture whose shape can be changed, live in `layout`, moved on frame by frame. On a
-// `page` an upright picture is framed for its shape.
+// `page` a picture taller than layouts are made for is framed for its shape.
 async function rigOn(layout, { drift = false, controls = null, page = false } = {}) {
   const { createRig } = await import('../src/scene/rig.js');
   const picture = { width: 1280, height: 800 };
   const camera = new PerspectiveCamera(30, picture.width / picture.height, 1, 1000);
-  const rig = createRig(camera, { controls, shape: () => ({ ...picture, fixed: null, standing: page && picture.height > picture.width ? { ...picture } : null, tall: 1 }) });
+  const rig = createRig(camera, { controls, shape: () => ({ ...picture, fixed: null, page: page ? { ...picture } : null, tall: 1 }) });
   let now = performance.now();
   const frames = (n) => {
     for (let i = 0; i < n; i++) {
@@ -137,7 +137,7 @@ describe('a camera in a picture that changes shape', () => {
     expect(rig.turn()).toBe(false);
   });
 
-  test('on an upright page an open layout is stood back from, unless it stays, and a wide page has it as it was', async () => {
+  test('on a page taller than 16:10 an open layout is stood back from, unless it stays, and a wide one has it as it was', async () => {
     for (const [layout, times] of [[OPEN, (1.6 / 0.5) ** 0.7], [{ ...OPEN, stays: true }, 1], [{ ...OPEN, upright: { framing: 12.7 } }, 0.5625 / 0.5]]) {
       const { rig, frames, reshape, seen } = await rigOn(layout, { page: true });
       const wide = seen().distance;
@@ -145,11 +145,35 @@ describe('a camera in a picture that changes shape', () => {
       rig.refit();
       frames(120);
       expect(seen().distance / wide).toBeCloseTo(times, 2);
+      // Nearer square, but not upright.
       reshape(1000, 800);
+      rig.refit();
+      frames(120);
+      expect(seen().distance / wide).toBeCloseTo(layout.stays ? 1 : (1.6 / 1.25) ** 0.7, 2);
+      reshape(1920, 1000);
       rig.refit();
       frames(120);
       expect(seen().distance).toBeCloseTo(wide, 4);
     }
+  });
+
+  test('the camera comes along as a page changes shape, unless it was moved by hand', async () => {
+    const controls = fakeControls();
+    const { rig, frames, reshape, seen } = await rigOn(OPEN, { page: true, controls });
+    const wide = seen().distance;
+    const squarer = () => {
+      reshape(1000, 800);
+      rig.follow();
+      frames(120);
+      return seen().distance / wide;
+    };
+    expect(squarer()).toBeCloseTo((1.6 / 1.25) ** 0.7, 2);
+    reshape(1280, 800);
+    rig.follow();
+    frames(120);
+    expect(seen().distance).toBeCloseTo(wide, 4);
+    controls.drag();
+    expect(squarer()).toBeCloseTo(1, 4);
   });
 
   // Started afresh, the drift eases in from nothing over seconds, and its sway from side to

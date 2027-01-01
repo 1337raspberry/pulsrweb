@@ -62,12 +62,12 @@ const UPRIGHT_FOR = 9 / 16;
 // Places `camera`, a PerspectiveCamera. `controls`, if given, are OrbitControls on it, which
 // the rig sets up and hands the camera to between its own moves. `shape()` says what the
 // camera draws for: `{ width, height }`, its size in CSS pixels, `fixed`, a size it is drawn
-// at whatever the page's ({ width, height } in pixels) or null, `standing`, the page's size
-// where it follows that and is upright, or null, and `tall`, how much taller than it was
+// at whatever the page's ({ width, height } in pixels) or null, `page`, the page's size where
+// there is one to follow, or null, and `tall`, how much taller than it was
 // drawn a shape that fills it is made (1 where it is not). Without `shape` the
 // picture is taken to be the camera's aspect, at no fixed size.
 export function createRig(camera, { controls = null, shape = null } = {}) {
-  const shaped = shape ?? (() => ({ width: NOMINAL_HEIGHT * camera.aspect, height: NOMINAL_HEIGHT, fixed: null, standing: null, tall: 1 }));
+  const shaped = shape ?? (() => ({ width: NOMINAL_HEIGHT * camera.aspect, height: NOMINAL_HEIGHT, fixed: null, page: null, tall: 1 }));
   camera.fov = COVER_FOV;
   camera.updateProjectionMatrix();
 
@@ -154,12 +154,12 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
 
   // The front pose: on the sleeve, framed so a row is as wide on screen as the poster.
   function home() {
-    const { width, height, fixed, standing, tall } = shaped();
+    const { width, height, fixed, page, tall } = shaped();
     if (!sleeve) {
       // On a page, what fills a tall picture as it is stays where it is.
-      const taller = fixed ?? (laid?.stays ? null : standing);
+      const taller = fixed ?? (laid?.stays ? null : page);
       // A page may be narrower than an upright view was made for.
-      const narrower = !fixed && standing ? Math.max(1, (UPRIGHT_FOR * height) / width) : 1;
+      const narrower = !fixed && page ? Math.max(1, (UPRIGHT_FOR * height) / width) : 1;
       // A shape that fills the picture grows with it; any other is stood back from.
       return { ...front, framing: openFraming * (fits ? tall : upright ? narrower : tallBy(taller)) };
     }
@@ -257,7 +257,7 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
   // drawn from, as a share of its own distance, and how much higher and further to the right both
   // it and what it looks at are, in world units; `upright` is the front view for a picture taller
   // than it is wide, whichever of `azimuth`, `framing`, `target` and `knock` are others there;
-  // `stays` leaves the camera where it is on an upright page, for what fills a tall picture as it is;
+  // `stays` leaves the camera where it is on a page taller than the layout was made for, for what fills a tall picture as it is;
   // `reach` is how far past the target, in world units, it is seen; `sway` is how the camera drifts about it, where that is not as elsewhere (`driftPose`).
   function setLayout(layout) {
     upright = Boolean(layout.upright) && standsUp();
@@ -321,6 +321,13 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
   function refit() {
     if (laid) setLayout(laid);
     if (!covering) resetView();
+  }
+
+  // Brings the camera along as the page changes shape without turning. One sent away from the
+  // front view stays where it was sent, but for a shape that fills the picture, which is only
+  // right through the lens for its own shape.
+  function follow() {
+    if (fits || !away) refit();
   }
 
   // Fits the camera to a picture that has changed shape, as a panel's does when it moves,
@@ -520,6 +527,6 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
 
   return {
     camera, controls, target, lead,
-    setLayout, turn, refit, reshape, setFov, showCover, goLive, setDrift, isDrifting, setLead, setKnock, timesBack, setBack, getView, setView, roam, resetView, place, release,
+    setLayout, turn, refit, follow, reshape, setFov, showCover, goLive, setDrift, isDrifting, setLead, setKnock, timesBack, setBack, getView, setView, roam, resetView, place, release,
   };
 }
