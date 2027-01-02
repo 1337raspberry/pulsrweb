@@ -18,6 +18,15 @@
         <category android:name="android.intent.category.LAUNCHER" />
         <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
       </intent-filter>
+      <!-- A look someone shared. The phone asks the site's .well-known/assetlinks.json whether the link is this app's. -->
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="https" />
+        <data android:host="pulsrviz.app" />
+        <data android:path="/look" />
+      </intent-filter>
     </activity>
   </application>
 </manifest>

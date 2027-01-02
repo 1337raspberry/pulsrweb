@@ -29,8 +29,8 @@ enum class Fineness(val share: Float) { FULL(1f), MEDIUM(0.75f), LOW(0.5f) }
 /** A look made here and kept, as the text a link carries it in. */
 data class Mine(val id: String, val text: String, val name: String)
 
-/** A link to a look, which opens it on the site and can be pasted into any pulsr. */
-fun linkTo(text: String) = "https://pulsrviz.app/#$text"
+/** A link to a look: it opens in the app where there is one, on the site elsewhere, and can be pasted into any pulsr. */
+fun linkTo(text: String) = "https://pulsrviz.app/look#$text"
 
 /** Looks kept by the first versions leave pulsr's opening preset unsaid, which another pulsr would take for its own. */
 private fun named(text: String) = if (text.split('&').any { it.startsWith("preset=") }) text else "preset=division&$text"

@@ -113,11 +113,22 @@ class Pulsr(private val activity: MainActivity) {
         val copied = activity.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(activity)
         show.paste(copied?.toString().orEmpty())
     }
+    private var linked = false
+    /** Puts on the look a link carries. Where no sound has been picked yet, that is asked over it. */
+    fun follow(link: String) {
+        if ('#' !in link) return
+        tweak(false)
+        sheet = null
+        linked = true
+        show.paste(link)
+    }
     private fun pasted(how: String) {
+        val fromLink = linked
+        linked = false
         if (how == "on") {
             choices.auto = false
             toPicture()
-        } else activity.say(if (how == "lacking") "that look uses something this app doesn’t have" else "that isn’t a pulsr look. copy one first")
+        } else activity.say(if (how == "lacking") "that look uses something this app doesn’t have" else if (fromLink) "there’s no look in that link" else "that isn’t a pulsr look. copy one first")
     }
 
     /** Keeps the look that is on, with a picture of it, and does `after`. */
@@ -281,7 +292,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
         pulsr = Pulsr(this)
         setContent { App(pulsr) }
+        // Not again when the app is brought back from the list of recent ones, which hands over the same link.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) followed(intent)
     }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        followed(intent)
+    }
+    private fun followed(intent: Intent) { intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString?.let(pulsr::follow) }
 
     fun withMicrophone(act: () -> Unit) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return act()

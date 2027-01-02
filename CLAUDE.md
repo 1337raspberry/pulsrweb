@@ -206,6 +206,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 
 - The page for an app on a phone (`vite.phone.config.js`) is the site's own, with its sound and its controls swapped for `src/phone/`, so whatever `main.js` newly asks of `capture` or of the controls needs a part in those two as well (a test holds to it for the sound).
 - A look written as text (`writeLook`) always names its preset, though a link leaves the site's opening one unsaid, because a phone app may open on another and would take it for its own; `src/phone/pasted.js` reads a link that leaves it unsaid as the site's.
+- A look shared from a phone is a link to `/look`, never to the front page, because Android can claim a link only by its path, and would otherwise take every link to the site into the app. `public/look.html` sends everyone else on to the site, and `public/.well-known/` names the apps whose links they are, so a deploy has to carry hidden files.
 - What the page tells an app and what an app may ask of it are listed at the head of `src/phone/controls.js` and in its `window.phone`: a name there stays as it is, because the apps are built apart from the page and look for it.
 
 ## The Android app

@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.pulsrviz.pulsr",
+      "sha256_cert_fingerprints": [
+        "7E:8C:95:76:AF:D7:1F:D6:7A:46:F7:27:E8:63:C3:F5:F5:AC:FE:E4:19:E3:65:CE:B8:0D:CB:00:B1:B7:C4:A0"
+      ]
+    }
+  }
+]

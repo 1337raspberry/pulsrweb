@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "FCBF4B7DC3.app.pulsrviz.pulsr"
+        ],
+        "components": [
+          {
+            "/": "/look"
+          }
+        ]
+      }
+    ]
+  }
+}

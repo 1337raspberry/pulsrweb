@@ -30,6 +30,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+          # .well-known/, by which a phone knows which links are the app's.
+          include-hidden-files: true
 
   deploy:
     needs: build

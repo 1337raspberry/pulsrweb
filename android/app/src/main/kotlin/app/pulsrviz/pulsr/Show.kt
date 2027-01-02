@@ -93,6 +93,7 @@ class Show(private val context: Activity) {
     private var good: Look? = null
     private var lookAt = 0L
     private var putBack: Look? = null
+    private var waiting: String? = null
     private val fallen = ArrayDeque<Long>()
 
     private val shelf = WebViewAssetLoader.Builder().setDomain(HOST).addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(context)).build()
@@ -179,6 +180,8 @@ class Show(private val context: Activity) {
                 onReady()
                 putBack?.let { say("put(${JSONObject.quote(it.text)})") }
                 putBack = null
+                waiting?.let(::paste)
+                waiting = null
             }
             "broken" -> broken = said.getString(part)
             "look" -> said.getJSONObject(part).let {
@@ -229,7 +232,10 @@ class Show(private val context: Activity) {
     fun stop() = say("stop()")
     fun pick(look: String) = say("pick(${JSONObject.quote(look)})")
     fun put(look: Mine) = say("put(${JSONObject.quote(look.text)})")
-    fun paste(text: String) = say("paste(${JSONObject.quote(text)})")
+    /** Puts on a look that came from somewhere else, once the page is up. How that went comes back as `onPasted`. */
+    fun paste(text: String) {
+        if (ready) say("paste(${JSONObject.quote(text)})") else waiting = text
+    }
     fun roll() = say("roll()")
     fun back() = say("back()")
     fun front() = say("front()")
