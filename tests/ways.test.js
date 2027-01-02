@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { APP_PAGE, appFor, deskFor, detect, named, setupOf, sourcesFor } from '../src/ways.js';
+import { APP_PAGE, appFor, deskFor, detect, named, setupOf, sourcesFor, startOf } from '../src/ways.js';
 
 const UA = {
   firefoxLinux: 'Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0',
@@ -14,6 +14,11 @@ const chromium = (brand, platform, mobile = false) => ({
   brands: [{ brand: 'Not)A;Brand', version: '8' }, { brand: 'Chromium', version: '158' }, ...(brand ? [{ brand, version: '158' }] : [])],
   platform,
   mobile,
+});
+
+test('what the start button starts first is a tab, in the app the computer\'s own sound, and else an input', () => {
+  const first = (name) => startOf(sourcesFor(named(name)));
+  expect(['chrome-macos', 'desktop-windows', 'desktop-macos', 'desktop-linux', 'firefox-windows', 'safari-ios'].map(first)).toEqual(['tab', 'system', 'system', 'system', 'mic', 'mic']);
 });
 
 test('the browser and system are told from what the browser says of itself', () => {

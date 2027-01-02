@@ -61,7 +61,7 @@ export function displaysFor(all, deskDisplayId) {
 }
 
 // `bridge` is the loaded binding, with `forwardSharedTexture` for the projector; `size` is
-// a listed output size; `url` is the page to show; `preload` the script it and the
+// an output size ({ name, width, height }); `url` is the page to show; `preload` the script it and the
 // projector run with, and `additionalArguments` what that script is told. `projectorUrl`
 // is the projector's page, `screen` and `powerSaveBlocker` Electron's, and
 // `onProjectorKey({ key, code, shiftKey })` is handed each key pressed on the projector.
@@ -334,9 +334,12 @@ export function createOutput({
       backgroundColor: '#000000',
       webPreferences: { preload, backgroundThrottling: false, additionalArguments },
     });
-    // A borderless window over the whole display rather than macOS's own full screen, which
-    // gives the window a space of its own and, where displays share their spaces, blanks
-    // every other display, the desk's among them.
+    // On Windows, the system's own full screen: a borderless window is made no larger than
+    // the room the taskbar leaves, and keeps edges it can be resized by and rounded corners.
+    // On a Mac, a borderless window over the whole display, because full screen there gives
+    // the window a space of its own and, where displays share their spaces, blanks every
+    // other display, the desk's among them.
+    if (process.platform === 'win32') shownWindow.setFullScreen(true);
     shownWindow.setAlwaysOnTop(true, PROJECTOR_LEVEL);
     const shown = {
       window: shownWindow,

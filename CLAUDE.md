@@ -172,6 +172,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - Windows has no app menu to quit from, so where output mode is offered off the Mac the menu gets a File menu (Exit).
 - Name the sender for the system with `senderName(process.platform)` in the app and `senderKind(navigator.userAgent)` in the desk.
 - The hidden output window is set to the output size after it is made (`createOutput`), because Windows makes no window larger than the screen's work area but lets one be set larger afterwards; left as made, every paint comes at the wrong size and is dropped.
+- The projector is real full screen on Windows and never `resizable: false` as well, because the two together make it larger than the screen; a borderless window there leaves the taskbar showing and can be resized by its edges. On a Mac it stays a borderless window.
 - The hidden output window is `frame: false, thickFrame: false`, because on Windows an offscreen window paints frame and resize border too, which add a few pixels that vary with display scaling; it was the only combination exact at 720p, 1080p and 4K.
 - `createOutput` corrects its own size (`resize`, `onSkip`, within `FIT_REACH` and at most `FIT_TRIES` times), because even frameless Windows can hand back a window a pixel or two larger than asked.
 - Electron's shared texture carries no lock and no fence on Windows (electron #52517); the frames the app is handed have never been seen torn, so torn reads in a fast-polling receiver are between Spout's sender and receiver, not in the app.

@@ -7,15 +7,10 @@ import { clock } from '../ui/transport.js';
 
 // The quietest level the meter shows, in dB below full scale; quieter reads as empty.
 const METER_FLOOR_DB = -48;
+// How long a source picked is shown while the page has not yet said it is on, in ms.
+const PICK_WAIT_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
-
-// The way in that the page's name for its sound (`sound.source`) belongs to, or null for none.
-export function routeOf(source) {
-  if (typeof source !== 'string') return null;
-  if (source.startsWith('computer audio')) return 'system';
-  return { microphone: 'mic', files: 'files', 'test signal': 'test' }[source] ?? null;
-}
 
 // A level (linear, 0 to 1) as the share of the meter lit, on a scale of decibels, so that
 // quiet sound still shows.
@@ -28,16 +23,25 @@ export function meterShare(level) {
 // `link` sends the desk's actions to the output page. Returns `{ render(state, changed) }`.
 export function createSound({ link }) {
   const picker = $('file-picker');
-  const sources = [...document.querySelectorAll('#sources [data-route]')];
+  const select = $('source-list');
   const seek = $('seek-bar');
 
-  for (const button of sources) {
-    button.addEventListener('click', () => {
-      const route = button.dataset.route;
-      if (route === 'files') picker.click();
-      else link.send('startSound', route, null);
-    });
-  }
+  // What the page last said is on, or that its start button would start; and a source picked
+  // here that it has not yet answered, with when it was picked.
+  let current = '';
+  let picked = null;
+  $('open-files').addEventListener('click', () => picker.click());
+  // A source starts as it is picked. Files have to be chosen first, so the list goes back to
+  // what is on until they play.
+  select.addEventListener('change', () => {
+    if (select.value === 'files') {
+      select.value = current;
+      picker.click();
+      return;
+    }
+    picked = { id: select.value, at: performance.now() };
+    link.send('chooseSound', select.value);
+  });
   // The chosen files' bytes are moved across to the output page, which plays them.
   picker.addEventListener('change', async () => {
     const files = [...picker.files];
@@ -47,7 +51,6 @@ export function createSound({ link }) {
     const { list, transfer } = await toTransfer(files);
     link.post('playFiles', [list], transfer);
   });
-  $('input-list').addEventListener('change', (event) => link.send('pickInput', event.target.value));
   $('start-stop').addEventListener('click', () => link.send('startOrStop'));
   $('file-back').addEventListener('click', () => link.send('previousFile'));
   $('file-next').addEventListener('click', () => link.send('nextFile'));
@@ -65,17 +68,20 @@ export function createSound({ link }) {
   });
   for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => (seeking = false));
 
-  function showInputs(inputs) {
-    const row = $('input-row');
-    row.hidden = !inputs?.list?.length;
-    if (row.hidden) return;
-    const select = $('input-list');
-    const wanted = inputs.list.map(({ id, label, loopback }) => `${id}\u0000${label}\u0000${loopback}`).join('\u0001');
+  // Fills the list only when it has changed, and moves it only when it is wrong, since either
+  // would disturb a list that is open.
+  function showSources(offered) {
+    if (!offered?.list?.length) return;
+    const wanted = JSON.stringify(offered.list);
     if (select.dataset.list !== wanted) {
       select.dataset.list = wanted;
-      select.replaceChildren(...inputs.list.map(({ id, label, loopback }) => new Option(loopback ? `${label} (this computer)` : label, id)));
+      select.replaceChildren(...offered.list.map(({ id, label }) => new Option(label, id)));
+      select.value = current;
     }
-    select.value = inputs.current ?? '';
+    current = offered.current ?? '';
+    if (picked && (picked.id === current || performance.now() - picked.at > PICK_WAIT_MS)) picked = null;
+    const shown = picked?.id ?? current;
+    if (select.value !== shown) select.value = shown;
   }
 
   function showProgress(progress) {
@@ -92,15 +98,13 @@ export function createSound({ link }) {
     render(state, changed) {
       if (!changed.has('sound') && !changed.has('view')) return;
       const sound = state.sound ?? {};
-      const on = state.view === 'live' ? routeOf(sound.source) : null;
-      for (const button of sources) button.setAttribute('aria-pressed', String(button.dataset.route === on));
       $('meter-level').style.width = `${(meterShare(sound.level) * 100).toFixed(1)}%`;
       $('start-stop').textContent = sound.status?.label || 'listen';
       // Files are bytes the desk handed over, so they do not come across a switch of mode.
       $('files-again').hidden = state.view !== 'waiting';
       $('file-back').hidden = !sound.files;
       $('file-next').hidden = !sound.files;
-      showInputs(sound.inputs);
+      showSources(sound.inputs);
       showProgress(sound.files ? sound.progress : null);
     },
   };

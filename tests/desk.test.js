@@ -3,8 +3,9 @@ import { expect, test, vi } from 'vitest';
 import { pictureBox, shareOnPicture, shareOf } from '../src/desk/letterbox.js';
 import { createDeskLink } from '../src/desk/link.js';
 import { tagText, standingText, FACTS_SILENT_MS } from '../src/desk/preview.js';
-import { routeOf, meterShare } from '../src/desk/sound.js';
-import { projectorNone, sizeLabel } from '../src/desk/output.js';
+import { meterShare } from '../src/desk/sound.js';
+import { routeOf } from '../src/audio/choices.js';
+import { projectorNone, sizeLabel, sizesToList } from '../src/desk/output.js';
 import { DESK_KEY, readDeskPrefs, writeDeskPrefs } from '../src/desk/prefs.js';
 import { PAD_PAGES, PADS_A_PAGE, padClick, padPage, padsOn } from '../src/desk/pads.js';
 import { SEEK_STEP_S, deskKey, deskKeydown } from '../src/desk/keys.js';
@@ -146,6 +147,19 @@ test('the sound column knows the source that is on from what the page calls it',
 
 test('the output column lists the five sizes, the portrait one last', () => {
   expect(OUTPUT_SIZES.map(sizeLabel)).toEqual(['1280×720', '1920×1080', '2560×1440', '3840×2160', '1080×1920 portrait']);
+});
+
+test('the sizes of the displays join the list, and one already on it is given the display\'s name', () => {
+  const size = (width, height, label) => ({ name: `${width}x${height}`, width, height, ...(label && { label }) });
+  const shown = (...given) => sizesToList(...given).map(({ name, text }) => [name, text]);
+  const listed = shown([], size(1920, 1080));
+  expect(listed).toHaveLength(5);
+  const list = shown([size(1280, 1024, 'CRT'), size(1920, 1080, 'Epson')], size(1920, 1080));
+  expect(list).toHaveLength(6);
+  expect(list[1]).toEqual(['1920x1080', '1920×1080 · Epson']);
+  expect(list[5]).toEqual(['1280x1024', '1280×1024 · CRT']);
+  // The size going out is listed even once its display has gone.
+  expect(shown([], size(1280, 1024)).at(-1)).toEqual(['1280x1024', '1280×1024']);
 });
 
 test('with no display but the desk\'s, the output column says the picture goes to Syphon only', () => {

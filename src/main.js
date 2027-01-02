@@ -3,9 +3,10 @@ import { PARAMS } from './ridge/params.js';
 import { FrameRing, MOST_HOLD_SEC } from './audio/frame-ring.js';
 import { createCapture } from './audio/capture.js';
 import { dropped, picked, title } from './audio/files.js';
+import { choiceOf, choicesOf, readChoice, routeOf } from './audio/choices.js';
 import { better, currentOf, isLoopback, plain } from './audio/inputs.js';
 import { createDemo } from './audio/demo-source.js';
-import { appFor, deskFor, detect, named, sourcesFor } from './ways.js';
+import { appFor, deskFor, detect, named, sourcesFor, startOf } from './ways.js';
 import { createControls } from './ui/controls.js';
 import { createStage } from './scene/stage.js';
 import { createPace } from './scene/pace.js';
@@ -86,7 +87,9 @@ const query = new URLSearchParams(location.search);
 const seenAs = named(query.get('as'));
 const where = seenAs ?? detect(navigator);
 const sources = sourcesFor(where, { displayMedia: !!seenAs || !!navigator.mediaDevices?.getDisplayMedia, inputs: !!seenAs || !!navigator.mediaDevices?.getUserMedia });
-const canShare = sources.some(({ name, ok }) => name === 'tab' && ok);
+// Whether everything there is to listen to is one list: the desktop app can start any of it at
+// once, where a browser has to ask the visitor to share something first.
+const ONE_LIST = where.desktop;
 // The desktop app's side of the page, where there is one: it listens on the network.
 const desktop = window.pulsrDesktop ?? null;
 // Whether this is the desktop app's hidden output page, whose picture goes to other software.
@@ -169,10 +172,11 @@ let chooseDue = false;
 // Which answer of the introduction's an input was opened for: 'app', 'mic' or 'line', and ''
 // where it was opened some other way.
 let heardFrom = '';
-// The input picked for a line in, by its id, for starting on it again.
+// The input picked for a line in, or in the desktop app the one last in use, by its id, for
+// starting on it again.
 let lineInput = null;
 // What the start button starts: the last kind of source that worked.
-let startRoute = canShare ? 'tab' : 'mic';
+let startRoute = startOf(sources);
 // Set while a start is waiting on the browser, so a second one cannot begin.
 let starting = false;
 // When sound was last heard, on the frame clock (ms).
@@ -263,7 +267,7 @@ const { status, intro, inputs, transport, diagnostics, list, looks, picker, page
       onStep: (step) => toStep(step),
     },
     status: { onToggle: () => startOrStop() },
-    inputs: { onPick: (input) => switchTo(input) },
+    inputs: { onPick: (input) => (ONE_LIST ? chooseSound(input.id) : switchTo(input)) },
     transport: { onSeek: (seconds) => capture.seek(seconds) },
     // Someone who came by a link to a look came for that, and is only asked where the music is.
     poster: { onPrompt: () => openIntro(linked ? { at: 'where' } : {}), ...(desktop?.outputOffered && { onDesk: () => switchMode('output') }) },
@@ -340,6 +344,7 @@ const onStage = () => onStageIn({ output: OUTPUT, view: page.view() });
 function toWaiting() {
   setView('waiting');
   status.show('Not listening', START[startRoute]);
+  showSounds();
 }
 
 // The output page has no cover: where the single window would go back to it, it stops.
@@ -391,6 +396,7 @@ function toLive(route) {
   showSourceKeys();
   onboarded = true;
   if (route in START) startRoute = route;
+  showSounds();
   // The output page's camera is up from the start, and begins to drift with the first sound.
   if (OUTPUT && !heardOnce && stage) stage.setDrift(values.drift);
   heardOnce = true;
@@ -445,6 +451,7 @@ function toStopped(notice = '') {
   const paused = startRoute === 'files' && capture.queued > 0;
   status.show(paused ? 'Paused' : 'Not listening', startRoute === 'files' && !paused ? 'open files' : START[startRoute]);
   showSourceKeys();
+  showSounds();
   if (notice) status.hint(notice);
 }
 
@@ -460,7 +467,7 @@ function showSourceKeys() {
   const live = page.view() === 'live';
   nextKey?.show(live && capture.kind === 'files' && capture.queued > 1);
   backKey?.show(live && capture.kind === 'files');
-  inputKey?.show(live && capture.kind === 'microphone');
+  inputKey?.show(ONE_LIST ? onStage() : live && capture.kind === 'microphone');
   page.flag('files', filesUp());
   showProgress();
 }
@@ -482,7 +489,7 @@ function startOrStop() {
   if (view === 'live') end();
   else if (view !== 'stopped' && view !== 'waiting') return;
   else if (startRoute === 'files' && capture.queued === 0) openPicker();
-  else begin(startRoute, startRoute === 'mic' && heardFrom === 'line' && lineInput ? lineInput : undefined);
+  else begin(startRoute, startRoute === 'mic' && (ONE_LIST || heardFrom === 'line') && lineInput ? lineInput : undefined);
 }
 
 // The looks, which everything else there is to set is in as well, open over the ridge on its own, and
@@ -529,7 +536,7 @@ async function begin(route, payload) {
     if (asked && route === 'mic' && heardFrom === 'line' && !payload && (await askWhichInput())) return;
     toLive(route);
     if (result.waiting) awaitClick();
-    if (route === 'mic') offerInputs().then(showInputs);
+    if (route === 'mic') offerInputs();
     return;
   }
   // Past the way in, a start that fails is explained in the status line.
@@ -633,9 +640,10 @@ function awaitClick() {
 
 // Once an input is in use the browser names the others. Where one of them is the
 // computer's own sound and a microphone was opened, it moves there, or says how to, unless
-// the visitor has said that a microphone or a line in is what they want.
+// the visitor has said that a microphone or a line in is what they want. In the desktop app
+// the computer's own sound is there to pick, so an input is only ever opened on purpose.
 async function offerInputs() {
-  if (heardFrom === 'mic' || heardFrom === 'line') return;
+  if (ONE_LIST || heardFrom === 'mic' || heardFrom === 'line') return;
   const list = await capture.inputs();
   if (capture.kind !== 'microphone' || isLoopback(capture.label)) return;
   const target = moved ? null : better(list, capture.label);
@@ -657,29 +665,56 @@ async function switchTo(input) {
   if (result.ok && heardFrom === 'line') lineInput = input.id;
   status.hint(result.ok ? '' : `“${input.label}” was not allowed, so nothing changed`);
   status.say(listening('mic'));
-  showInputs();
+  showSounds();
 }
 
-// On the output page the desk lists the inputs while one is in use, with the one in use
-// marked, and asks for another by its id.
-async function showInputs() {
-  if (!OUTPUT || capture.kind !== 'microphone') return;
+// Everything the desktop app can listen to, as { list, current } (see audio/choices.js), with
+// what is on, or what the start button would start, as the current one.
+async function soundsOnOffer() {
   const list = await capture.inputs();
-  if (capture.kind === 'microphone' && page.view() === 'live') inputs.open(list, currentOf(list, capture.inputId, capture.label)?.id);
+  if (capture.kind === 'microphone') lineInput = currentOf(list, capture.inputId, capture.label)?.id ?? null;
+  const route = (page.view() === 'live' && routeOf(capture.kind)) || startRoute;
+  // An input that has been taken out is not started again.
+  if (route === 'mic' && !list.some(({ id }) => id === lineInput)) lineInput = null;
+  const current = choiceOf(route, lineInput);
+  return { list: choicesOf(list, current, { test: OUTPUT }), current };
 }
 
-async function pickInput(id) {
-  if (capture.kind !== 'microphone') {
-    begin('mic', id);
+// Tells the desk what there is to listen to, and keeps which input is in use in either mode.
+async function showSounds() {
+  if (!ONE_LIST) return;
+  const { list, current } = await soundsOnOffer();
+  if (OUTPUT) inputs.open(list, current);
+}
+
+// Starts a source by its id in the list, or moves to it from another input.
+async function chooseSound(id) {
+  const asked = readChoice(id);
+  if (!asked || starting) return;
+  const { route, input } = asked;
+  if (route === 'files') {
+    openPicker();
     return;
   }
-  const input = (await capture.inputs()).find((other) => other.id === id);
-  if (input) await switchTo(input);
+  if (route === 'mic') {
+    const other = capture.kind === 'microphone' && (await capture.inputs()).find((offered) => offered.id === input);
+    if (other) await switchTo(other);
+    else begin('mic', input);
+    return;
+  }
+  // Picking what is already on leaves it playing.
+  if (page.view() !== 'live' || routeOf(capture.kind) !== route) begin(route);
 }
 
 async function chooseInput() {
   if (inputs.isOpen) {
     inputs.close();
+    return;
+  }
+  if (ONE_LIST) {
+    if (!onStage()) return;
+    const { list, current } = await soundsOnOffer();
+    if (onStage()) inputs.open(list, current);
     return;
   }
   if (page.view() !== 'live' || capture.kind !== 'microphone') return;
@@ -2626,7 +2661,9 @@ function showStats() {
       stats.quietSince = now;
     } else if (!status.hint() && now - stats.quietSince > SILENT_HINT_MS) {
       log('the capture has delivered only silence for 4 s');
-      status.hint('Nothing is coming through yet. Is it playing?');
+      status.hint(capture.kind.startsWith('computer audio') && where.system === 'windows'
+        ? 'Nothing is coming through yet. pulsr hears what plays on windows’ default output'
+        : 'Nothing is coming through yet. Is it playing?');
     }
   }
   stats.paints = 0;
@@ -2636,16 +2673,8 @@ function showStats() {
 
 // ---- the output page and its desk ----------------------------------------------------
 
-// The sounds the desk may start by name: this computer's own, an input (by its device id,
-// or whichever the system offers) and the test signal. Files come as files.
-const DESK_SOUNDS = new Set(['system', 'mic', 'test']);
 // How often, in ms, the output page tells the app its look and sound, when they have changed.
 const KEEP_LOOK_MS = 1000;
-
-function startSound(route, detail) {
-  if (!DESK_SOUNDS.has(route)) return;
-  begin(route, route === 'mic' && typeof detail === 'string' && detail ? detail : undefined);
-}
 
 // Wires the output page to the app and to its desk: the desk's actions, the output's size,
 // and the sound the page was opened to carry on with. `opening` is the view the camera
@@ -2668,7 +2697,7 @@ function linkDesk(opening) {
     copyLook: () => lookText(),
     exportBank: () => bankText(),
     importBank: (text) => takeBank(text),
-    startSound,
+    chooseSound,
     startOrStop,
     stop: () => end(),
     seek: (seconds) => {
@@ -2677,7 +2706,6 @@ function linkDesk(opening) {
     },
     nextFile: () => capture.nextFile(),
     previousFile: () => capture.previousFile(),
-    pickInput,
     playFiles: (files) => playFiles(picked(files)),
     pause: () => togglePause(),
     tap: () => tapTempo(),
@@ -2766,7 +2794,11 @@ window.addEventListener('hashchange', () => {
 });
 // Before the graphics are up, as the cover's type is shown at once.
 page.flag('sleeve', rigLayout(values).sleeve);
-if (OUTPUT) toWaiting();
+if (OUTPUT) {
+  toWaiting();
+  // An input plugged in or taken out changes the desk's list.
+  navigator.mediaDevices?.addEventListener?.('devicechange', showSounds);
+}
 else if (PLAYING) {
   // Opened from output mode: past the cover, on the sound that was playing there, or
   // stopped and ready where there was none to carry (files are picked again).
@@ -2898,7 +2930,7 @@ function start() {
   status.addKey('o', 'open files', openPicker);
   backKey = status.addKey('b', 'back', () => capture.previousFile());
   nextKey = status.addKey('n', 'next', () => capture.nextFile());
-  inputKey = status.addKey('i', 'input', chooseInput);
+  inputKey = status.addKey('i', ONE_LIST ? 'source' : 'input', chooseInput);
   showSourceKeys();
 
   // The output page gets no keys of its own: the desk takes them.

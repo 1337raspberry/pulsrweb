@@ -23,19 +23,14 @@
   <div id="sound-column" class="column">
     <section id="sound" aria-labelledby="sound-title">
       <h2 id="sound-title">sound</h2>
-      <div id="sources" class="row">
-        <button id="source-system" data-route="system" aria-pressed="false">this computer</button>
-        <button id="source-files" data-route="files" aria-pressed="false">open files</button>
-        <button id="source-mic" data-route="mic" aria-pressed="false">mic / line in</button>
-        <button id="source-test" data-route="test" aria-pressed="false">test signal</button>
-      </div>
-      <label id="input-row" class="row" hidden>input <select id="input-list"></select></label>
+      <label class="row" title="this computer’s sound is whatever plays on its default output">listen to <select id="source-list"><option value="system">this computer’s sound</option></select></label>
       <p id="files-again" class="aside" hidden>Files played before a switch of mode need picking again here.</p>
       <div id="meter" aria-hidden="true"><i id="meter-level"></i></div>
       <div class="row">
         <button id="file-back" hidden>◀◀ back</button>
         <button id="start-stop">listen</button>
         <button id="file-next" hidden>next ▶▶</button>
+        <button id="open-files">open files</button>
       </div>
       <div id="seek-row" hidden>
         <span id="seek-at">0:00</span>

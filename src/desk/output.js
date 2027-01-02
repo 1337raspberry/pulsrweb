@@ -12,6 +12,16 @@ const $ = (id) => document.getElementById(id);
 // A size as the list shows it, such as "1920×1080", with the tall one called portrait.
 export const sizeLabel = ({ width, height }) => `${width}×${height}${height > width ? ' portrait' : ''}`;
 
+// The sizes the list offers, each with its `text`: the usual ones, then those of the
+// displays connected (`displays`, each with the display's name as its `label`). A usual size
+// that a display has is given its name, and `current`, the size going out, is always there.
+export function sizesToList(displays, current) {
+  const sizes = new Map(OUTPUT_SIZES.map((size) => [size.name, size]));
+  for (const size of displays) sizes.set(size.name, size);
+  if (!sizes.has(current.name)) sizes.set(current.name, current);
+  return [...sizes.values()].map((size) => ({ name: size.name, text: size.label ? `${sizeLabel(size)} · ${size.label}` : sizeLabel(size) }));
+}
+
 // What the output section says under the projector's list, given the displays it may be
 // opened on (every one but the desk's): '' while there is one.
 export const projectorNone = (displays, sender) => (displays.length ? '' : `No other display, so the picture is going out to ${senderName(sender)} only.`);
@@ -26,7 +36,17 @@ export const ADAPTER_ASK = 'Restart pulsr to draw on another graphics adapter? T
 // `{ facts(facts) }`, to be handed each report on the output as it comes.
 export function createOutput({ desktop, sender }) {
   const select = $('output-size');
-  select.replaceChildren(...OUTPUT_SIZES.map((size) => new Option(sizeLabel(size), size.name)));
+  // What the list was last filled with, so that it is filled again only when that changes.
+  let filled = '';
+  function fill(displays, size) {
+    const sizes = sizesToList(displays, size);
+    const wanted = JSON.stringify(sizes);
+    if (wanted === filled) return;
+    filled = wanted;
+    const was = select.value;
+    select.replaceChildren(...sizes.map(({ name, text }) => new Option(text, name)));
+    select.value = was;
+  }
   let current = null;
   // Set while a size asked for has not been answered, so a report on the old size does not
   // pull the list back meanwhile.
@@ -106,6 +126,7 @@ export function createOutput({ desktop, sender }) {
     facts(facts) {
       if (!facts?.size) return;
       current = facts.size.name;
+      if (!asking) fill(facts.displaySizes ?? [], facts.size);
       if (!asking) select.value = current;
       $('output-name').textContent = `${sender} on · "${facts.name}" · ${FRAME_RATE} fps`;
       // The graphics adapters, with the one drawn on marked where there are two.

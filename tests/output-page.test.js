@@ -126,8 +126,9 @@ test('the remote controls publish what the real ones would show', () => {
   inputs.open([{ id: 'a', label: 'BlackHole 2ch', loopback: true, extra: 1 }], 'a');
   expect(publisher.state.sound.inputs).toEqual({ list: [{ id: 'a', label: 'BlackHole 2ch', loopback: true }], current: 'a' });
   expect(inputs.isOpen).toBe(false);
+  // The desk's list stays up whatever plays, so putting it away is not for the page to do.
   inputs.close();
-  expect(publisher.state.sound.inputs).toBeNull();
+  expect(publisher.state.sound.inputs.current).toBe('a');
 
   // The output page opens nothing of its own: the desk picks files and sends them.
   expect(() => picker.open()).not.toThrow();

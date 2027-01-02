@@ -10,7 +10,7 @@ import { MODE_FILE, offered, readMode, writeMode } from '../desktop/mode.js';
 import { listenOsc } from '../desktop/osc.js';
 import { displaysFor, FIT_MS, FIT_TRIES } from '../desktop/output.js';
 import { paintStep } from '../desktop/paint.js';
-import { DEFAULT_SIZE, OUTPUT_SIZES, sizeOf } from '../desktop/sizes.js';
+import { DEFAULT_SIZE, OUTPUT_SIZES, displaySizes, sizeOf } from '../desktop/sizes.js';
 
 // Electron's main-process modules, stood in for: enough for the app's main script to run
 // and for a test to see what it set up, with no window and no browser. `bridge` is how the
@@ -121,6 +121,9 @@ function electron(options = {}) {
     setSize(width, height) {
       this.asked.push([width, height]);
       this.bounds = { ...this.bounds, ...this.swollen(width, height) };
+    }
+    setFullScreen(on) {
+      this.full = on;
     }
     setAlwaysOnTop(flag, level) {
       this.onTop = flag ? level : null;
@@ -512,6 +515,33 @@ test('the output sizes are the five listed, 1920x1080 first chosen', () => {
   expect(sizeOf('nonsense').name).toBe('1920x1080');
   expect(sizeOf(undefined).name).toBe('1920x1080');
   expect(sizeOf('2560x1440')).toEqual({ name: '2560x1440', width: 2560, height: 1440 });
+});
+
+test('a size that is not listed is read from its name, within reason', () => {
+  expect(sizeOf('1280x1024')).toEqual({ name: '1280x1024', width: 1280, height: 1024 });
+  for (const text of ['0x0', '100x100', '99999x1080', '1280x', '1280x1024x3', ' 1280x1024', '01280x1024', 1280, null]) expect(sizeOf(text)).toBe(DEFAULT_SIZE);
+});
+
+test('the displays give their sizes in pixels, whatever their scale', () => {
+  const display = (label, width, height, scaleFactor = 1) => ({ label, bounds: { x: 0, y: 0, width, height }, scaleFactor });
+  expect(displaySizes([display('CRT', 1280, 1024), display('Built-in', 1728, 1117, 2)])).toEqual([
+    { name: '1280x1024', width: 1280, height: 1024, label: 'CRT' },
+    { name: '3456x2234', width: 3456, height: 2234, label: 'Built-in' },
+  ]);
+  // At these scales the size Windows gives is rounded, and the pixels are not a whole multiple of it.
+  expect(displaySizes([display('a', 1707, 960, 1.5), display('b', 1097, 617, 1.75), display('c', 2194, 1234, 1.75)]).map(({ name }) => name)).toEqual(['2560x1440', '1920x1080', '3840x2160']);
+  // Two alike are one size, under both names; a display with no name still gives its size.
+  expect(displaySizes([display('a', 1024, 768), display('b', 1024, 768), display('', 800, 600)]).map(({ name, label }) => [name, label])).toEqual([['1024x768', 'a, b'], ['800x600', 'display']]);
+});
+
+test('the picture goes out at a display\'s own size, which the desk is told of and the app keeps', async () => {
+  const crt = { id: 2, label: 'CRT', bounds: { x: 1728, y: 0, width: 1280, height: 1024 }, workArea: { x: 1728, y: 0, width: 1280, height: 1024 }, scaleFactor: 1 };
+  const seen = await start({ mode: 'output', platform: 'win32', displays: [BUILT_IN, crt] });
+  const [output, desk] = seen.windows;
+  expect(await seen.ipc['output:set'](from(desk, `${PAGE}desk.html`), { size: '1280x1024' })).toEqual({ ok: true });
+  expect(sentOn(desk, 'facts').at(-1).displaySizes).toContainEqual({ name: '1280x1024', width: 1280, height: 1024, label: 'CRT' });
+  expect([output.getBounds().width, output.getBounds().height, seen.senders.at(-1).height]).toEqual([1280, 1024, 1024]);
+  expect(readMode(seen.userData).size).toBe('1280x1024');
 });
 
 test('single mode never loads the binding', async () => {
@@ -1156,6 +1186,15 @@ test('the projector opens full screen on the display picked, and keeps the compu
   expect(projector.destroyed).toBe(true);
   expect(seen.blockers[0].stopped).toBe(true);
   expect(sentOn(desk, 'facts').at(-1).projector).toBe(null);
+});
+
+test('the projector is the system\'s own full screen on Windows, and never on a Mac', async () => {
+  // On a Mac that would blank the other displays where they share their spaces.
+  expect((await withProjector()).projector.full).toBeUndefined();
+  const seen = await start({ mode: 'output', platform: 'win32', displays: [BUILT_IN, BESIDE] });
+  expect(await seen.ipc['output:set'](from(seen.windows[1], `${PAGE}desk.html`), { projector: 2 })).toEqual({ ok: true });
+  expect(seen.windows.at(-1).options).toMatchObject(BESIDE.bounds);
+  expect(seen.windows.at(-1).full).toBe(true);
 });
 
 test('a restart opens the projector again, and a desk moved onto its display closes it', async () => {

@@ -1,6 +1,6 @@
-// The list of sound inputs above the status line: one button each, the one in use
-// marked, and those that carry the computer's own sound said to. `onPick(input)` gets
-// the input chosen.
+// The list of sound inputs above the status line, or in the desktop app of everything there
+// is to listen to: one button each, the one in use marked, and inputs that carry the
+// computer's own sound said to. `onPick(input)` gets the one chosen.
 const $ = (id) => document.getElementById(id);
 
 export function createInputs({ onPick }) {

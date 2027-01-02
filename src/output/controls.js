@@ -15,8 +15,8 @@
 // - `sound`: { status: { text, label } | null, hint, standing, files, progress, inputs,
 //   level, source }: what the status line says and what its stop or start button does next,
 //   its passing and standing lines, whether files are up and where the one that is up has
-//   got to ({ time, duration } in seconds, or null), the inputs on offer ({ list, current },
-//   or null), the loudest peak since the last stats and the kind of sound coming in;
+//   got to ({ time, duration } in seconds, or null), what there is to listen to ({ list, current },
+//   or null before that is known), the loudest peak since the last stats and the kind of sound coming in;
 // - `control`: { keys, midi, learn, heard, osc, desktop, diagnostics, tempo }: the status
 //   line's keys by letter ({ label, shown, pressed, tip }), what the midi and learn buttons
 //   say, the last thing heard from a controller and from the network, the OSC setup
@@ -116,14 +116,12 @@ export function createRemoteControls({ publisher, where = {}, on: _on = {} }) {
     explain: (route, result) => explainFailure(where, route, result),
   };
 
-  // The desk shows the inputs; the output page only says what they are.
+  // The desk shows what there is to listen to, at all times; the output page only says what.
   const inputs = {
     open(list, current) {
       sound({ inputs: { list: list.map(({ id, label, loopback }) => ({ id, label, loopback: Boolean(loopback) })), current: current ?? null } });
     },
-    close() {
-      sound({ inputs: null });
-    },
+    close() {},
     get isOpen() {
       return false;
     },

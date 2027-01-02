@@ -46,7 +46,7 @@ const HOOKS = {
 // Does what the key action `action` (a name from keyAction) means in the desk. `desk` is
 // `{ send(name, ...args), options(), looks(), openFiles(), input(), single() }`: `send` goes to the
 // output page, `options` brings the look's column forward, `looks` opens the pictures of the looks, `openFiles` opens the desk's file
-// chooser, `input` its list of inputs and `single` goes back to the single window. Returns whether the key did anything.
+// chooser, `input` its list of what to listen to and `single` goes back to the single window. Returns whether the key did anything.
 export function deskKey(action, desk) {
   if (typeof action !== 'string') return false;
   const [name, number] = action.split(':');

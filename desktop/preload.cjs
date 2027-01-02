@@ -88,8 +88,9 @@ const api = {
   // 0 to 1 of the picture, `button` a pointer event's and the deltas a wheel event's.
   drag: (event) => ipcRenderer.send('output:drag', event),
   // `handler` is called every second, and on any change, with the output's facts:
-  // { size: { name, width, height }, name, fps, projector, failure, graphics, adapter },
-  // with `graphics` the graphics adapters in a line and `adapter` the one Windows is asked
+  // { size: { name, width, height }, name, fps, projector, failure, displaySizes, graphics,
+  // adapter }, with `displaySizes` the sizes of the displays connected, each { name, width,
+  // height, label }, `graphics` the graphics adapters in a line and `adapter` the one Windows is asked
   // for (0, 1 or 2), or null where there is no choice to make.
   onFacts: (handler) => {
     ipcRenderer.on('facts', (_event, facts) => handler(facts));
@@ -99,7 +100,7 @@ const api = {
   onPreview: (handler) => {
     ipcRenderer.on('preview', (_event, frame) => handler(frame));
   },
-  // Changes the output: `size` is one of the listed sizes' names, such as "1920x1080", and
+  // Changes the output: `size` is a size's name, such as "1920x1080", and
   // `projector` a display's id to open the projector on, or null to close it. Resolves to
   // { ok } or { ok: false, why }.
   setOutput: ({ size, projector } = {}) => ipcRenderer.invoke('output:set', { size, projector }),

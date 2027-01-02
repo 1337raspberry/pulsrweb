@@ -148,6 +148,13 @@ export function sourcesFor(where, { displayMedia = true, inputs = true } = {}) {
   return sources;
 }
 
+// What the start button starts before anything has been chosen, given the places `sourcesFor`
+// gives: a shared tab, in the app the computer's own sound, and elsewhere an input.
+export function startOf(sources) {
+  const offers = (route) => sources.some((source) => source.ok && source.route === route);
+  return ['tab', 'system'].find(offers) ?? 'mic';
+}
+
 // Whether the control desk can be had in the desktop app, as `{ ok, why }`, or null in a browser,
 // which never has it. `outputOffered` is the app's own word on it.
 export function deskFor(where, outputOffered = false) {

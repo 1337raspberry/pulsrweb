@@ -22,7 +22,7 @@ import { offered, readMode, senderName, writeMode } from './mode.js';
 import { createOutput, displaysFor } from './output.js';
 import { listenOsc } from './osc.js';
 import { SAVED_ROLLS_FILE, keepRoll } from './rolls.js';
-import { DEFAULT_SIZE, sizeOf } from './sizes.js';
+import { DEFAULT_SIZE, displaySizes, sizeOf } from './sizes.js';
 import { keepTake } from './takes.js';
 import { check, forwardOf, RELEASES } from './updates.js';
 
@@ -426,7 +426,7 @@ function factsNow() {
 }
 
 function sendFacts() {
-  const now = { ...factsNow(), graphics: drawnOn, adapter: adapterChoice };
+  const now = { ...factsNow(), displaySizes: displaySizes(screen.getAllDisplays()), graphics: drawnOn, adapter: adapterChoice };
   for (const window of [output?.window, desk]) if (window && !window.isDestroyed()) window.webContents.send('facts', now);
 }
 

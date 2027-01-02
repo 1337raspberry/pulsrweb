@@ -113,13 +113,11 @@ function deskHooks(link, list, looks) {
       column.scrollIntoView({ block: 'nearest' });
     },
     openFiles: () => document.getElementById('file-picker').click(),
-    // The inputs are listed only while one is in use.
     input() {
-      const inputs = document.getElementById('input-list');
-      if (document.getElementById('input-row').hidden) return;
-      inputs.focus();
+      const sources = document.getElementById('source-list');
+      sources.focus();
       try {
-        inputs.showPicker();
+        sources.showPicker();
       } catch {
         // A list that cannot be opened without a press of its own stays focused, for the arrows.
       }
