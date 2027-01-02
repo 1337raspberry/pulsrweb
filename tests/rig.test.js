@@ -233,3 +233,38 @@ test('says how much further back the front view stands on an upright page', asyn
   reshape(440, 956);
   expect(rig.timesBack()).toBeCloseTo((1.6 / (440 / 956)) ** 0.7, 5);
 });
+
+describe('the cover', () => {
+  const VIEW = { position: [6, 9, 30], target: [1, 2, -3] };
+
+  test('an open layout is shown from the view it is given, and goes on from there', async () => {
+    const { rig, frames } = await rigOn(OPEN);
+    rig.showCover(0, VIEW);
+    frames(2);
+    const shown = rig.getView();
+    close(shown, VIEW);
+    rig.goLive({ view: VIEW });
+    frames(1);
+    close(rig.getView(), shown);
+  });
+
+  test('with no view it is the front again, after one that was given', async () => {
+    const { rig, frames } = await rigOn(OPEN);
+    const front = rig.getView();
+    rig.showCover(0, VIEW);
+    frames(2);
+    rig.showCover(0);
+    frames(2);
+    close(rig.getView(), front);
+  });
+
+  test('the sleeve keeps its own view', async () => {
+    const { rig, frames } = await rigOn(SLEEVE);
+    rig.showCover(0);
+    frames(2);
+    const own = rig.getView();
+    rig.showCover(0, VIEW);
+    frames(2);
+    close(rig.getView(), own);
+  });
+});

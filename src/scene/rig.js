@@ -208,12 +208,21 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
   }
 
   // The cover: the front pose, held until goLive(). The sleeve is seen through the long
-  // lens. With no `seconds` the camera is there at once.
-  function showCover(seconds = 0) {
+  // lens. With no `seconds` the camera is there at once. An open layout may be shown from a
+  // `view` instead of from the front.
+  function showCover(seconds = 0, view = null) {
     covering = true;
     wander = false;
+    if (view && !sleeve) {
+      setView(view);
+      if (seconds === 0) script.blend = null;
+    } else {
+      const from = poseNow();
+      target.set(...centre);
+      stand(from);
+      run(home, seconds);
+    }
     away = false;
-    run(home, seconds);
     setLens(sleeve, seconds === 0);
   }
 

@@ -31,14 +31,21 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #title span { animation: appear 0.7s both; }
 #prompt {
   position: absolute; left: 0; top: 100%; margin-top: calc(var(--poster) * 0.045); pointer-events: auto;
-  white-space: nowrap; line-height: 1; font-weight: 300;
+  white-space: nowrap; line-height: 1; font-weight: 300; font-size: var(--wide);
   text-decoration: underline; text-decoration-thickness: 0.045em; text-underline-offset: 0.14em;
 }
 #prompt:hover, #prompt:focus-visible { background: var(--c1); color: var(--background); text-decoration-color: transparent; outline: none; }
-/* Away from the sleeve the ridge runs behind the prompt, which stands on a plate of the
-   background so it stays readable. */
-body:not(.sleeve) #prompt { background: var(--background); box-shadow: 0 0 0 0.28em var(--background); }
-body:not(.sleeve) #prompt:hover, body:not(.sleeve) #prompt:focus-visible { background: var(--c1); box-shadow: 0 0 0 0.28em var(--c1); }
+/* The type was made for the sleeve. Any other look is left to be seen, as one that someone was sent
+   a link to should be, with the two lines small on a plate of the background under it. */
+body:not(.sleeve) #poster {
+  top: auto; bottom: max(24px, env(safe-area-inset-bottom)); width: max-content; height: auto; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 1.1em; padding: 0.5em 0.5em 0.5em 1.2em; font-size: 19px;
+  background: color-mix(in srgb, var(--background) 82%, transparent); backdrop-filter: blur(6px);
+}
+body:not(.sleeve) :is(#title, #prompt) { position: static; margin: 0; font-size: inherit; line-height: 1.2; text-transform: lowercase; }
+body:not(.sleeve) #prompt { padding: 0.5em 0.9em 0.55em; background: var(--c1); color: var(--background); text-decoration: none; }
+body:not(.sleeve) #prompt:is(:hover, :focus-visible) { outline: 1px solid var(--c1); outline-offset: 3px; }
+body:not(.sleeve) #corner { display: none; }
 /* The type belongs to the cover: it goes as soon as anything else is up. */
 body:not([data-view="cover"]) #poster { opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; }
 

@@ -148,7 +148,7 @@ const demo = createDemo(values, BANDS);
 let refill = false;
 // The look and view carried in the address after `#`.
 const link = decode(location.hash.slice(1));
-// A view from the link, waiting for the music to start: the cover has its own.
+// A view from the link. On the cover it is shown from there unless it is the sleeve, and the music starts from it.
 let linkView = link.view;
 // Whether a link has brought a look: anything more than colours.
 const hasLook = (given) => Boolean(given.view) || Object.keys(given.values).some((name) => !['palette', 'colours'].includes(name));
@@ -265,7 +265,8 @@ const { status, intro, inputs, transport, diagnostics, list, looks, picker, page
     status: { onToggle: () => startOrStop() },
     inputs: { onPick: (input) => switchTo(input) },
     transport: { onSeek: (seconds) => capture.seek(seconds) },
-    poster: { onPrompt: () => openIntro(), ...(desktop?.outputOffered && { onDesk: () => switchMode('output') }) },
+    // Someone who came by a link to a look came for that, and is only asked where the music is.
+    poster: { onPrompt: () => openIntro(linked ? { at: 'where' } : {}), ...(desktop?.outputOffered && { onDesk: () => switchMode('output') }) },
     diagnostics: {
       capture,
       onTestSignal: () => begin('test'),
@@ -301,7 +302,8 @@ let inputKey = null;
 
 // ---- the page ------------------------------------------------------------------------
 
-// cover: the ridge between its two lines of type, moving to a made-up signal.
+// cover: the ridge moving to a made-up signal, between its two lines of type where it is laid out
+//   as the sleeve they were made for, and with a small bar under it where it is any other look.
 // intro: the introduction over it. asking: the same, while the browser's picker is open.
 // live: the ridge alone, moving to what is shared, with a line of tips under it.
 // stopped: the ridge alone and silent, with the status line and its start button.
@@ -348,7 +350,7 @@ function toCover() {
   }
   setView('cover');
   intro.leave();
-  if (stage) stage.showCover(TO_COVER_SECONDS);
+  if (stage) stage.showCover(TO_COVER_SECONDS, linkView ?? presetView());
 }
 
 // The visitor has gone back or forward to a step of the introduction, or with null to the
@@ -2760,7 +2762,10 @@ layOver(nextOver(values));
 window.addEventListener('hashchange', () => {
   linked ||= hasLook(decode(location.hash.slice(1)));
   openLook(decode(location.hash.slice(1)), STICKY);
+  if (stage && page.view() === 'cover') stage.showCover(TO_COVER_SECONDS, linkView ?? presetView());
 });
+// Before the graphics are up, as the cover's type is shown at once.
+page.flag('sleeve', rigLayout(values).sleeve);
 if (OUTPUT) toWaiting();
 else if (PLAYING) {
   // Opened from output mode: past the cover, on the sound that was playing there, or
@@ -2866,7 +2871,7 @@ function start() {
   if (OUTPUT) linkView = null;
 
   applyLayout();
-  if (!onStage()) stage.showCover();
+  if (!onStage()) stage.showCover(0, linkView ?? presetView());
   // The page opens on a full ridge. The output page's lies flat until there is sound.
   if (!OUTPUT) fillFromDemo();
 
