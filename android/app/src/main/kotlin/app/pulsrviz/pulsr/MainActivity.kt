@@ -9,7 +9,12 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.KeyboardShortcutInfo
+import android.view.Menu
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -24,6 +29,12 @@ import androidx.core.view.WindowInsetsControllerCompat
 
 enum class Place { START, LOOKS, PICTURE }
 enum class Sheet { SOURCES, OPTIONS, ADVANCED, LICENCES }
+
+/** The keys that do something, each with ctrl, by the names a phone lists them under. */
+enum class Key(val says: String, val code: Int, val held: Int = KeyEvent.META_CTRL_ON) {
+    RANDOM("random", KeyEvent.KEYCODE_R), BACK("back", KeyEvent.KEYCODE_LEFT_BRACKET), AUTO("auto", KeyEvent.KEYCODE_A, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON),
+    LOOKS("looks", KeyEvent.KEYCODE_L), TWEAK("tweak", KeyEvent.KEYCODE_T), OPTIONS("options", KeyEvent.KEYCODE_O), STOP("stop listening", KeyEvent.KEYCODE_PERIOD),
+}
 
 /** What joins the sound, the picture and the person's choices, and which screen is up. */
 class Pulsr(private val activity: MainActivity) {
@@ -47,6 +58,7 @@ class Pulsr(private val activity: MainActivity) {
     private var nudged = false
     private val main = Handler(Looper.getMainLooper())
     private val hide = Runnable { handling = false }
+    private val patience = activity.getSystemService(AccessibilityManager::class.java)
 
     init {
         choices.onChange = { show.follow(choices) }
@@ -68,6 +80,7 @@ class Pulsr(private val activity: MainActivity) {
 
     private fun ended() {
         show.stop()
+        tweak(false)
         sheet = null
         place = if (picked) Place.PICTURE else Place.START
         main.removeCallbacks(hide)
@@ -84,6 +97,33 @@ class Pulsr(private val activity: MainActivity) {
         toPicture()
     }
 
+    fun put(look: Mine) {
+        choices.auto = false
+        show.put(look)
+        toPicture()
+    }
+
+    /** Opens or closes the panel that changes the look by hand. */
+    fun tweak(on: Boolean) {
+        if (show.tweaking == on) return
+        show.tweaking = on
+        sheet = null
+        nudging = false
+        show.follow(choices)
+        if (on) hold() else if (place == Place.PICTURE) handle()
+    }
+
+    /** One at random. From the looks it goes to the picture with it. */
+    fun roll() {
+        show.roll()
+        if (place != Place.PICTURE) toPicture() else if (!show.tweaking) handle()
+    }
+
+    fun goBack() {
+        show.back()
+        if (!show.tweaking) handle()
+    }
+
     /** Looks at random from here on, the first at once. */
     fun setOff() {
         choices.auto = true
@@ -92,6 +132,7 @@ class Pulsr(private val activity: MainActivity) {
     }
 
     fun toLooks() {
+        tweak(false)
         main.removeCallbacks(hide)
         sheet = null
         place = Place.LOOKS
@@ -115,8 +156,8 @@ class Pulsr(private val activity: MainActivity) {
     }
 
     fun openSheet(next: Sheet) {
-        main.removeCallbacks(hide)
-        handling = true
+        tweak(false)
+        hold()
         sheet = next
     }
     fun closeSheet() {
@@ -124,15 +165,49 @@ class Pulsr(private val activity: MainActivity) {
         if (place == Place.PICTURE) handle()
     }
 
+    /** Something is open over the picture. */
+    private val canClose get() = sheet != null || ear.source != null && (show.tweaking || place == Place.LOOKS)
+    private fun close() = if (sheet != null) closeSheet() else if (show.tweaking) tweak(false) else toPicture()
+
+    /** What a keyboard can do. Gives whether the key was one of these, pressed where it does something. */
+    fun pressed(key: KeyEvent): Boolean {
+        if (key.keyCode == KeyEvent.KEYCODE_ESCAPE && key.hasNoModifiers()) return canClose.also { if (it) close() }
+        val pressed = Key.entries.firstOrNull { it.code == key.keyCode && key.hasModifiers(it.held) } ?: return false
+        val listening = ear.source != null
+        val onPicture = listening && place == Place.PICTURE
+        val can = when (pressed) {
+            Key.RANDOM, Key.AUTO, Key.STOP -> listening
+            Key.BACK -> onPicture && show.canGoBack
+            Key.LOOKS, Key.TWEAK, Key.OPTIONS -> onPicture
+        }
+        if (can) when (pressed) {
+            Key.RANDOM -> roll()
+            Key.BACK -> goBack()
+            Key.AUTO -> choices.auto = !choices.auto
+            Key.LOOKS -> toLooks()
+            Key.TWEAK -> tweak(!show.tweaking)
+            Key.OPTIONS -> openSheet(Sheet.OPTIONS)
+            Key.STOP -> ear.stop()
+        }
+        return can
+    }
+
+    /** While something is open they wait. */
+    private fun hold() {
+        main.removeCallbacks(hide)
+        handling = true
+    }
+
     /** Brings the controls up, or keeps them up a while longer. */
     fun handle() {
         handling = true
         main.removeCallbacks(hide)
-        main.postDelayed(hide, STAY_MS)
+        // Longer where the phone has been told that its user needs the time.
+        main.postDelayed(hide, patience.getRecommendedTimeoutMillis(STAY_MS, AccessibilityManager.FLAG_CONTENT_CONTROLS).toLong())
     }
 
     private fun tapped() {
-        if (place != Place.PICTURE || ear.source == null) return
+        if (place != Place.PICTURE || ear.source == null || show.tweaking) return
         if (handling) {
             main.removeCallbacks(hide)
             handling = false
@@ -141,7 +216,7 @@ class Pulsr(private val activity: MainActivity) {
 
     private companion object {
         /** How long the controls stay with nothing pressed, and the line about turning the phone. */
-        const val STAY_MS = 5000L
+        const val STAY_MS = 5000
         const val NUDGE_MS = 3000L
     }
 }
@@ -164,6 +239,14 @@ class MainActivity : ComponentActivity() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return act()
         allowed = act
         asks.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    // Before the picture, which would take them for its own.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && pulsr.pressed(event) || super.dispatchKeyEvent(event)
+    override fun onProvideKeyboardShortcuts(groups: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(groups, menu, deviceId)
+        groups += KeyboardShortcutGroup("pulsr", Key.entries.map { KeyboardShortcutInfo(it.says, it.code, it.held) } + KeyboardShortcutInfo("close", KeyEvent.KEYCODE_ESCAPE, 0))
     }
 
     fun openSettings() = startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))

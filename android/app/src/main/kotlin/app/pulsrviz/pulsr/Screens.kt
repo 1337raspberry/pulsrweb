@@ -2,10 +2,10 @@ package app.pulsrviz.pulsr
 
 // The three screens: where the music is, which look, and the controls over the picture.
 
-import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -45,12 +45,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -63,44 +63,68 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import kotlinx.coroutines.launch
-import org.json.JSONArray
 import kotlin.math.pow
+import kotlinx.coroutines.launch
 
 @Composable fun App(pulsr: Pulsr) {
     val activity = LocalActivity.current as? MainActivity
     val bare = pulsr.place == Place.PICTURE && pulsr.ear.source != null
     LaunchedEffect(bare) { activity?.showBars(!bare) }
     BackHandler(pulsr.place == Place.LOOKS && pulsr.picked) { pulsr.toPicture() }
-    BackHandler(bare) { pulsr.toLooks() }
+    BackHandler(bare) { if (pulsr.show.tweaking) pulsr.tweak(false) else pulsr.toLooks() }
     MaterialTheme(darkColorScheme(primary = Lit, onPrimary = Color.Black, secondaryContainer = Color(0xFF2F4778), onSecondaryContainer = Color.White, surface = Color(0xFF101012), surfaceContainerLow = Color(0xFF101012))) {
         Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
-            // The picture goes on moving to the music under every screen, which says that it is being heard.
-            pulsr.show.view?.let { view -> key(view) { AndroidView({ view }, Modifier.fillMaxSize()) } }
-            val broken = pulsr.show.broken
-            if (broken != null) Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().padding(32.dp), Alignment.Center) { Text(broken, style = plain(20)) }
-            else when (pulsr.place) {
-                Place.START -> StartScreen(pulsr)
-                Place.LOOKS -> LooksScreen(pulsr)
-                Place.PICTURE -> if (pulsr.ear.source == null) Stopped(pulsr) else PictureScreen(pulsr)
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val extent = Extent(maxWidth, maxHeight, LocalConfiguration.current.smallestScreenWidthDp < 600 && activity?.isInMultiWindowMode != true)
+                CompositionLocalProvider(LocalExtent provides extent) { Everything(pulsr) }
             }
-            if (pulsr.sheet != null) Sheets(pulsr)
         }
     }
 }
 
+@Composable private fun Everything(pulsr: Pulsr) {
+    val extent = LocalExtent.current
+    val show = pulsr.show
+    // While the look is changed by hand the picture has what the panel leaves of the screen. Under every other screen it goes on
+    // moving to the music, which says that it is being heard.
+    val panel = if (show.tweaking) extent.panel else 0.dp
+    val brought = if (pulsr.place == Place.PICTURE && pulsr.ear.source != null && !show.tweaking) Modifier.semantics { onClick("the controls") { pulsr.handle(); true } } else Modifier
+    show.view?.let { view -> key(view) { AndroidView({ view }, Modifier.fillMaxSize().padding(bottom = if (extent.isBeside) 0.dp else panel, end = if (extent.isBeside) panel else 0.dp).then(brought)) } }
+    val broken = show.broken
+    if (broken != null) return Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().padding(32.dp), Alignment.Center) { Text(broken, style = plain(20)) }
+    Crossfade(pulsr.place, animationSpec = tween(250)) { place ->
+        when (place) {
+            Place.START -> StartScreen(pulsr)
+            Place.LOOKS -> LooksScreen(pulsr)
+            Place.PICTURE -> Crossfade(if (pulsr.ear.source == null) 0 else if (show.tweaking) 1 else 2, animationSpec = tween(200)) { what ->
+                when (what) {
+                    0 -> Stopped(pulsr)
+                    1 -> TweakPanel(pulsr)
+                    else -> PictureScreen(pulsr)
+                }
+            }
+        }
+    }
+    if (pulsr.sheet != null) Sheets(pulsr)
+}
+
 @Composable private fun StartScreen(pulsr: Pulsr) {
+    val extent = LocalExtent.current
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))).safeDrawingPadding()) {
-        val across = maxWidth > maxHeight
+        val across = extent.isLow
         val ask = @Composable {
             Column(Modifier.widthIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 NoteBox(pulsr)
@@ -113,7 +137,7 @@ import kotlin.math.pow
             Title(pulsr, turns = false, Modifier.weight(1f))
             Box(Modifier.weight(1.2f).fillMaxHeight(), Alignment.BottomEnd) { Box(Modifier.verticalScroll(rememberScrollState())) { ask() } }
         } else Column(Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp, 20.dp), Arrangement.SpaceBetween) {
-            Title(pulsr, turns = true, Modifier.padding(bottom = 32.dp))
+            Title(pulsr, turns = extent.turns && !extent.isWide, Modifier.padding(bottom = 32.dp))
             ask()
         }
     }
@@ -121,7 +145,7 @@ import kotlin.math.pow
 
 @Composable private fun Title(pulsr: Pulsr, turns: Boolean, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("pulsr", Modifier.semantics { heading() }, maxLines = 1, style = plain(72))
+        Capped { Text("pulsr", Modifier.semantics { heading() }, maxLines = 1, style = plain(72)) }
         if (turns) Glass(onClick = { pulsr.turn(sideways = true) }) {
             Row(Modifier.height(44.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 Drawn(Sign.turn, 20.dp)
@@ -131,28 +155,24 @@ import kotlin.math.pow
     }
 }
 
-/** The looks in their kinds, as pulsr has them. */
-private class Kind(val label: String, val looks: List<String>)
-private fun kindsIn(context: Context): List<Kind> {
-    val list = JSONArray(context.assets.open("looks.json").use { it.readBytes().decodeToString() })
-    return List(list.length()) { n -> list.getJSONObject(n).run { getJSONArray("looks").let { looks -> Kind(getString("label"), List(looks.length()) { looks.getString(it) }) } } }
-}
-
 @Composable private fun LooksScreen(pulsr: Pulsr) {
     val context = LocalContext.current
     val recent = pulsr.choices.recent
-    val kinds = remember(recent) { kindsIn(context).let { all -> recent.filter { look -> all.any { look in it.looks } }.let { if (it.isEmpty()) all else listOf(Kind("lately", it)) + all } } }
+    val mine = pulsr.choices.mine
+    val all = remember { kindsIn(context) }
+    // A look may have been taken out since.
+    val lately = remember(recent) { recent.filter { look -> all.any { look in it.looks } } }
     val noted = pulsr.ear.note != null
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
-        Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Capped { Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("pick a look", Modifier.weight(1f).semantics { heading() }, style = plain(30))
             Link(if (pulsr.picked) "close" else "skip", 17) { pulsr.toPicture() }
-        }
+        } }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(20.dp)) {
-            var at = if (noted) 2 else 1
-            for (kind in kinds) {
+            var at = (if (noted) 2 else 1) + listOf(mine.size, lately.size).filter { it > 0 }.sumOf { it + 1 }
+            for (kind in all) {
                 val head = at
                 at += 1 + kind.looks.size
                 Text(kind.label, Modifier.clickable(role = Role.Button) { scope.launch { grid.animateScrollToItem(head) } }.padding(vertical = 10.dp).alpha(0.8f), style = plain(16))
@@ -160,15 +180,21 @@ private fun kindsIn(context: Context): List<Kind> {
         }
         LazyVerticalGrid(GridCells.Adaptive(150.dp), state = grid, contentPadding = PaddingValues(20.dp, 10.dp, 20.dp, 24.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             val whole: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
-            item(span = whole) { RandomBox(pulsr) }
+            item(span = whole) { Box { RandomBox(pulsr) } }
             if (noted) item(span = whole) { NoteBox(pulsr) }
-            for (kind in kinds) {
-                item(span = whole) { Text(kind.label, Modifier.padding(top = 12.dp).semantics { heading() }, style = plain(20)) }
+            if (mine.isNotEmpty()) {
+                item(span = whole) { Head("mine") }
+                items(mine.size) { n -> key(mine[n].id) { MineCard(pulsr, mine[n]) } }
+            }
+            for (kind in if (lately.isEmpty()) all else listOf(Kind("lately", lately)) + all) {
+                item(span = whole) { Head(kind.label) }
                 items(kind.looks) { Card(pulsr, it) }
             }
         }
     }
 }
+
+@Composable private fun Head(says: String) = Text(says, Modifier.padding(top = 12.dp).semantics { heading() }, style = plain(20))
 
 @Composable private fun Card(pulsr: Pulsr, look: String) {
     val on = pulsr.show.look?.let { it.whole && it.name == look } == true
@@ -192,7 +218,7 @@ private fun kindsIn(context: Context): List<Kind> {
             }
         }
         Row(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.7f)).border(1.dp, Color.White.copy(alpha = 0.45f)).padding(start = 18.dp, end = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            EveryPicker(choices)
+            EveryPicker(choices, Modifier.weight(1f, fill = false).padding(end = 12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("3D looks", style = plain(16))
                 Flip(choices.deep) { choices.deep = it }
@@ -215,24 +241,27 @@ private fun kindsIn(context: Context): List<Kind> {
 @Composable private fun PictureScreen(pulsr: Pulsr) {
     // What is open from the foot of the screen has it to itself.
     val handling = pulsr.handling && pulsr.sheet == null
-    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
-        val upright = maxHeight > maxWidth
+    val extent = LocalExtent.current
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         Column(Modifier.fillMaxSize().padding(16.dp, 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Fading(handling) { TopBar(pulsr, upright) }
+                Fading(handling) { Capped { TopBar(pulsr) } }
                 if (pulsr.sheet == null) NoteBox(pulsr)
             }
             Spacer(Modifier.weight(1f))
-            Fading(handling) { BottomBar(pulsr, upright) }
+            Fading(handling) { Capped { BottomBar(pulsr) } }
         }
-        Box(Modifier.align(Alignment.Center)) { Fading(pulsr.nudging && upright) { Nudge(pulsr) } }
+        Box(Modifier.align(Alignment.Center)) { Fading(pulsr.nudging && extent.turns && !extent.isWide) { Nudge(pulsr) } }
     }
 }
 
 @Composable private fun Fading(on: Boolean, content: @Composable () -> Unit) = AnimatedVisibility(on, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) { content() }
 
+private val TWEAK = Color(0xE0314674)
+
 /** What is being heard, to press for another, and a stop beside it. */
-@Composable private fun TopBar(pulsr: Pulsr, upright: Boolean) {
+@Composable private fun TopBar(pulsr: Pulsr) {
+    val extent = LocalExtent.current
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         Glass(onClick = { pulsr.openSheet(Sheet.SOURCES) }) {
             Row(Modifier.height(48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
@@ -248,7 +277,7 @@ private fun kindsIn(context: Context): List<Kind> {
             }
         }
         Spacer(Modifier.weight(1f))
-        if (!upright) Glass(onClick = { pulsr.turn(sideways = false) }) { Box(Modifier.size(48.dp), Alignment.Center) { Box(Modifier.rotate(90f)) { Drawn(Sign.turn, 20.dp, "turn it upright") } } }
+        if (extent.turns && extent.isWide) Glass(onClick = { pulsr.turn(sideways = false) }) { Box(Modifier.size(48.dp), Alignment.Center) { Box(Modifier.rotate(90f)) { Drawn(Sign.turn, 20.dp, "turn it upright") } } }
     }
 }
 
@@ -262,24 +291,30 @@ private fun kindsIn(context: Context): List<Kind> {
     }
 }
 
-@Composable private fun BottomBar(pulsr: Pulsr, upright: Boolean) {
+@Composable private fun BottomBar(pulsr: Pulsr) {
+    val extent = LocalExtent.current
+    val view = LocalView.current
     val show = pulsr.show
     val choices = pulsr.choices
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Glass {
-                Row(Modifier.height(40.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    if (show.making.isNotEmpty()) CircularProgressIndicator(Modifier.size(16.dp), Color.White, 1.5.dp)
-                    val failed = show.failed
-                    Text(show.making.ifEmpty { if (failed != null) "$failed won’t draw on this phone" else show.look?.called ?: "" }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = plain(17))
+            Glass(modifier = Modifier.weight(1f, fill = false)) { NowNamed(pulsr, 17, Modifier.height(40.dp).padding(horizontal = 14.dp)) }
+            val locked = show.locked
+            Glass(tint = TWEAK, onClick = { pulsr.tweak(true) }, modifier = Modifier.semantics { contentDescription = if (locked > 0) "tweak, $locked locked" else "tweak" }) {
+                Row(Modifier.height(40.dp).padding(start = 12.dp, end = 16.dp).clearAndSetSemantics {}, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+                    Drawn(if (locked > 0) Sign.lock else Sign.wand, 18.dp)
+                    Text("tweak", maxLines = 1, softWrap = false, style = plain(17))
                 }
             }
-            if (upright) Glass(onClick = { pulsr.turn(sideways = true) }) { Box(Modifier.size(40.dp), Alignment.Center) { Drawn(Sign.turn, 20.dp, "turn it sideways") } }
+            if (extent.turns && !extent.isWide) Glass(onClick = { pulsr.turn(sideways = true) }) { Box(Modifier.size(40.dp), Alignment.Center) { Drawn(Sign.turn, 20.dp, "turn it sideways") } }
         }
         Glass(RoundedCornerShape(28.dp)) {
             Row(Modifier.widthIn(max = 440.dp).padding(horizontal = 8.dp)) {
                 Press(pulsr, Sign.back, "back", enabled = show.canGoBack) { show.back() }
-                Press(pulsr, Sign.dice, "random") { show.roll() }
+                Press(pulsr, Sign.dice, "random") {
+                    view.tick()
+                    show.roll()
+                }
                 Press(pulsr, Sign.auto, if (choices.auto) "every ${choices.every.short}" else "auto", on = choices.auto) { choices.auto = !choices.auto }
                 Press(pulsr, Sign.looks, "looks") { pulsr.toLooks() }
                 Press(pulsr, Sign.options, "options") { pulsr.openSheet(Sheet.OPTIONS) }

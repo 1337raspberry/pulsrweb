@@ -26,6 +26,11 @@ abstract class CarryPulsr : DefaultTask() {
             from(root.dir("public/looks"))
             into(out.dir("looks"))
         }
+        // The pictures of what a part of a look can be, for the parts that are changed by hand.
+        files.sync {
+            from(root.dir("public/parts")) { include("line/**", "tint/**", "backdrop/**", "filter/**") }
+            into(out.dir("parts"))
+        }
         run.exec { commandLine("node", root.file("android/looks.mjs").asFile.path, out.file("looks.json").asFile.path) }
     }
 }
@@ -38,7 +43,7 @@ val carryPulsr = tasks.register<CarryPulsr>("carryPulsr") {
     val root = rootDir.parentFile
     repo.set(root)
     sources.from(fileTree(root) {
-        include("src/**", "public/audio/**", "public/looks/**", "android/looks.mjs", "scripts/ship-licences.mjs", "index.html", "package.json", "package-lock.json", "THIRD_PARTY_LICENSES.txt", "vite.config.js", "vite.phone.config.js")
+        include("src/**", "public/audio/**", "public/looks/**", "public/parts/**", "android/looks.mjs", "scripts/ship-licences.mjs", "index.html", "package.json", "package-lock.json", "THIRD_PARTY_LICENSES.txt", "vite.config.js", "vite.phone.config.js")
     })
 }
 androidComponents { onVariants { it.sources.assets?.addGeneratedSourceDirectory(carryPulsr, CarryPulsr::carried) } }

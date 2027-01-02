@@ -214,6 +214,7 @@ npm run desktop:pack   # installer for this system into release/ (the Mac one is
 - `tests/android.test.js` holds the names in `Show.kt` to those in `src/phone/controls.js`, because nothing else would notice one that had changed.
 - The phone's own sound comes from `Visualizer` in snapshots scaled up block by block; `Joined`, `Levels` and `Energies` put the stream and its loudness back. They are plain Java with no Android in them, so that recorded snapshots can be played through them on a computer.
 - `Mix` asks for a snapshot every 3 ms though one holds 21, because asked less often the stream breaks up, and for the loudness with each, because it changes once in a block and `Levels` goes by when.
+- A screen is laid out by `LocalExtent` (`Parts.kt`), the size it has now, never by what the device is, because a window may be split, folded or turned at any time and large screens refuse to be turned by an app.
 - A graphics driver may refuse a look and take the whole device down with it, which three only logs, so `Show` watches the page's console for it, opens the page again and puts on the last look that was seen drawn.
 - Libraries are held to what compiles against SDK 36 (the Compose BOM above all), and the Compose plugin to the Kotlin that the Android plugin brings, because the two must be the same version.
 - The version is `package.json`'s, and the number Android goes by is worked out from it (`app/build.gradle.kts`), because that has to grow with every release.

@@ -3,6 +3,10 @@ package app.pulsrviz.pulsr
 // What more than one screen uses: the lettering, the signs, the boxes that ask where the music is.
 
 import android.graphics.BitmapFactory
+import android.os.Build
+import android.util.LruCache
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -25,8 +29,11 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -41,13 +48,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -70,6 +80,15 @@ object Sign {
     val options = drawn("M4 7h9M17 7h3M15 5v4M4 12h3M11 12h9M9 10v4M4 17h11M19 17h1M17 15v4")
     val stop = drawn("M7 7h10v10H7z", filled = true)
     val down = drawn("M7 10l5 5 5-5")
+    val left = drawn("M14 7l-5 5 5 5")
+    val right = drawn("M10 7l5 5-5 5")
+    val plus = drawn("M12 6v12M6 12h12")
+    val minus = drawn("M6 12h12")
+    val check = drawn("M5 12.5l4.5 4.5L19 7.5")
+    val heart = drawn("M12 20S4.5 15.4 4.5 10A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10C19.5 15.4 12 20 12 20z")
+    val lock = drawn("M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3")
+    val unlock = drawn("M6 11h12v9H6zM8.5 11V7a3.5 3.5 0 0 1 6.8-1.2")
+    val wand = drawn("M4.5 19.5L14 10M17 3.5v5M14.5 6h5M19.5 12v4M17.5 14h4M8.5 3.5v4M6.5 5.5h4")
     val turn = drawn("M4.5 11h15a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-6A1.5 1.5 0 0 1 4.5 11zM10 7.5a5 5 0 0 1 7.5-3.5M17.8 1.5V4.3H15")
 
     private fun drawn(path: String, filled: Boolean = false): ImageVector = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
@@ -134,14 +153,46 @@ private val Source.blurb get() = if (this == Source.ROOM) "pulsr listens to the 
 @Composable fun Link(says: String, size: Int = 16, faint: Boolean = false, onClick: () -> Unit) =
     Text(says, Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp).alpha(if (faint) 0.7f else 1f), style = plain(size).copy(textDecoration = TextDecoration.Underline))
 
-/** The picture of a look, out of the app, read away from the main thread. */
-@Composable fun Picture(look: String, modifier: Modifier = Modifier) {
-    val assets = LocalContext.current.assets
-    val image by produceState<ImageBitmap?>(Pictures.kept[look], look) {
-        if (value == null) value = withContext(Dispatchers.IO) { runCatching { assets.open("looks/$look.webp").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }?.also { Pictures.kept[look] = it }
-    }
-    Box(modifier.aspectRatio(16f / 10).background(Color.White.copy(alpha = 0.08f))) { image?.let { Image(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) } }
+/** The size of the screen, or of the app's window on it, which every screen is laid out by: it may be turned, folded or shared
+ *  with another app. `turns` is whether the app may turn the screen, which a large one and a shared one refuse. */
+data class Extent(val width: Dp, val height: Dp, val turns: Boolean) {
+    val isWide get() = width > height
+    /** Too low for one thing under the other. */
+    val isLow get() = isWide && height < 560.dp
 }
-private object Pictures { val kept = HashMap<String, ImageBitmap>() }
+val LocalExtent = staticCompositionLocalOf { Extent(0.dp, 0.dp, false) }
+
+/** Holds large lettering to what bars of one height have room for. */
+@Composable fun Capped(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, 1.35f)), content = content)
+}
+
+/** A light touch back as something is rolled, and another for what is done. */
+fun View.tick() { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+fun View.done() { performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS) }
+
+/** The picture of a look, out of the app. */
+@Composable fun Picture(look: String, modifier: Modifier = Modifier) = Small("looks/$look.webp", modifier.aspectRatio(16f / 10))
+
+/** A picture out of the app's own files, or a plain box where there is none. */
+@Composable fun Small(path: String, modifier: Modifier = Modifier) {
+    val assets = LocalContext.current.assets
+    Framed(pictureFrom(path) { assets.open(path) }, modifier)
+}
+
+@Composable fun Framed(image: ImageBitmap?, modifier: Modifier = Modifier) =
+    Box(modifier.background(Color.White.copy(alpha = 0.08f))) { image?.let { Image(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) } }
+
+/** A picture read away from the main thread, and held on to by `name`. */
+@Composable fun pictureFrom(name: String, open: () -> InputStream): ImageBitmap? = key(name) {
+    produceState(Pictures.kept[name]) {
+        if (value == null) value = withContext(Dispatchers.IO) { runCatching { open().use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }?.also { Pictures.kept.put(name, it) }
+    }.value
+}
+private object Pictures {
+    /** So many bytes of them. */
+    val kept = object : LruCache<String, ImageBitmap>(40_000_000) { override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4 }
+}
 
 @Composable fun Quiet(says: String, size: Int = 13) = Text(says, color = LocalContentColor.current.copy(alpha = 0.65f), style = plain(size))
