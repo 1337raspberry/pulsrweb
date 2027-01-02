@@ -93,6 +93,7 @@ object Sign {
     val right = drawn("M10 7l5 5-5 5")
     val plus = drawn("M12 6v12M6 12h12")
     val minus = drawn("M6 12h12")
+    val share = drawn("M12 15V4M8 7.5L12 3.5l4 4M6.5 11H5v9.5h14V11h-1.5")
     val check = drawn("M5 12.5l4.5 4.5L19 7.5")
     val heart = drawn("M12 20S4.5 15.4 4.5 10A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10C19.5 15.4 12 20 12 20z")
     val lock = drawn("M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3")

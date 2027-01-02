@@ -1,10 +1,13 @@
 package app.pulsrviz.pulsr
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -15,6 +18,7 @@ import android.view.KeyboardShortcutInfo
 import android.view.Menu
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -67,6 +71,7 @@ class Pulsr(private val activity: MainActivity) {
             if (ear.source != null) show.start()
         }
         show.onTap = ::tapped
+        show.onPasted = ::pasted
         show.open()
     }
 
@@ -101,6 +106,32 @@ class Pulsr(private val activity: MainActivity) {
         choices.auto = false
         show.put(look)
         toPicture()
+    }
+
+    /** Puts on the look that was copied somewhere else, if there is one. */
+    fun paste() {
+        val copied = activity.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(activity)
+        show.paste(copied?.toString().orEmpty())
+    }
+    private fun pasted(how: String) {
+        if (how == "on") {
+            choices.auto = false
+            toPicture()
+        } else activity.say(if (how == "lacking") "that look uses something this app doesn’t have" else "that isn’t a pulsr look. copy one first")
+    }
+
+    /** Keeps the look that is on, with a picture of it, and does `after`. */
+    fun keep(after: () -> Unit) {
+        val look = show.look ?: return
+        val take = { show.picture {
+            choices.add(look, it)
+            after()
+        } }
+        if (show.tweaking) return take()
+        // The controls lie over the picture, and would be in it.
+        main.removeCallbacks(hide)
+        handling = false
+        main.postDelayed({ take() }, CLEAR_MS)
     }
 
     /** Opens or closes the panel that changes the look by hand. */
@@ -207,7 +238,7 @@ class Pulsr(private val activity: MainActivity) {
     }
 
     /** While something is open they wait. */
-    private fun hold() {
+    fun hold() {
         main.removeCallbacks(hide)
         handling = true
     }
@@ -229,6 +260,8 @@ class Pulsr(private val activity: MainActivity) {
     }
 
     private companion object {
+        /** How long the controls take to fade, and a little more. */
+        const val CLEAR_MS = 300L
         val STEERING = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_TAB)
         /** How long the controls stay with nothing pressed, and the line about turning the phone. */
         const val STAY_MS = 5000
@@ -265,6 +298,16 @@ class MainActivity : ComponentActivity() {
     }
 
     fun openSettings() = startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    fun say(what: String) = Toast.makeText(this, what, Toast.LENGTH_LONG).show()
+    /** A look as text, for another pulsr. Newer phones say themselves that something was copied. */
+    fun copy(text: String) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("pulsr look", text))
+        if (Build.VERSION.SDK_INT < 33) say("look copied")
+    }
+    fun share(text: String, name: String) {
+        val link = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, linkTo(text)).putExtra(Intent.EXTRA_TITLE, name)
+        runCatching { startActivity(Intent.createChooser(link, null)) }
+    }
     fun openPrivacy() { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://pulsrviz.app/privacy.html"))) } }
 
     fun stayAwake(on: Boolean) = if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

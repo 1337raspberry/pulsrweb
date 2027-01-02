@@ -29,6 +29,12 @@ enum class Fineness(val share: Float) { FULL(1f), MEDIUM(0.75f), LOW(0.5f) }
 /** A look made here and kept, as the text a link carries it in. */
 data class Mine(val id: String, val text: String, val name: String)
 
+/** A link to a look, which opens it on the site and can be pasted into any pulsr. */
+fun linkTo(text: String) = "https://pulsrviz.app/#$text"
+
+/** Looks kept by the first versions leave pulsr's opening preset unsaid, which another pulsr would take for its own. */
+private fun named(text: String) = if (text.split('&').any { it.startsWith("preset=") }) text else "preset=division&$text"
+
 /** What the person has chosen about how looks come and are drawn, kept from one time to the next. */
 class Choices(context: Context) {
     private val kept = context.getSharedPreferences("choices", Context.MODE_PRIVATE)
@@ -70,7 +76,7 @@ class Choices(context: Context) {
 
     private fun readMine(): List<Mine> {
         if (!list.baseFile.exists() && !File(folder, "looks.json.bak").exists()) return emptyList()
-        return runCatching { JSONArray(list.readFully().decodeToString()).each { Mine(it.getString("id"), it.getString("text"), it.getString("name")) } }.getOrElse {
+        return runCatching { JSONArray(list.readFully().decodeToString()).each { Mine(it.getString("id"), named(it.getString("text")), it.getString("name")) } }.getOrElse {
             Log.w(TAG, "the kept looks could not be read", it)
             list.baseFile.renameTo(File(folder, "looks-${System.currentTimeMillis()}.json"))
             emptyList()

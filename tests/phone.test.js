@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { SWAPPED } from '../vite.phone.config.js';
 import { HOLD, createHeard, WIDTH } from '../src/phone/heard.js';
+import { readPasted } from '../src/phone/pasted.js';
 import { createCapture } from '../src/phone/sound.js';
 import { createRemoteControls } from '../src/output/controls.js';
-import { defaults } from '../src/settings.js';
+import { decode, defaults, encode, writeLook } from '../src/settings.js';
 
 const where = { system: 'android', mobile: true };
 let createControls;
@@ -119,4 +120,37 @@ test('an app is given the look and may ask for another', () => {
   window.phone.base('og');
   expect(asked).toEqual([['flat', true], ['preset', 'og']]);
   expect(ios.findLast(({ look }) => look)?.look).toMatchObject({ name: 'og', whole: true });
+});
+
+test('a look is found in what is pasted: its text, a link, or a message round either', () => {
+  const look = 'preset=duke&filter=vhs';
+  for (const text of [look, ` ${look}\n`, `https://pulsrviz.app/#${look}`, `try this one https://pulsrviz.app/#${look} it is good`, `this: ${look}\nbye`]) expect(readPasted(text), text).toEqual({ look });
+  for (const text of ['', null, 'hello', 'https://pulsrviz.app/', 'a=b', 'x'.repeat(5000)]) expect(readPasted(text), String(text).slice(0, 20)).toEqual({ why: 'none' });
+});
+
+test('a link that leaves the site’s opening look unsaid is read as that one', () => {
+  const values = { ...defaults(), peak: 0.7 };
+  expect(readPasted(`https://pulsrviz.app/#${encode(values, null)}`)).toEqual({ look: writeLook(values, null) });
+});
+
+test('a look made of something that is not here is not put on as half of itself', () => {
+  for (const text of ['preset=nosuch', 'preset=duke&filter=nosuch', 'https://pulsrviz.app/#filter=nosuch']) expect(readPasted(text), text).toEqual({ why: 'lacking' });
+  // Names from before a rename are still here.
+  for (const text of ['preset=bliss', 'preset=og&backdrop=storm', 'preset=lavalamp']) expect(readPasted(text), text).toEqual({ look: text });
+});
+
+test('a pasted look is called after what it is made from', () => {
+  const ios = [];
+  window.webkit = { messageHandlers: { told: { postMessage: (what) => ios.push(what) } } };
+  const values = defaults('borealis');
+  const onPasteLook = (text) => {
+    const { values: read } = decode(text);
+    Object.assign(values, defaults(read.preset), read);
+  };
+  createControls({ where, on: {} }).makePanel({ values, rolling: { locked: [] }, onPasteLook });
+  window.phone.paste('https://pulsrviz.app/#preset=og&peak=0.70');
+  expect(ios.findLast(({ look }) => look)?.look).toMatchObject({ name: 'og', whole: false, called: 'og, tweaked' });
+  // Said each time, though it is the same again.
+  for (const text of ['nothing', 'nothing', 'preset=nosuch']) window.phone.paste(text);
+  expect(ios.flatMap(({ pasted }) => pasted ?? [])).toEqual(['on', 'none', 'none', 'lacking']);
 });

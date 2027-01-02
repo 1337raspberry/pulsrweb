@@ -3,6 +3,7 @@ package app.pulsrviz.pulsr
 // Changing the look by hand: a part at a time, each choice a picture, with the picture itself left in sight. And the looks
 // that were kept.
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -140,11 +141,7 @@ val Extent.panel: Dp get() = if (isBeside) (width * 0.44f).coerceIn(340.dp, 400.
         Box(Modifier.size(48.dp).ringed(CircleShape, out = 0.dp).clip(CircleShape).clickable(show.canGoBack, role = Role.Button) { show.back() }.alpha(if (show.canGoBack) 1f else 0.4f), Alignment.Center) { Drawn(Sign.back, 22.dp, "back") }
         NowNamed(pulsr, 18, Modifier.weight(1f))
         Chip(if (kept) "kept" else "keep", if (kept) Sign.check else Sign.heart, on = !kept, enabled = !kept && look != null) {
-            // The look as it is now, whatever is on once the picture of it has come.
-            if (look != null) show.picture {
-                choices.add(look, it)
-                view.done()
-            }
+            pulsr.keep { view.done() }
         }
         Chip("done") { pulsr.tweak(false) }
     }
@@ -348,7 +345,57 @@ class Kind(val label: String, val looks: List<String>)
 private var kinds: List<Kind>? = null
 fun kindsIn(context: android.content.Context): List<Kind> = kinds ?: JSONArray(context.assets.open("looks.json").use { it.readBytes().decodeToString() }).each { Kind(it.getString("label"), it.getJSONArray("looks").words()) }.also { kinds = it }
 
-/** One of the looks made here. A long press renames it or takes it away. */
+/** In a menu, the two ways a look goes to someone else: a link by way of any app, and its text to paste. A television has neither. */
+@Composable private fun Sending(text: String, name: String, close: () -> Unit) {
+    val activity = LocalActivity.current as? MainActivity ?: return
+    if (LocalExtent.current.isTv) return
+    DropdownMenuItem({ Text("share", style = plain(16)) }, {
+        close()
+        activity.share(text, name)
+    })
+    DropdownMenuItem({ Text("copy", style = plain(16)) }, {
+        close()
+        activity.copy(text)
+    })
+}
+
+/** The name of the look that is on, over the picture, and what can be done with it. */
+@Composable fun NowOn(pulsr: Pulsr, modifier: Modifier = Modifier) {
+    val look = pulsr.show.look
+    val view = LocalView.current
+    var asking by remember { mutableStateOf(false) }
+    // The look the menu was opened on, as another may come on by itself meanwhile.
+    var about by remember { mutableStateOf(look) }
+    val close = {
+        asking = false
+        pulsr.handle()
+    }
+    Box(modifier) {
+        Glass(onClick = {
+            about = look
+            asking = look != null
+            pulsr.hold()
+        }) {
+            Row(Modifier.height(40.dp).padding(start = 14.dp, end = 10.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+                NowNamed(pulsr, 17, Modifier.weight(1f, fill = false))
+                Drawn(Sign.down, 16.dp)
+            }
+        }
+        Tinted { DropdownMenu(asking, close) { about?.let { one ->
+            val kept = pulsr.choices.mine.any { it.text == one.text }
+            DropdownMenuItem({ Text(if (kept) "kept" else "keep", style = plain(16)) }, {
+                close()
+                pulsr.keep {
+                    view.done()
+                    pulsr.handle()
+                }
+            }, enabled = !kept && one == look)
+            Sending(one.text, pulsr.choices.nameOf(one), close)
+        } } }
+    }
+}
+
+/** One of the looks made here. A long press sends it to someone, renames it or takes it away. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable fun MineCard(pulsr: Pulsr, look: Mine) {
     val choices = pulsr.choices
@@ -356,12 +403,13 @@ fun kindsIn(context: android.content.Context): List<Kind> = kinds ?: JSONArray(c
     var asking by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     Box {
-        Column(Modifier.ringed().combinedClickable(role = Role.Button, onLongClickLabel = "rename or remove", onLongClick = { asking = true }) { pulsr.put(look) }.semantics { selected = on }, Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.ringed().combinedClickable(role = Role.Button, onLongClickLabel = if (LocalExtent.current.isTv) "rename or remove" else "share, copy, rename or remove", onLongClick = { asking = true }) { pulsr.put(look) }.semantics { selected = on }, Arrangement.spacedBy(5.dp)) {
             val image = pictureFrom(look.id) { choices.picture(look).inputStream() }
             Framed(image, Modifier.aspectRatio(16f / 10).border(if (on) 2.dp else 1.dp, Color.White.copy(alpha = if (on) 1f else 0.2f)))
             Text(look.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = plain(15))
         }
         Tinted { DropdownMenu(asking, { asking = false }) {
+            Sending(look.text, look.name) { asking = false }
             DropdownMenuItem({ Text("rename", style = plain(16)) }, {
                 asking = false
                 renaming = true

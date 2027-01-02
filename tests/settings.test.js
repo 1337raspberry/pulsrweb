@@ -373,7 +373,8 @@ test('a look as text is what a link carries, and the opening look is spelled out
   expect(writeLook(neon, null)).toBe(encode(neon, null));
   expect(writeLook(neon, null)).toBe('preset=immersive&line=neon&peak=0.70');
   const view = { position: [1, 2, 3], target: [0, 2, -7] };
-  expect(writeLook(defaults(), view)).toBe('view=1.00,2.00,3.00,0.00,2.00,-7.00');
+  expect(writeLook(defaults(), view)).toBe('preset=division&view=1.00,2.00,3.00,0.00,2.00,-7.00');
+  expect(writeLook({ ...defaults(), peak: 0.7 }, null)).toBe('preset=division&peak=0.70');
 });
 
 test('a look written as text reads back as the same look', () => {

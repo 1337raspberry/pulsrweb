@@ -13,12 +13,14 @@
 // - `making`: the preset still being made, or '' for none;
 // - `back`: whether there may be a look to go back to;
 // - `drawn`: { fps, width, height }, twice a second; `tap`: the picture was tapped;
+// - `pasted`: `on`, or why what was pasted was not put on: `none` or `lacking` (pasted.js);
 // - `laid`: { width, height }, the size the page is laid out at, once it is drawn at it.
-import { SETTINGS, writeLook } from '../settings.js';
+import { SETTINGS, readLook, writeLook } from '../settings.js';
 import { explainFailure } from '../ui/intro.js';
 import { PALETTES } from '../palettes.js';
 import { PARTS, isLocked, partOf, partsOf } from '../parts.js';
 import { post } from './host.js';
+import { readPasted } from './pasted.js';
 
 // How far a finger may move, in pixels, and how long it may stay down, in ms, and still tap.
 const TAP_REACH_PX = 10;
@@ -215,6 +217,12 @@ export function createControls({ where, on }) {
         },
         // Puts on a look from its text, as it was before the page had to be loaded again.
         put: (text) => args.onPasteLook(text),
+        // Puts on a look that came from somewhere else, and tells the app as `pasted` how that went.
+        paste(text) {
+          const { look, why } = readPasted(text);
+          if (look) making(() => args.onPasteLook(look), readLook(look).values.preset);
+          post({ pasted: why ?? 'on' });
+        },
         // How much of the screen's fineness is drawn, each way.
         share(next) {
           if (next === share) return;

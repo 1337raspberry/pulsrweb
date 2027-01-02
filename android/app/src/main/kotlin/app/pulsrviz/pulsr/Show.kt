@@ -85,6 +85,7 @@ class Show(private val context: Activity) {
         private set
     var onReady: () -> Unit = {}
     var onTap: () -> Unit = {}
+    var onPasted: (String) -> Unit = {}
 
     private val main = Handler(Looper.getMainLooper())
     private val set = HashMap<String, String>()
@@ -200,6 +201,7 @@ class Show(private val context: Activity) {
                 }
             }
             "tap" -> onTap()
+            "pasted" -> onPasted(said.getString(part))
         }
     }
 
@@ -227,6 +229,7 @@ class Show(private val context: Activity) {
     fun stop() = say("stop()")
     fun pick(look: String) = say("pick(${JSONObject.quote(look)})")
     fun put(look: Mine) = say("put(${JSONObject.quote(look.text)})")
+    fun paste(text: String) = say("paste(${JSONObject.quote(text)})")
     fun roll() = say("roll()")
     fun back() = say("back()")
     fun front() = say("front()")

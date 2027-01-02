@@ -1175,10 +1175,12 @@ export function encode(values, view) {
 }
 
 // A look as text, to keep or to hand to someone: what a link to it carries after its `#`.
-// The opening look, which a link leaves unsaid, is spelled out, so there is always
-// something to copy.
+// The preset is always named, the opening one too, which a link leaves unsaid: an app on a
+// phone may open on another.
 export function writeLook(values, view) {
-  return encode(values, view) || `preset=${OPENING_PRESET}`;
+  const text = encode(values, view);
+  if ((values.preset ?? OPENING_PRESET) !== OPENING_PRESET) return text;
+  return [`preset=${OPENING_PRESET}`, text].filter(Boolean).join('&');
 }
 
 // The look written in `text`, which may be a whole link to one: what decode() makes of

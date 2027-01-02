@@ -175,6 +175,10 @@ import kotlinx.coroutines.launch
     Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
         Capped { Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("pick a look", Modifier.weight(1f).semantics { heading() }, style = plain(30))
+            if (!LocalExtent.current.isTv) {
+                Link("paste", 17) { pulsr.paste() }
+                Spacer(Modifier.width(22.dp))
+            }
             Link(if (pulsr.picked) "close" else "skip", 17) { pulsr.toPicture() }
         } }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(20.dp)) {
@@ -307,7 +311,7 @@ private val TWEAK = Color(0xE0314674)
     val first = rememberFirst()
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Glass(modifier = Modifier.weight(1f, fill = false)) { NowNamed(pulsr, 17, Modifier.height(40.dp).padding(horizontal = 14.dp)) }
+            NowOn(pulsr, Modifier.weight(1f, fill = false))
             val locked = show.locked
             Glass(tint = TWEAK, onClick = { pulsr.tweak(true) }, modifier = Modifier.semantics { contentDescription = if (locked > 0) "tweak, $locked locked" else "tweak" }) {
                 Row(Modifier.height(40.dp).padding(start = 12.dp, end = 16.dp).clearAndSetSemantics {}, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
