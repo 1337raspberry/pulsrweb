@@ -45,6 +45,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,6 +62,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -79,6 +83,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlin.math.pow
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun App(pulsr: Pulsr) {
     val activity = LocalActivity.current as? MainActivity
     val bare = pulsr.place == Place.PICTURE && pulsr.ear.source != null
@@ -88,8 +93,9 @@ import kotlinx.coroutines.launch
     MaterialTheme(darkColorScheme(primary = Lit, onPrimary = Color.Black, secondaryContainer = Color(0xFF2F4778), onSecondaryContainer = Color.White, surface = Color(0xFF101012), surfaceContainerLow = Color(0xFF101012))) {
         Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val extent = Extent(maxWidth, maxHeight, LocalConfiguration.current.smallestScreenWidthDp < 600 && activity?.isInMultiWindowMode != true)
-                CompositionLocalProvider(LocalExtent provides extent) { Everything(pulsr) }
+                val tv = LocalContext.current.isTv
+                val extent = Extent(maxWidth, maxHeight, !tv && LocalConfiguration.current.smallestScreenWidthDp < 600 && activity?.isInMultiWindowMode != true, tv)
+                CompositionLocalProvider(LocalExtent provides extent, LocalRippleConfiguration provides UNTINTED) { Everything(pulsr) }
             }
         }
     }
@@ -165,6 +171,7 @@ import kotlinx.coroutines.launch
     val noted = pulsr.ear.note != null
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
+    val first = rememberFirst()
     Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
         Capped { Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("pick a look", Modifier.weight(1f).semantics { heading() }, style = plain(30))
@@ -175,12 +182,12 @@ import kotlinx.coroutines.launch
             for (kind in all) {
                 val head = at
                 at += 1 + kind.looks.size
-                Text(kind.label, Modifier.clickable(role = Role.Button) { scope.launch { grid.animateScrollToItem(head) } }.padding(vertical = 10.dp).alpha(0.8f), style = plain(16))
+                Text(kind.label, Modifier.ringed().clickable(role = Role.Button) { scope.launch { grid.animateScrollToItem(head) } }.padding(vertical = 10.dp).alpha(0.8f), style = plain(16))
             }
         }
         LazyVerticalGrid(GridCells.Adaptive(150.dp), state = grid, contentPadding = PaddingValues(20.dp, 10.dp, 20.dp, 24.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             val whole: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
-            item(span = whole) { Box { RandomBox(pulsr) } }
+            item(span = whole) { Box { RandomBox(pulsr, Modifier.focusRequester(first)) } }
             if (noted) item(span = whole) { NoteBox(pulsr) }
             if (mine.isNotEmpty()) {
                 item(span = whole) { Head("mine") }
@@ -198,17 +205,17 @@ import kotlinx.coroutines.launch
 
 @Composable private fun Card(pulsr: Pulsr, look: String) {
     val on = pulsr.show.look?.let { it.whole && it.name == look } == true
-    Column(Modifier.clickable(role = Role.Button) { pulsr.pick(look) }.semantics { selected = on }, Arrangement.spacedBy(5.dp)) {
+    Column(Modifier.ringed().clickable(role = Role.Button) { pulsr.pick(look) }.semantics { selected = on }, Arrangement.spacedBy(5.dp)) {
         Picture(look, Modifier.border(if (on) 2.dp else 1.dp, Color.White.copy(alpha = if (on) 1f else 0.2f)))
         Text(look, maxLines = 1, style = plain(15))
     }
 }
 
 /** Sets it off changing by itself, with the two things about that worth a thought first. */
-@Composable private fun RandomBox(pulsr: Pulsr) {
+@Composable private fun RandomBox(pulsr: Pulsr, first: Modifier) {
     val choices = pulsr.choices
     Column(Modifier.widthIn(max = 560.dp)) {
-        AnswerBox(main = true, onClick = pulsr::setOff) {
+        AnswerBox(main = true, first, onClick = pulsr::setOff) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Drawn(Sign.dice, 28.dp)
                 Column {
@@ -246,7 +253,8 @@ import kotlinx.coroutines.launch
         Column(Modifier.fillMaxSize().padding(16.dp, 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Fading(handling) { Capped { TopBar(pulsr) } }
-                if (pulsr.sheet == null) NoteBox(pulsr)
+                // Chosen only along with the controls, or it would be left ringed over the bare picture.
+                if (pulsr.sheet == null) Box(Modifier.focusProperties { canFocus = handling }) { NoteBox(pulsr) }
             }
             Spacer(Modifier.weight(1f))
             Fading(handling) { Capped { BottomBar(pulsr) } }
@@ -266,7 +274,7 @@ private val TWEAK = Color(0xE0314674)
         Glass(onClick = { pulsr.openSheet(Sheet.SOURCES) }) {
             Row(Modifier.height(48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 Meter(pulsr.ear)
-                Text(pulsr.ear.source?.short ?: "", style = plain(17))
+                Text(pulsr.ear.source?.short(extent.isTv) ?: "", style = plain(17))
                 Drawn(Sign.down, 18.dp, "change it")
             }
         }
@@ -296,6 +304,7 @@ private val TWEAK = Color(0xE0314674)
     val view = LocalView.current
     val show = pulsr.show
     val choices = pulsr.choices
+    val first = rememberFirst()
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Glass(modifier = Modifier.weight(1f, fill = false)) { NowNamed(pulsr, 17, Modifier.height(40.dp).padding(horizontal = 14.dp)) }
@@ -311,7 +320,7 @@ private val TWEAK = Color(0xE0314674)
         Glass(RoundedCornerShape(28.dp)) {
             Row(Modifier.widthIn(max = 440.dp).padding(horizontal = 8.dp)) {
                 Press(pulsr, Sign.back, "back", enabled = show.canGoBack) { show.back() }
-                Press(pulsr, Sign.dice, "random") {
+                Press(pulsr, Sign.dice, "random", Modifier.focusRequester(first)) {
                     view.tick()
                     show.roll()
                 }
@@ -323,10 +332,10 @@ private val TWEAK = Color(0xE0314674)
     }
 }
 
-@Composable private fun androidx.compose.foundation.layout.RowScope.Press(pulsr: Pulsr, sign: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean = false, enabled: Boolean = true, act: () -> Unit) {
+@Composable private fun androidx.compose.foundation.layout.RowScope.Press(pulsr: Pulsr, sign: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier = Modifier, on: Boolean = false, enabled: Boolean = true, act: () -> Unit) {
     val colour = if (on) Lit else Color.White
     Column(
-        Modifier.weight(1f).clickable(enabled, role = Role.Button) {
+        modifier.weight(1f).ringed(RoundedCornerShape(20.dp), out = (-4).dp).clickable(enabled, role = Role.Button) {
             pulsr.handle()
             act()
         }.height(66.dp).alpha(if (enabled) 1f else 0.4f).semantics { selected = on },

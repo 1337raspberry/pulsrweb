@@ -107,6 +107,9 @@ class Show(private val context: Activity) {
         made.setBackgroundColor(Color.BLACK)
         made.isVerticalScrollBarEnabled = false
         made.isHorizontalScrollBarEnabled = false
+        // Or it takes every press of a remote or a keyboard, and nothing over it can be chosen.
+        made.isFocusable = false
+        made.isFocusableInTouchMode = false
         made.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         made.webViewClient = Client()
         made.webChromeClient = object : WebChromeClient() {
@@ -159,7 +162,7 @@ class Show(private val context: Activity) {
         // Time and again in a minute it is not the look, and its own first one is all that is left to try.
         putBack = good.takeIf { fallen.size < 3 }
         if (fallen.size > 5) {
-            broken = "the picture keeps stopping on this phone"
+            broken = "the picture keeps stopping on this ${context.thing}"
             return
         }
         val old = view

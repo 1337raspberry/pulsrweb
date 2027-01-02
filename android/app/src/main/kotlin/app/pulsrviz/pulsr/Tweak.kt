@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +59,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -69,6 +72,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -132,7 +137,7 @@ val Extent.panel: Dp get() = if (isBeside) (width * 0.44f).coerceIn(340.dp, 400.
     val kept = choices.mine.any { it.text == look?.text }
     val view = LocalView.current
     Row(Modifier.padding(horizontal = MARGIN), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clip(CircleShape).clickable(show.canGoBack, role = Role.Button) { show.back() }.alpha(if (show.canGoBack) 1f else 0.4f), Alignment.Center) { Drawn(Sign.back, 22.dp, "back") }
+        Box(Modifier.size(48.dp).ringed(CircleShape, out = 0.dp).clip(CircleShape).clickable(show.canGoBack, role = Role.Button) { show.back() }.alpha(if (show.canGoBack) 1f else 0.4f), Alignment.Center) { Drawn(Sign.back, 22.dp, "back") }
         NowNamed(pulsr, 18, Modifier.weight(1f))
         Chip(if (kept) "kept" else "keep", if (kept) Sign.check else Sign.heart, on = !kept, enabled = !kept && look != null) {
             // The look as it is now, whatever is on once the picture of it has come.
@@ -151,12 +156,12 @@ val Extent.panel: Dp get() = if (isBeside) (width * 0.44f).coerceIn(340.dp, 400.
     val failed = show.failed
     Row(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         if (show.making.isNotEmpty()) CircularProgressIndicator(Modifier.size(16.dp), Color.White, 1.5.dp)
-        Text(show.making.ifEmpty { if (failed != null) "$failed won’t draw on this phone" else pulsr.choices.nameOf(show.look) }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = plain(size))
+        Text(show.making.ifEmpty { if (failed != null) "$failed won’t draw on this ${LocalContext.current.thing}" else pulsr.choices.nameOf(show.look) }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = plain(size))
     }
 }
 
 @Composable private fun Chip(says: String, sign: ImageVector? = null, on: Boolean = false, enabled: Boolean = true, act: () -> Unit) {
-    Surface(act, enabled = enabled, shape = CircleShape, color = if (on) Lit else Color.White.copy(alpha = 0.13f), contentColor = if (on) Color.Black else Color.White) {
+    Surface(act, Modifier.ringed(CircleShape), enabled = enabled, shape = CircleShape, color = if (on) Lit else Color.White.copy(alpha = 0.13f), contentColor = if (on) Color.Black else Color.White) {
         Row(Modifier.height(38.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             if (sign != null) Drawn(sign, 17.dp)
             Text(says, maxLines = 1, softWrap = false, style = plain(16))
@@ -165,19 +170,21 @@ val Extent.panel: Dp get() = if (isBeside) (width * 0.44f).coerceIn(340.dp, 400.
 }
 
 /** The parts. Where the row goes on to a side it fades out there, under an arrow that moves it on. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable private fun PartRow(show: Show, open: String, pick: (String) -> Unit) {
     val parts = show.parts
     val row = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val at = parts.indexOfFirst { it.name == open }
+    val first = rememberFirst()
     // Again when the row is made longer or shorter, as by turning the screen.
     LaunchedEffect(at) { if (at >= 0) snapshotFlow { row.layoutInfo.viewportSize.width }.collectLatest { if (it > 0) row.centre(at) } }
     Box(Modifier.fillMaxWidth().height(48.dp)) {
-        LazyRow(Modifier.fillMaxSize().selectableGroup(), row, PaddingValues(horizontal = MARGIN), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides MIDDLE) { LazyRow(Modifier.fillMaxSize().selectableGroup(), row, PaddingValues(horizontal = MARGIN), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             items(parts, { it.name }) { part ->
                 val on = part.name == open
                 // Pressed in all of the row's height, which is more than the chip's.
-                Box(Modifier.height(48.dp).selectable(on, part.works, Role.Tab) { pick(part.name) }.semantics { if (part.locked) stateDescription = "locked" }.alpha(if (part.works) 1f else 0.35f), Alignment.Center) {
+                Box((if (on) Modifier.focusRequester(first) else Modifier).height(48.dp).ringed(CircleShape, out = (-3).dp).selectable(on, part.works, Role.Tab) { pick(part.name) }.semantics { if (part.locked) stateDescription = "locked" }.alpha(if (part.works) 1f else 0.35f), Alignment.Center) {
                     Row(Modifier.height(36.dp).background(if (on) Color.White else Color.White.copy(alpha = 0.08f), CircleShape).padding(horizontal = 14.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
                         val colour = if (on) Color.Black else Color.White
                         Text(part.name, color = colour, maxLines = 1, softWrap = false, style = plain(16))
@@ -185,7 +192,7 @@ val Extent.panel: Dp get() = if (isBeside) (width * 0.44f).coerceIn(340.dp, 400.
                     }
                 }
             }
-        }
+        } }
         for (onward in listOf(false, true)) {
             AnimatedVisibility(if (onward) row.canScrollForward else row.canScrollBackward, Modifier.align(if (onward) Alignment.CenterEnd else Alignment.CenterStart), enter = fadeIn(), exit = fadeOut()) {
                 More(onward) { scope.launch { row.animateScrollBy((if (onward) 1 else -1) * row.layoutInfo.viewportSize.width * 2 / 3f) } }
@@ -194,10 +201,17 @@ val Extent.panel: Dp get() = if (isBeside) (width * 0.44f).coerceIn(340.dp, 400.
     }
 }
 
+/** What a remote goes to in the row comes to the middle, clear of the arrows. */
+@OptIn(ExperimentalFoundationApi::class)
+private val MIDDLE = object : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = offset + (size - containerSize) / 2
+}
+
 @Composable private fun More(onward: Boolean, act: () -> Unit) {
     val fade = listOf(PANEL.copy(alpha = 0f), PANEL.copy(alpha = 0.9f), PANEL)
     Box(Modifier.width(FADE).fillMaxHeight().background(Brush.horizontalGradient(if (onward) fade else fade.reversed())), if (onward) Alignment.CenterEnd else Alignment.CenterStart) {
-        Box(Modifier.size(48.dp).clickable(null, null, role = Role.Button, onClick = act), Alignment.Center) {
+        // For a finger alone: a remote moves the row by going along it.
+        Box(Modifier.size(48.dp).focusProperties { canFocus = false }.clickable(null, null, role = Role.Button, onClick = act), Alignment.Center) {
             Box(Modifier.size(36.dp).background(Color(0xFF333336), CircleShape), Alignment.Center) { Drawn(if (onward) Sign.right else Sign.left, 22.dp, if (onward) "more parts" else "earlier parts") }
         }
     }
@@ -272,7 +286,7 @@ private fun cellsOf(show: Show, part: Part, kinds: List<Kind>): List<Cell> = bui
 }
 
 @Composable private fun Tile(cell: Cell, on: Boolean) {
-    Column(Modifier.selectable(on, role = Role.Button, onClick = cell.act), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+    Column(Modifier.ringed(RoundedCornerShape(14.dp)).selectable(on, role = Role.Button, onClick = cell.act), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).border(if (on) 3.dp else 1.dp, if (on) Lit else Color.White.copy(alpha = 0.15f), RoundedCornerShape(12.dp))) {
             Box(Modifier.fillMaxSize().padding(if (on) 3.dp else 1.dp).clip(RoundedCornerShape(if (on) 9.dp else 11.dp))) { cell.content() }
         }
@@ -300,7 +314,7 @@ private fun colourOf(hex: String) = Color(hex.drop(1).toLong(16) or 0xFF000000)
 }
 
 @Composable private fun Step(sign: ImageVector, says: String, enabled: Boolean, act: () -> Unit) =
-    Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled, role = Role.Button, onClick = act).alpha(if (enabled) 1f else 0.3f), Alignment.Center) {
+    Box(Modifier.size(48.dp).ringed(CircleShape, out = (-2).dp).clip(CircleShape).clickable(enabled, role = Role.Button, onClick = act).alpha(if (enabled) 1f else 0.3f), Alignment.Center) {
         Box(Modifier.size(38.dp).background(Color.White.copy(alpha = 0.13f), CircleShape), Alignment.Center) { Drawn(sign, 20.dp, says) }
     }
 
@@ -342,12 +356,12 @@ fun kindsIn(context: android.content.Context): List<Kind> = kinds ?: JSONArray(c
     var asking by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     Box {
-        Column(Modifier.combinedClickable(role = Role.Button, onLongClickLabel = "rename or remove", onLongClick = { asking = true }) { pulsr.put(look) }.semantics { selected = on }, Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.ringed().combinedClickable(role = Role.Button, onLongClickLabel = "rename or remove", onLongClick = { asking = true }) { pulsr.put(look) }.semantics { selected = on }, Arrangement.spacedBy(5.dp)) {
             val image = pictureFrom(look.id) { choices.picture(look).inputStream() }
             Framed(image, Modifier.aspectRatio(16f / 10).border(if (on) 2.dp else 1.dp, Color.White.copy(alpha = if (on) 1f else 0.2f)))
             Text(look.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = plain(15))
         }
-        DropdownMenu(asking, { asking = false }) {
+        Tinted { DropdownMenu(asking, { asking = false }) {
             DropdownMenuItem({ Text("rename", style = plain(16)) }, {
                 asking = false
                 renaming = true
@@ -356,19 +370,19 @@ fun kindsIn(context: android.content.Context): List<Kind> = kinds ?: JSONArray(c
                 asking = false
                 choices.remove(look)
             })
-        }
+        } }
     }
     if (renaming) Renaming(look, { renaming = false }) { choices.rename(look, it) }
 }
 
 @Composable private fun Renaming(look: Mine, close: () -> Unit, save: (String) -> Unit) {
     var name by remember { mutableStateOf(look.name) }
-    AlertDialog(close, {
+    Tinted { AlertDialog(close, {
         TextButton({
             save(name)
             close()
         }) { Text("save", style = plain(17)) }
     }, dismissButton = { TextButton(close) { Text("never mind", style = plain(17)) } },
         title = { Text("call it what?", style = plain(22)) },
-        text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().semantics { contentDescription = "name" }, singleLine = true, textStyle = plain(18)) })
+        text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().semantics { contentDescription = "name" }, singleLine = true, textStyle = plain(18)) }) }
 }

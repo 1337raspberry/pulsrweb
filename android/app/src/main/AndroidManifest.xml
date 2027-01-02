@@ -5,14 +5,18 @@
   <!-- To read the sound the phone is playing. -->
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
   <uses-feature android:name="android.hardware.microphone" android:required="false" />
+  <!-- A television too, where there is a remote and no touching. -->
+  <uses-feature android:name="android.software.leanback" android:required="false" />
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
-  <application android:label="pulsr" android:icon="@mipmap/icon" android:theme="@style/Dark" android:allowBackup="false" android:appCategory="audio">
+  <application android:label="pulsr" android:icon="@mipmap/icon" android:banner="@drawable/banner" android:theme="@style/Dark" android:allowBackup="false" android:appCategory="audio">
     <!-- A turn or a new size is the page's to follow, as being made again would lose the picture. -->
     <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
         android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
+        <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
       </intent-filter>
     </activity>
   </application>

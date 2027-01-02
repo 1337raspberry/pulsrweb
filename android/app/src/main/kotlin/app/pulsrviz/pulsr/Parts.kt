@@ -32,11 +32,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
@@ -46,9 +52,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +81,7 @@ private val EDGE = Color.White.copy(alpha = 0.22f)
 object Sign {
     val mic = drawn("M9 5.5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3")
     val phone = drawn("M8.5 3h7a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM3.5 9v6M20.5 9v6M11 18h2")
+    val tv = drawn("M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5zM8.5 19.5h7")
     val dice = drawn("M6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11A2.5 2.5 0 0 1 6.5 4zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01")
     val back = drawn("M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H9")
     val auto = drawn("M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4")
@@ -101,32 +110,37 @@ object Sign {
 /** What the controls over the picture stand on. */
 @Composable fun Glass(shape: Shape = CircleShape, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, tint: Color = GLASS, content: @Composable () -> Unit) {
     if (onClick == null) Surface(modifier, shape, tint, Color.White, border = BorderStroke(1.dp, EDGE), content = content)
-    else Surface(onClick, modifier, shape = shape, color = tint, contentColor = Color.White, border = BorderStroke(1.dp, EDGE), content = content)
+    else Surface(onClick, modifier.ringed(shape), shape = shape, color = tint, contentColor = Color.White, border = BorderStroke(1.dp, EDGE), content = content)
 }
 
-/** A box with an answer in it. The one to lead with is filled in. */
-@Composable fun AnswerBox(main: Boolean = false, onClick: () -> Unit, content: @Composable () -> Unit) {
-    Surface(onClick, Modifier.fillMaxWidth(), color = if (main) Color.White else Color.Black.copy(alpha = 0.7f), contentColor = if (main) Color.Black else Color.White,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = if (main) 1f else 0.45f))) { Box(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) { content() } }
+/** A box with an answer in it. The one to lead with is filled in, or with a remote the one it has chosen. */
+@Composable fun AnswerBox(main: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit, content: @Composable () -> Unit) {
+    var chosen by remember { mutableStateOf(false) }
+    val filled = if (LocalInputModeManager.current.inputMode == InputMode.Keyboard) chosen else main
+    Surface(onClick, modifier.onFocusChanged { chosen = it.isFocused }.fillMaxWidth(), color = if (filled) Color.White else Color.Black.copy(alpha = 0.7f), contentColor = if (filled) Color.Black else Color.White,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = if (filled) 1f else 0.45f))) { Box(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) { content() } }
 }
 
-val Source.sign get() = if (this == Source.ROOM) Sign.mic else Sign.phone
-val Source.short get() = if (this == Source.ROOM) "my mic" else "this phone"
-private val Source.label get() = if (this == Source.ROOM) "in this room, use my mic" else "on my phone in another app"
-private val Source.blurb get() = if (this == Source.ROOM) "pulsr listens to the room. anything playing out loud works, headphones don’t"
-    else "headphones work. android asks for the microphone to do it, but it isn’t the mic that gets used"
+private fun Source.sign(tv: Boolean) = if (this == Source.ROOM) Sign.mic else if (tv) Sign.tv else Sign.phone
+fun Source.short(tv: Boolean) = if (this == Source.ROOM) "my mic" else if (tv) "this tv" else "this phone"
+private fun Source.label(tv: Boolean) = if (this == Source.ROOM) "in this room, use my mic" else if (tv) "on this tv in another app" else "on my phone in another app"
+private fun Source.blurb(tv: Boolean) = if (this == Source.ROOM) "pulsr listens to the room. anything playing out loud works, headphones don’t"
+    else (if (tv) "" else "headphones work. ") + "android asks for the microphone to do it, but it isn’t the mic that gets used"
 
-/** Where is the music? */
+/** Where is the music? A television seldom has a microphone, so there its own sound comes first. */
 @Composable fun Sources(pulsr: Pulsr) {
+    val tv = LocalExtent.current.isTv
+    val first = rememberFirst()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (source in Source.entries) {
+        for (source in if (tv) Source.entries.reversed() else Source.entries) {
             val now = pulsr.ear.source
-            AnswerBox(main = if (now == null) source == Source.ROOM else source == now, onClick = { pulsr.use(source) }) {
+            val leads = source == (now ?: if (tv) Source.PHONE else Source.ROOM)
+            AnswerBox(main = leads, if (leads) Modifier.focusRequester(first) else Modifier, onClick = { pulsr.use(source) }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Drawn(source.sign, 26.dp)
+                    Drawn(source.sign(tv), 26.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(source.label, style = plain(19))
-                        Text(if (source == now) "listening now" else source.blurb, Modifier.alpha(0.75f), style = plain(14))
+                        Text(source.label(tv), style = plain(19))
+                        Text(if (source == now) "listening now" else source.blurb(tv), Modifier.alpha(0.75f), style = plain(14))
                     }
                 }
             }
@@ -144,23 +158,23 @@ private val Source.blurb get() = if (this == Source.ROOM) "pulsr listens to the 
         val offer = note.offer?.takeIf { pulsr.ear.source != null }
         if (note.settings || pulsr.ear.source != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
             if (note.settings) Link("open settings") { activity?.openSettings() }
-            if (offer != null) Link(if (offer == Source.ROOM) "use my mic" else "hear this phone") { pulsr.use(offer) }
+            if (offer != null) Link(if (offer == Source.ROOM) "use my mic" else if (LocalExtent.current.isTv) "hear this tv" else "hear this phone") { pulsr.use(offer) }
             Link("never mind", faint = true) { pulsr.ear.dismissNote() }
         }
     }
 }
 
 @Composable fun Link(says: String, size: Int = 16, faint: Boolean = false, onClick: () -> Unit) =
-    Text(says, Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp).alpha(if (faint) 0.7f else 1f), style = plain(size).copy(textDecoration = TextDecoration.Underline))
+    Text(says, Modifier.ringed().clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp).alpha(if (faint) 0.7f else 1f), style = plain(size).copy(textDecoration = TextDecoration.Underline))
 
 /** The size of the screen, or of the app's window on it, which every screen is laid out by: it may be turned, folded or shared
- *  with another app. `turns` is whether the app may turn the screen, which a large one and a shared one refuse. */
-data class Extent(val width: Dp, val height: Dp, val turns: Boolean) {
+ *  with another app. `turns` is whether the app may turn the screen, which a large one and a shared one refuse and a television cannot. */
+data class Extent(val width: Dp, val height: Dp, val turns: Boolean, val isTv: Boolean) {
     val isWide get() = width > height
     /** Too low for one thing under the other. */
     val isLow get() = isWide && height < 560.dp
 }
-val LocalExtent = staticCompositionLocalOf { Extent(0.dp, 0.dp, false) }
+val LocalExtent = staticCompositionLocalOf { Extent(0.dp, 0.dp, false, false) }
 
 /** Holds large lettering to what bars of one height have room for. */
 @Composable fun Capped(content: @Composable () -> Unit) {

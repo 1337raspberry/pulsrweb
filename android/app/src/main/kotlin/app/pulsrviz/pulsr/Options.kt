@@ -42,12 +42,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -63,8 +66,10 @@ import kotlinx.coroutines.withContext
         BackHandler(up != null) { pulsr.openSheet(up!!) }
         // A sheet is a window of its own, so a keyboard is heard here as well as in the activity.
         val keys = remember { FocusRequester() }
-        LaunchedEffect(Unit) { keys.requestFocus() }
-        Column(Modifier.onPreviewKeyEvent { it.type == KeyEventType.KeyDown && pulsr.pressed(it.nativeKeyEvent) }.focusRequester(keys).focusable().verticalScroll(remember(pulsr.sheet) { androidx.compose.foundation.ScrollState(0) }).padding(start = 24.dp, end = 24.dp, bottom = 24.dp), Arrangement.spacedBy(6.dp)) {
+        // With a remote it is whatever is chosen in the sheet that hears them, and back would go to this first instead of out.
+        val remote = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+        LaunchedEffect(Unit) { if (!remote) keys.requestFocus() }
+        Column(Modifier.onPreviewKeyEvent { it.type == KeyEventType.KeyDown && pulsr.pressed(it.nativeKeyEvent) }.focusRequester(keys).focusable(!remote).verticalScroll(remember(pulsr.sheet) { androidx.compose.foundation.ScrollState(0) }).padding(start = 24.dp, end = 24.dp, bottom = 24.dp), Arrangement.spacedBy(6.dp)) {
             when (pulsr.sheet) {
                 Sheet.SOURCES -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text("where is the music?", style = plain(26))
@@ -82,7 +87,8 @@ import kotlinx.coroutines.withContext
 
 /** What the sheet is, with the way back to the one it came from, and out. */
 @Composable private fun Top(pulsr: Pulsr, says: String, up: Sheet? = null) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    if (up != null) Box(Modifier.offset((-14).dp).size(48.dp).clip(CircleShape).clickable(role = Role.Button) { pulsr.openSheet(up) }, Alignment.Center) { Drawn(Sign.left, 26.dp, "back") }
+    val first = rememberFirst()
+    if (up != null) Box(Modifier.offset((-14).dp).size(48.dp).ringed(CircleShape, out = 0.dp).focusRequester(first).clip(CircleShape).clickable(role = Role.Button) { pulsr.openSheet(up) }, Alignment.Center) { Drawn(Sign.left, 26.dp, "back") }
     Text(says, Modifier.weight(1f).semantics { heading() }, style = plain(26))
     Link("done", 17) { pulsr.closeSheet() }
 }
@@ -95,14 +101,17 @@ import kotlinx.coroutines.withContext
 
 @Composable private fun Options(pulsr: Pulsr) {
     val choices = pulsr.choices
+    // Off to the side, where a remote going down the list would pass it by.
+    val often = remember { FocusRequester() }
+    val tv = LocalExtent.current.isTv
     Top(pulsr, "options")
     Quiet("random", 15)
-    Choice("auto", "a new random look every so often", choices.auto) { choices.auto = it }
+    Choice("auto", "a new random look every so often", choices.auto, Modifier.focusRequester(rememberFirst()).focusProperties { down = often }) { choices.auto = it }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text("how often", Modifier.padding(end = 16.dp), style = plain(17))
-        EveryPicker(choices, Modifier.weight(1f, fill = false))
+        EveryPicker(choices, Modifier.weight(1f, fill = false).focusRequester(often))
     }
-    Choice("3D looks", "random ones can be whole worlds. they use the most battery, and older phones struggle", choices.deep) { choices.deep = it }
+    Choice("3D looks", if (tv) "random ones can be whole worlds. older tvs struggle" else "random ones can be whole worlds. they use the most battery, and older phones struggle", choices.deep, Modifier.focusProperties { up = often }) { choices.deep = it }
     Choice("even more random", "the shape, the depth and the camera get rolled too", choices.wild) { choices.wild = it }
     Line()
     Choice("milky mode", "every look, picked or random, gets folded up like a kaleidoscope", choices.milky) { choices.milky = it }
@@ -117,19 +126,23 @@ import kotlinx.coroutines.withContext
     val activity = LocalActivity.current as? MainActivity
     Top(pulsr, "advanced", up = Sheet.OPTIONS)
     Quiet("resolution", 15)
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+    Tinted { SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Fineness.entries.forEachIndexed { n, one ->
             SegmentedButton(choices.fineness == one, { choices.fineness = one }, SegmentedButtonDefaults.itemShape(n, Fineness.entries.size)) { Text(one.name.lowercase(), style = plain(16)) }
         }
-    }
+    } }
     val drawn = pulsr.show.drawn
     Pair("now", "${drawn.width} × ${drawn.height}, ${drawn.fps} fps")
-    Quiet("lower is softer to look at, and easier on the battery")
+    // A television has no battery, no finger to drag the camera with, and seldom a browser.
+    val tv = LocalExtent.current.isTv
+    Quiet(if (tv) "lower is softer to look at, and runs faster" else "lower is softer to look at, and easier on the battery")
     Line()
-    Press("put the camera back") { pulsr.show.front() }
-    Quiet("for when you’ve dragged it somewhere daft")
-    Line()
-    Press("privacy") { activity?.openPrivacy() }
+    if (!tv) {
+        Press("put the camera back") { pulsr.show.front() }
+        Quiet("for when you’ve dragged it somewhere daft")
+        Line()
+    }
+    if (tv) Pair("privacy", "pulsrviz.app/privacy.html") else Press("privacy") { activity?.openPrivacy() }
     Press("licences") { pulsr.openSheet(Sheet.LICENCES) }
     Pair("pulsr", BuildConfig.VERSION_NAME)
 }
@@ -139,11 +152,12 @@ import kotlinx.coroutines.withContext
     // In pieces, as one this long is slow to lay out.
     val text by produceState(emptyList<String>()) { value = withContext(Dispatchers.IO) { listOf("page/THIRD_PARTY_LICENSES.txt", "app-licences.txt").flatMap { file -> assets.open(file).use { it.readBytes().decodeToString() }.split("\n\n") } } }
     Top(pulsr, "licences", up = Sheet.ADVANCED)
-    for (piece in text) Text(piece, style = plain(11).copy(fontFamily = FontFamily.Monospace))
+    // Each can be chosen, as a remote scrolls by going from one to the next.
+    for (piece in text) Text(piece, Modifier.focusable(), style = plain(11).copy(fontFamily = FontFamily.Monospace))
 }
 
-@Composable private fun Choice(label: String, blurb: String, on: Boolean, set: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = set).padding(vertical = 8.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+@Composable private fun Choice(label: String, blurb: String, on: Boolean, modifier: Modifier = Modifier, set: (Boolean) -> Unit) {
+    Row(modifier.fillMaxWidth().ringed(out = 6.dp).toggleable(on, role = Role.Switch, onValueChange = set).padding(vertical = 8.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, style = plain(17))
             Quiet(blurb)
@@ -153,24 +167,24 @@ import kotlinx.coroutines.withContext
 }
 
 /** A switch. With nothing to do of its own, what it is in is what is pressed. */
-@Composable fun Flip(on: Boolean, set: ((Boolean) -> Unit)?) = Switch(on, set, colors = SwitchDefaults.colors(checkedTrackColor = Lit, checkedThumbColor = Color.White))
+@Composable fun Flip(on: Boolean, set: ((Boolean) -> Unit)?) = Switch(on, set, if (set == null) Modifier else Modifier.ringed(CircleShape), colors = SwitchDefaults.colors(checkedTrackColor = Lit, checkedThumbColor = Color.White))
 
-@Composable private fun Press(label: String, onClick: () -> Unit) = Box(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp), Alignment.CenterStart) { Text(label, style = plain(17)) }
+@Composable private fun Press(label: String, onClick: () -> Unit) = Box(Modifier.fillMaxWidth().ringed(out = 6.dp).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp), Alignment.CenterStart) { Text(label, style = plain(17)) }
 
 @Composable private fun Line() = HorizontalDivider(Modifier.padding(vertical = 8.dp), color = Color.White.copy(alpha = 0.18f))
 
 @Composable fun EveryPicker(choices: Choices, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        Row(Modifier.clickable(role = Role.DropdownList) { open = true }.heightIn(min = 48.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        Row(Modifier.ringed().clickable(role = Role.DropdownList) { open = true }.heightIn(min = 48.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             Text("every ${choices.every.said}", Modifier.weight(1f, fill = false), style = plain(16))
             Drawn(Sign.down, 18.dp)
         }
-        DropdownMenu(open, { open = false }) {
+        Tinted { DropdownMenu(open, { open = false }) {
             for (every in Every.ALL) DropdownMenuItem({ Text("every ${every.said}", color = if (every == choices.every) Lit else Color.White, style = plain(16)) }, {
                 choices.every = every
                 open = false
             })
-        }
+        } }
     }
 }

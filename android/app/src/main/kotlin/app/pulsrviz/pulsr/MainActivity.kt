@@ -192,6 +192,20 @@ class Pulsr(private val activity: MainActivity) {
         return can
     }
 
+    // The key that brought the controls up, until it is let go: it is not to press one of them as well.
+    private var bringing: Int? = null
+    /** A remote's keys over the bare picture bring the controls up, and keep them up while it is used. Gives whether the key has done all it is to do. */
+    fun steered(key: KeyEvent): Boolean {
+        if (key.keyCode == bringing) {
+            if (key.action == KeyEvent.ACTION_UP) bringing = null
+            return true
+        }
+        if (key.action != KeyEvent.ACTION_DOWN || key.keyCode !in STEERING || place != Place.PICTURE || ear.source == null || sheet != null || show.tweaking) return false
+        if (!handling) bringing = key.keyCode
+        handle()
+        return bringing != null
+    }
+
     /** While something is open they wait. */
     private fun hold() {
         main.removeCallbacks(hide)
@@ -215,6 +229,7 @@ class Pulsr(private val activity: MainActivity) {
     }
 
     private companion object {
+        val STEERING = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_TAB)
         /** How long the controls stay with nothing pressed, and the line about turning the phone. */
         const val STAY_MS = 5000
         const val NUDGE_MS = 3000L
@@ -243,7 +258,7 @@ class MainActivity : ComponentActivity() {
 
     // Before the picture, which would take them for its own.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && pulsr.pressed(event) || super.dispatchKeyEvent(event)
+        pulsr.steered(event) || event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && pulsr.pressed(event) || super.dispatchKeyEvent(event)
     override fun onProvideKeyboardShortcuts(groups: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
         super.onProvideKeyboardShortcuts(groups, menu, deviceId)
         groups += KeyboardShortcutGroup("pulsr", Key.entries.map { KeyboardShortcutInfo(it.says, it.code, it.held) } + KeyboardShortcutInfo("close", KeyEvent.KEYCODE_ESCAPE, 0))

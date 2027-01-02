@@ -30,3 +30,14 @@ test('every picture the Android app shows a part by is carried into it', () => {
   const carried = read('android/app/build.gradle.kts').match(/public\/parts"\)\) \{ include\(([^)]*)\)/)[1];
   for (const folder of ['line', 'tint', 'backdrop', 'filter']) expect(carried).toContain(`"${folder}/**"`);
 });
+
+test('the Android app is listed on a television, where there is a remote and no touching', () => {
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  expect(manifest).toContain('android.intent.category.LEANBACK_LAUNCHER');
+  expect(manifest).toContain('android:banner="@drawable/banner"');
+  for (const feature of ['software.leanback', 'hardware.touchscreen', 'hardware.microphone']) expect(manifest).toContain(`android:name="android.${feature}" android:required="false"`);
+});
+
+test('the picture never takes the focus from what a remote can choose', () => {
+  expect(app).toContain('made.isFocusable = false');
+});
