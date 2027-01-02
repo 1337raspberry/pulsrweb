@@ -19,8 +19,13 @@ function fakeControls() {
     cursor: new Vector3(),
     addEventListener: (name, listener) => { heard[name] = listener; },
     update() {},
-    drag() {
+    press() {
       heard.start();
+      heard.end();
+    },
+    drag(camera) {
+      heard.start();
+      camera.position.x += 2;
       heard.end();
     },
   };
@@ -91,7 +96,7 @@ describe('a camera in a picture that changes shape', () => {
 
     const controls = fakeControls();
     const dragged = await rigOn(SLEEVE, { controls });
-    controls.drag();
+    controls.drag(dragged.camera);
     const held = dragged.rig.getView();
     dragged.reshape(500, 900);
     dragged.frames(60);
@@ -159,7 +164,7 @@ describe('a camera in a picture that changes shape', () => {
 
   test('the camera comes along as a page changes shape, unless it was moved by hand', async () => {
     const controls = fakeControls();
-    const { rig, frames, reshape, seen } = await rigOn(OPEN, { page: true, controls });
+    const { rig, camera, frames, reshape, seen } = await rigOn(OPEN, { page: true, controls });
     const wide = seen().distance;
     const squarer = () => {
       reshape(1000, 800);
@@ -172,8 +177,15 @@ describe('a camera in a picture that changes shape', () => {
     rig.follow();
     frames(120);
     expect(seen().distance).toBeCloseTo(wide, 4);
-    controls.drag();
-    expect(squarer()).toBeCloseTo(1, 4);
+    // A press that moves nothing is not a move.
+    controls.press();
+    expect(squarer()).toBeCloseTo((1.6 / 1.25) ** 0.7, 2);
+    reshape(1280, 800);
+    rig.follow();
+    frames(120);
+    controls.drag(camera);
+    const sent = seen().distance / wide;
+    expect(squarer()).toBeCloseTo(sent, 4);
   });
 
   // Started afresh, the drift eases in from nothing over seconds, and its sway from side to

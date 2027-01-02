@@ -58,6 +58,8 @@ const LEAD_SECONDS = 0.25;
 const NOMINAL_HEIGHT = 1000;
 // The shape of picture, width over height, a layout's own upright view is made for.
 const UPRIGHT_FOR = 9 / 16;
+// How far a press has to take the camera for it to count as a move, in world units.
+const STIRRED = 1e-3;
 
 // Places `camera`, a PerspectiveCamera. `controls`, if given, are OrbitControls on it, which
 // the rig sets up and hands the camera to between its own moves. `shape()` says what the
@@ -428,9 +430,17 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
     knocked = share;
   }
 
-  // A move by hand takes the camera from any script, and ends the drift for good.
+  // A move by hand takes the camera from any script, and ends the drift for good. A press that
+  // moves nothing, such as one that only brings the controls up, does not count as sending it
+  // away, so it goes on being fitted to the picture's shape.
   if (controls) {
+    const pressed = { position: new Vector3(), target: new Vector3(), away: false };
     controls.addEventListener('start', () => {
+      if (!dragging) {
+        pressed.position.copy(camera.position);
+        pressed.target.copy(target);
+        pressed.away = away;
+      }
       script = null;
       dragging = true;
       wander = false;
@@ -438,6 +448,7 @@ export function createRig(camera, { controls = null, shape = null } = {}) {
     });
     controls.addEventListener('end', () => {
       dragging = false;
+      if (camera.position.distanceTo(pressed.position) + target.distanceTo(pressed.target) < STIRRED) away = pressed.away;
     });
   }
 
